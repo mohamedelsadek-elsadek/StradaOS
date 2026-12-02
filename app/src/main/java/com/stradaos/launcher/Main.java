@@ -1414,6 +1414,15 @@ public class Main extends Activity {
             tlp.leftMargin = (int) (14 * s);
             row.addView(tripTv, tlp);
         }
+        obdTv = null;
+        if (extrasOn() && !vertical && prefs.getBoolean("obd_on", true) && prefs.getString("obd_mac", "").length() > 0) {
+            obdTv = topPill("battery_charging_full");
+            obdTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { obdTest(); } });
+            LinearLayout.LayoutParams olp2 = new LinearLayout.LayoutParams(-2, -2);
+            olp2.leftMargin = (int) (10 * s);
+            row.addView(obdTv, olp2);
+            obdShow();
+        }
         LinearLayout pill = new LinearLayout(this);
         pill.setGravity(Gravity.CENTER_VERTICAL);
         pill.setBackground(round(CIRCLE, 14));
@@ -1844,6 +1853,7 @@ public class Main extends Activity {
     private void startOdo() {
         boolean want = odoNeeded();
         if (want && extrasOn()) KeepAlive.start(this); else KeepAlive.stop(this);   // GPS completo con otra app delante
+        obdSync();
         if (want == odoRunning) return;
         try {
             if (want) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 10, odoListener);
@@ -5006,6 +5016,166 @@ public class Main extends Activity {
         toast("No hay apps de música o video instaladas");
     }
 
+    // ───────────────────────── قطعة الكشف OBD (Elsadek Car) ─────────────────────────
+
+    private TextView obdTv;
+    private long obdEngAt, obdLowAt, obdChargeWarn = -3600000L, obdOverWarn = -3600000L, obdHotWarn = -3600000L;
+    private boolean obdBattWarned;
+
+    private void obdSync() {
+        boolean want = extrasOn() && prefs.getBoolean("obd_on", true) && prefs.getString("obd_mac", "").length() > 0;
+        Obd.onUpdate = new Runnable() { public void run() { obdShow(); obdAlerts(); } };
+        if (want) Obd.start(prefs); else Obd.stop();
+    }
+
+    private void obdShow() {
+        if (obdTv == null) return;
+        String t;
+        if (!Obd.connected) t = "OBD ✗";
+        else {
+            t = Float.isNaN(Obd.volt) ? "— V" : String.format(java.util.Locale.US, "%.1fV", Obd.volt);
+            if (Obd.coolant != Integer.MIN_VALUE) t += " · " + Obd.coolant + "°";
+        }
+        obdTv.setText(t);
+        boolean bad = Obd.connected && ((!Float.isNaN(Obd.volt) && Obd.rpm > 400 && (Obd.volt < 13.0f || Obd.volt > 15.0f)) || Obd.coolant >= 100);
+        obdTv.setTextColor(bad ? 0xFFFF5A5A : TEXT);
+    }
+
+    private void obdAlerts() {
+        if (!Obd.connected) return;
+        long now = SystemClock.elapsedRealtime();
+        float v = Obd.volt; int c = Obd.coolant, r = Obd.rpm;
+        if (r > 400) { if (obdEngAt == 0) obdEngAt = now; } else obdEngAt = 0;
+        boolean eng = obdEngAt > 0 && now - obdEngAt > 60000;
+        if (eng && !Float.isNaN(v) && v < 13.0f) {
+            if (obdLowAt == 0) obdLowAt = now;
+            if (now - obdLowAt > 30000 && now - obdChargeWarn > 30 * 60000L) {
+                obdChargeWarn = now;
+                obdSay("الدينامو مش بيشحن كويس، فولت البطارية " + String.format(java.util.Locale.US, "%.1f", v) + ". اكشف عليه في أقرب فرصة.", "تنبيه: الدينامو مش بيشحن (" + v + " فولت)");
+            }
+        } else obdLowAt = 0;
+        if (eng && !Float.isNaN(v) && v > 15.0f && now - obdOverWarn > 30 * 60000L) {
+            obdOverWarn = now;
+            obdSay("فيه شحن زيادة من الدينامو، الفولت " + String.format(java.util.Locale.US, "%.1f", v) + ". ده بيبوّظ البطارية، اكشف عليه.", "تنبيه: شحن زيادة (" + v + " فولت)");
+        }
+        if (c >= 105 && now - obdHotWarn > 10 * 60000L) {
+            obdHotWarn = now;
+            obdSay("حرارة الموتور عالية، " + c + " درجة. اقف على جنب وطفي التكييف.", "تنبيه: حرارة الموتور " + c + "°");
+        } else if (c >= 100 && now - obdHotWarn > 20 * 60000L) {
+            obdHotWarn = now;
+            obdSay("حرارة الموتور بتعلى، " + c + " درجة. خلي بالك.", "حرارة الموتور " + c + "°");
+        }
+        if (r == 0 && !Float.isNaN(v) && v > 8 && v < 12.2f && !obdBattWarned) {
+            obdBattWarned = true;
+            obdSay("البطارية ضعيفة، الفولت " + String.format(java.util.Locale.US, "%.1f", v) + " قبل ما تدوّر.", "البطارية ضعيفة قبل التشغيل (" + v + " فولت)");
+        }
+    }
+
+    private void obdSay(String voice, String diag) {
+        Voice.init(this);
+        Voice.say(voice);
+        Extras.diag(prefs, diag);
+    }
+
+    @SuppressWarnings("MissingPermission")
+    private void pickObd() {
+        final List<String> macs = new ArrayList<String>(), names = new ArrayList<String>();
+        try {
+            android.bluetooth.BluetoothAdapter ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+            if (ba != null) for (android.bluetooth.BluetoothDevice d : ba.getBondedDevices()) {
+                String n = String.valueOf(d.getName());
+                boolean likely = n.toUpperCase(java.util.Locale.US).matches(".*(OBD|ELM|VGATE|ICAR|V-LINK|VLINK|KONNWEI|VEEPEAK|SCAN).*");
+                if (likely) { macs.add(0, d.getAddress()); names.add(0, "⭐ " + n); } else { macs.add(d.getAddress()); names.add(n); }
+            }
+        } catch (Throwable e) { Guard.log("obd: " + e); }
+        TB b = new TB(this, dlg()).setTitle("اختار قطعة الكشف");
+        if (macs.isEmpty()) b.setMessage("مفيش أجهزة متعمل لها «إقران». ركّب القطعة في العربية والكونتاكت مفتوح، وبعدين من بلوتوث أندرويد اعمل بحث واضغط عليها (الباسورد غالبًا 1234 أو 0000).");
+        else b.setItems(names.toArray(new String[0]), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+            prefs.edit().putString("obd_mac", macs.get(w)).putString("obd_name", names.get(w).replace("⭐ ", "")).putBoolean("obd_on", true).apply();
+            Obd.stop();
+            Extras.diag(prefs, "قطعة الكشف اتختارت: " + names.get(w).replace("⭐ ", ""));
+            h.postDelayed(new Runnable() { public void run() { obdSync(); rebuild(); obdTest(); } }, 800);
+        }});
+        b.setNeutralButton("بلوتوث أندرويد", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+            try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable ignored) { }
+        }});
+        b.setNegativeButton("Cerrar", null).show();
+    }
+
+    /** الحالة والأرقام وكل اللي بيتبعت ويتستقبل: يبيّن القطعة شغالة ولا مضروبة. */
+    private void obdTest() {
+        final TextView t = tv("", 13, TEXT, false);
+        t.setSingleLine(false); t.setEllipsize(null);
+        t.setPadding((int) (18 * s), (int) (10 * s), (int) (18 * s), (int) (10 * s));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(t);
+        final AlertDialog d = new TB(this, dlg()).setTitle("اختبار قطعة الكشف").setView(sv).setNegativeButton("Cerrar", null).create();
+        final Runnable tick = new Runnable() { public void run() {
+            if (!d.isShowing()) return;
+            StringBuilder b = new StringBuilder();
+            b.append("الحالة: ").append(Obd.status).append('\n');
+            if (Obd.version.length() > 0) b.append("القطعة: ").append(Obd.version).append('\n');
+            b.append("فولت البطارية: ").append(Float.isNaN(Obd.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", Obd.volt)).append('\n');
+            b.append("حرارة الموتور: ").append(Obd.coolant == Integer.MIN_VALUE ? "—" : Obd.coolant + "°").append('\n');
+            b.append("لفّات الموتور: ").append(Obd.rpm < 0 ? "—" : Obd.rpm == 0 ? "الموتور مطفي" : Obd.rpm + " لفة/دقيقة").append('\n');
+            b.append("السرعة من العربية: ").append(Obd.speed < 0 ? "—" : Obd.speed + " كم/س").append("\n\n");
+            b.append("لو الفولت ظاهر والموتور داير والحرارة «—» على طول: القطعة غالبًا مضروبة (بتقرا الفولت بس ومش بتكلم كمبيوتر العربية).\n\n");
+            b.append(Obd.logText());
+            t.setText(b.toString());
+            h.postDelayed(this, 1000);
+        }};
+        d.show();
+        h.post(tick);
+    }
+
+    static final java.util.Map<String, String> DTC_AR = new java.util.HashMap<String, String>();
+    static {
+        String[] m = {"P0300", "الموتور بيقطّع (بوجيه أو موبينة أو بخاخ) في أكتر من سلندر",
+            "P0301", "سلندر 1 بيقطّع: بوجيه أو موبينة", "P0302", "سلندر 2 بيقطّع: بوجيه أو موبينة",
+            "P0303", "سلندر 3 بيقطّع: بوجيه أو موبينة", "P0304", "سلندر 4 بيقطّع: بوجيه أو موبينة",
+            "P0171", "الخلطة فقيرة (هوا كتير/بنزين قليل): تهريب هوا أو طرمبة أو فلتر بنزين",
+            "P0172", "الخلطة غنية (بنزين كتير): بخاخ أو حساس هوا", "P0420", "الشكمان (الكتالايزر) ضعيف",
+            "P0101", "حساس الهوا (MAF) محتاج تنضيف أو تغيير", "P0102", "حساس الهوا (MAF) إشارته ضعيفة",
+            "P0113", "حساس حرارة الهوا", "P0117", "حساس حرارة المية", "P0118", "حساس حرارة المية",
+            "P0128", "الموتور مش بيسخن لحرارته (بلف الحرارة/الترموستات)", "P0130", "حساس الأكسجين الأول",
+            "P0133", "حساس الأكسجين الأول بطيء", "P0134", "حساس الأكسجين الأول", "P0136", "حساس الأكسجين التاني",
+            "P0141", "سخان حساس الأكسجين التاني", "P0335", "حساس الكرنك", "P0340", "حساس الكامة",
+            "P0011", "توقيت الكامة (زيت أو بلف التوقيت)", "P0016", "توقيت الكرنك والكامة مش متظبط",
+            "P0500", "حساس السرعة", "P0505", "بلف الرلانتي (الهوا) محتاج تنضيف", "P0507", "الرلانتي عالي",
+            "P0562", "فولت الكهربا قليل: الدينامو أو البطارية", "P0563", "فولت الكهربا عالي: منظم الدينامو",
+            "P0620", "دايرة التحكم في الدينامو", "P0700", "عطل في الفتيس الأوتوماتيك",
+            "P0442", "تهريب بسيط في بخار البنزين (غطا التانك؟)", "P0455", "تهريب كبير في بخار البنزين (غطا التانك؟)",
+            "P0456", "تهريب صغير جدًا في بخار البنزين", "P0460", "حساس عوامة البنزين"};
+        for (int i = 0; i < m.length; i += 2) DTC_AR.put(m[i], m[i + 1]);
+    }
+
+    private void obdDtc() {
+        if (!Obd.connected) { toast("القطعة مش متوصلة: دوّر العربية واستنى ثواني"); obdTest(); return; }
+        toast("بيقرا الأعطال…");
+        Obd.onPending = new Runnable() { public void run() {
+            Obd.onPending = null;
+            List<String> codes = Obd.dtcs(Obd.pendingResult);
+            StringBuilder b = new StringBuilder();
+            if (codes.isEmpty()) b.append(Obd.pendingResult != null && Obd.pendingResult.toUpperCase(java.util.Locale.US).contains("NO DATA") || Obd.pendingResult != null && Obd.pendingResult.replaceAll("[^0-9A-Fa-f]", "").startsWith("43")
+                ? "مفيش أعطال متسجلة ✓" : "القطعة مارجّعتش رد مفهوم: " + Obd.pendingResult);
+            for (String c : codes) {
+                String ar = DTC_AR.get(c);
+                b.append(c).append(" — ").append(ar != null ? ar : "اسأل عليه الميكانيكي (اكتب الكود في جوجل)").append("\n\n");
+            }
+            Extras.diag(prefs, "فحص الأعطال: " + (codes.isEmpty() ? "مفيش" : android.text.TextUtils.join("، ", codes)));
+            TB tb = new TB(Main.this, dlg()).setTitle("أعطال الموتور").setMessage(b.toString().trim()).setNegativeButton("Cerrar", null);
+            if (!codes.isEmpty()) tb.setPositiveButton("امسح الأعطال", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                new TB(Main.this, dlg()).setTitle("تمسح الأعطال؟").setMessage("امسحها بس بعد ما العطل يتصلح. لو لسه موجود، لمبة Check Engine هتنور تاني.")
+                    .setPositiveButton("امسح", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d2, int w2) {
+                        Obd.onPending = new Runnable() { public void run() { Obd.onPending = null; toast("اتمسحت"); Extras.diag(prefs, "الأعطال اتمسحت"); } };
+                        Obd.request("04");
+                    }}).setNegativeButton("Cerrar", null).show();
+            }});
+            tb.show();
+        }};
+        Obd.request("03");
+    }
+
     // ───────────────────────── مفاتيح الفريم والطارة (Elsadek Car) ─────────────────────────
 
     static final String[] KEY_ACTIONS = {"", "home", "nav", "split", "music", "radio", "voice", "phone", "play", "next", "prev"};
@@ -7783,6 +7953,16 @@ public class Main extends Activity {
             row(sp, freeformOk(this) ? "La pantalla permite dividirse" : "La pantalla todavía no permite dividirse",
                 freeformOk(this) ? null : "Ajustes de Android → Opciones de desarrollador → «Habilitar ventanas de forma libre» y «Forzar actividades redimensionables», y reinicia", null, null);
             row(sp, "Probar ahora", null, null, new Runnable() { public void run() { splitTest(); } });
+            LinearLayout ob = section(body, "قطعة الكشف (OBD)");
+            String om = prefs.getString("obd_mac", "");
+            row(ob, "اختار القطعة", "قطعة ELM327 أو Vgate في فيشة الـ OBD. اعملها «إقران» الأول من بلوتوث أندرويد (الباسورد غالبًا 1234 أو 0000)",
+                om.length() == 0 ? "اضغط للاختيار" : prefs.getString("obd_name", om), new Runnable() { public void run() { pickObd(); } });
+            if (om.length() > 0) {
+                toggle(ob, "قراية القطعة وتنبيهاتها", "فولت البطارية وشحن الدينامو وحرارة الموتور، مع تنبيه بالصوت", prefs.getBoolean("obd_on", true), new IntCb() { public void on(int i) {
+                    prefs.edit().putBoolean("obd_on", i == 1).apply(); obdSync(); rebuild(); }});
+                row(ob, "اختبار القطعة", Obd.status, null, new Runnable() { public void run() { obdTest(); } });
+                row(ob, "افحص أعطال الموتور (Check Engine)", "بيقرا الأعطال المتسجلة في كمبيوتر العربية ويقولها بالعربي", null, new Runnable() { public void run() { obdDtc(); } });
+            }
             LinearLayout fk = section(body, "مفاتيح الفريم والطارة");
             row(fk, FrameKeys.running ? "خدمة المفاتيح شغالة ✓" : "شغّل خدمة المفاتيح",
                 FrameKeys.running ? "الزراير بتشتغل حتى والخرايط أو أنغامي قدام" : "مرة واحدة: إعدادات أندرويد ← إمكانية الوصول (Accessibility) ← «مفاتيح الفريم والطارة» ← تشغيل. من غيرها الزراير بتشتغل بس والشاشة الرئيسية قدام",
@@ -8737,8 +8917,10 @@ public class Main extends Activity {
             if (Intent.ACTION_SCREEN_OFF.equals(i.getAction())) {
                 screenOffAt = SystemClock.elapsedRealtime();
                 h.removeCallbacks(parkCheck); parkCheck.run();   // العربية اتطفت: مكان الركنة دلوقتي
+                Obd.stop();
                 return;
             }
+            obdSync();
             if (screenOffAt > 0 && SystemClock.elapsedRealtime() - screenOffAt > 5 * 60000L && hasWindowFocus()) runBootApp(1500);
             if (screenOffAt > 0 && SystemClock.elapsedRealtime() - screenOffAt > 10 * 60000L && extrasOn()) carStarted("pantalla");
             screenOffAt = 0;

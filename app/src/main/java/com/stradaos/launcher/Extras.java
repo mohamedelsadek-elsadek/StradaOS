@@ -295,6 +295,8 @@ final class Extras {
                 for (String k : new String[]{"doc_car", "doc_driver", "doc_ins"}) if (p.contains(k)) st.put(k, p.getString(k, ""));
                 if (p.contains("docs_extra")) st.put("docs_extra", new org.json.JSONArray(p.getString("docs_extra", "[]")));
                 st.put("diag", new org.json.JSONArray(p.getString("diag", "[]"))).put("greet_last", p.getLong("greet_last", 0));
+                if (p.contains("obd_t")) st.put("obd", new org.json.JSONObject().put("v", Math.round(p.getFloat("obd_v", 0) * 10) / 10.0)
+                    .put("c", p.getInt("obd_c", -100)).put("rpm", p.getInt("obd_rpm", -1)).put("t", p.getLong("obd_t", 0)));
                 String aq = authQ(p);
                 // مكان الركنة: بيتبعت بس والعربية داخلة بحسابها (القاعدة محمية)
                 if (aq.length() > 0 && p.contains("park_lat"))
