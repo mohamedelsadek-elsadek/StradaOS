@@ -3856,6 +3856,7 @@ public class Main extends Activity {
         sourceTv.setPadding(0, 0, (int) (4 * s), 0);   // la última letra en negrita se recortaba en Android 11
         place(card, sourceTv, 70, 14, audW - 88, 18);   // ancho de sobra: en Android 11 «BLUETOOTH» salía cortado
         playerArt = new PlayerArt(this, s, asset("ic/music_note.png"));
+        playerArt.setFancy(extrasOn());
         // Tarjeta alta (barra lateral): diseño vertical que llena el alto en vez de dejar espacio vacío (Andrés, Picanto)
         tallPlayer = cardH - 380 >= 60 || shortVertical;   // vertical bajo: el mismo diseño, calculado con el alto real
         final View prev, play, next;
@@ -3932,6 +3933,11 @@ public class Main extends Activity {
         place(card, prev, 20 + dx, 300 + dy, 60, 60);
         place(card, play, 87 + dx, 293 + dy, 74, 74);
         place(card, next, 168 + dx, 300 + dy, 60, 60);
+        }
+        if (extrasOn()) {   // Elsadek Car: botones de vidrio en relieve (el ▶ grande con el color de acento)
+            glassBtn((FrameLayout) prev, 0xFF2B3A66);
+            glassBtn((FrameLayout) play, RED);
+            glassBtn((FrameLayout) next, 0xFF2B3A66);
         }
         playIc = (ImageView) ((FrameLayout) play).getChildAt(0);
         final View.OnClickListener goPrev = mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS), goNext = mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -5467,6 +5473,25 @@ public class Main extends Activity {
         lp.gravity = Gravity.CENTER;
         f.addView(iv, lp);
         return f;
+    }
+
+    /** Botón redondo de vidrio: luz arriba, sombra abajo, aro brillante y brillo en forma de media luna. */
+    private void glassBtn(FrameLayout f, int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColors(new int[]{shade(color, 0.5f), color, shade(color, -0.45f)});
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setGradientCenter(0.5f, 0.2f);
+        g.setGradientRadius(Math.max(f.getLayoutParams() != null ? f.getLayoutParams().width : 0, (int) (60 * s)) * 0.95f);
+        g.setStroke(Math.max(2, (int) (2 * s)), shade(color, 0.55f));
+        GradientDrawable gloss = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x55FFFFFF, 0x00FFFFFF});
+        gloss.setShape(GradientDrawable.OVAL);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{g, gloss});
+        int in = (int) (4 * s);
+        ld.setLayerInset(1, in * 2, in, in * 2, in * 6);   // media luna de brillo arriba
+        f.setBackground(ld);
+        if (android.os.Build.VERSION.SDK_INT >= 21) { f.setElevation(12 * s); f.setTranslationZ(2 * s); }
+        if (f.getChildAt(0) instanceof ImageView) ((ImageView) f.getChildAt(0)).setColorFilter(0xFFFFFFFF);
     }
 
     private FrameLayout circleIcon(String name, float d, float ic, int color) {
@@ -7356,6 +7381,7 @@ public class Main extends Activity {
             playerArt.setProgress(-1);
             playingState = NetRadio.state == 2;
             if (playIc != null) playIc.setImageBitmap(asset("ic/" + (NetRadio.state == 2 ? "pause" : "play_arrow") + ".png"));
+            playerArt.setPlaying(NetRadio.state == 2);
             return;
         }
         if (curTitle == null && curArtist == null) {
@@ -7378,6 +7404,7 @@ public class Main extends Activity {
             boolean on = playingState != null ? playingState
                     : ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
             playIc.setImageBitmap(asset(on ? "ic/pause.png" : "ic/play_arrow.png"));
+            playerArt.setPlaying(on && (curTitle != null || curArtist != null));
         }
     }
 
