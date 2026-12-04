@@ -111,6 +111,7 @@ public class CyberDash extends View {
         p.setShader(null); p.setStyle(Paint.Style.FILL); p.setColor(0x99000000);
         c.drawRoundRect(r, rad, rad, p);
         r.set(x0, y0, x1, y1);
+        p.setColor(0xFFFFFFFF);   // con shader, el alfa del color también cuenta: si quedaba el de la sombra, se veía lo de atrás
         p.setShader(new LinearGradient(0, y0, 0, y1, mix(NAVY2, accent, 0.34f), mix(NAVY, accent, 0.06f), Shader.TileMode.CLAMP));
         c.drawRoundRect(r, rad, rad, p);
         // brillo de arriba (mitad superior más clara)
@@ -140,10 +141,12 @@ public class CyberDash extends View {
         // ── fondo: azul marino con un toque morado y borde de neón de dos colores ──
         r.set(0, 0, w, h);
         p.setStyle(Paint.Style.FILL);
+        p.setColor(0xFFFFFFFF);
         p.setShader(new LinearGradient(0, 0, w, h, new int[]{0xFF101E46, NAVY, 0xFF170A33}, null, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, 16 * k, 16 * k, p);
         p.setShader(null);
         r.inset(1.5f * k, 1.5f * k);
+        stroke.setColor(0xFFFFFFFF);
         stroke.setStrokeWidth(5 * k); stroke.setShader(new LinearGradient(0, 0, w, h, alpha(CYAN, 50), alpha(PURPLE, 50), Shader.TileMode.CLAMP));
         c.drawRoundRect(r, 15 * k, 15 * k, stroke);
         stroke.setStrokeWidth(1.4f * k); stroke.setShader(new LinearGradient(0, 0, w, h, CYAN, PURPLE, Shader.TileMode.CLAMP));
@@ -178,6 +181,7 @@ public class CyberDash extends View {
         float rad = Math.min(w / 2 - 22 * k, (gBottom - gTop - 14 * k) / 1.5f);
         float cx = w / 2, cy = gTop + rad + 12 * k;
         // cara: disco con luz arriba
+        p.setColor(0xFFFFFFFF);
         p.setShader(new RadialGradient(cx, cy - rad * 0.35f, rad * 1.1f, new int[]{0xFF1C3168, 0xFF0B1636, 0x00060B1C},
             new float[]{0f, 0.7f, 1f}, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, rad * 0.98f, p);
@@ -186,6 +190,7 @@ public class CyberDash extends View {
         r.set(cx - rad, cy - rad, cx + rad, cy + rad);
         stroke.setStrokeCap(Paint.Cap.BUTT);
         stroke.setStrokeWidth(22 * k);
+        stroke.setColor(0xFFFFFFFF);
         stroke.setShader(new LinearGradient(0, cy - rad, 0, cy + rad * 0.5f, 0xFF5A6E9E, 0xFF0A1226, Shader.TileMode.CLAMP));
         c.drawArc(r, 146, 248, false, stroke);
         stroke.setShader(null);
@@ -198,6 +203,7 @@ public class CyberDash extends View {
         c.drawArc(r, 150, 240, false, stroke);
         float f = Math.max(0, Math.min(1, val / max));
         if (f > 0.002f) {
+            stroke.setColor(0xFFFFFFFF);
             SweepGradient sg = new SweepGradient(cx, cy, ARC, ARC_POS);
             Matrix m = new Matrix();
             m.setRotate(150, cx, cy);
@@ -212,6 +218,7 @@ public class CyberDash extends View {
             double a = Math.toRadians(150 + 240 * f);
             float px = cx + (float) Math.cos(a) * rad, py = cy + (float) Math.sin(a) * rad;
             int tc = arcColor(f);
+            p.setColor(0xFFFFFFFF);
             p.setShader(new RadialGradient(px, py, 14 * k, new int[]{alpha(tc, 200), alpha(tc, 0)}, null, Shader.TileMode.CLAMP));
             c.drawCircle(px, py, 14 * k, p);
             p.setShader(null);
@@ -240,6 +247,7 @@ public class CyberDash extends View {
         float ny = cy + txt.getTextSize() * 0.3f;
         txt.setColor(0xCC000000);
         c.drawText(num, cx + 2 * k, ny + 3 * k, txt);                        // sombra
+        txt.setColor(0xFFFFFFFF);
         txt.setShader(new LinearGradient(0, ny - txt.getTextSize() * 0.75f, 0, ny, 0xFFFFFFFF, 0xFFA8EEFF, Shader.TileMode.CLAMP));
         txt.setShadowLayer(10 * k, 0, 0, ok && f > 0.002f ? arcColor(f) : CYAN);
         c.drawText(num, cx, ny, txt);
@@ -281,6 +289,7 @@ public class CyberDash extends View {
             c.drawLine(bx0, by, bx1, by, stroke);
             if (fr > 0.01f) {
                 float bx = bx0 + (bx1 - bx0) * Math.min(1, fr);
+                stroke.setColor(0xFFFFFFFF);
                 stroke.setShader(new LinearGradient(bx0, 0, bx1, 0, mix(col, 0xFFFFFFFF, 0.35f), col, Shader.TileMode.CLAMP));
                 c.drawLine(bx0, by, bx, by, stroke);
                 stroke.setShader(null);
