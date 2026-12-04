@@ -651,6 +651,7 @@ public class Main extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        if (extrasOn()) Extras.tripSave(prefs);   // لو أندرويد قفل البرنامج وهو ورا، الرحلة ما تخسرش آخر حتة
         h.removeCallbacks(idleRun);
         stopGps();
         h.removeCallbacks(ticker);
@@ -807,6 +808,14 @@ public class Main extends Activity {
                 else if ("video-cerrar".equals(v)) closeVideo();
                 else if ("actualizacion-demo".equals(v)) { prefs.edit().putString("upd_avail", "9.9.9").apply(); showUpdIcon(); }
                 else if ("calibrar".equals(v)) speedCalib();
+                else if ("viaje-vuelta".equals(v)) {   // pruebas: el viaje sigue tras cerrarse la app (3 km más al norte hace 4 min)
+                    long now = System.currentTimeMillis();
+                    Extras.tripForget();
+                    prefs.edit().putFloat("trip_m", 12000f).putLong("trip_s", 1500).putLong("trip_t", now - 240000)
+                        .putLong("trip_start", now - 35 * 60000L).putFloat("last_lat", 30.0174f).putFloat("last_lon", 31.2357f)
+                        .putInt("odo_view", 1).apply();
+                    updateOdoPanel();
+                }
                 else if ("ruta-falla".equals(v)) {   // pruebas: ruta sin red ni mapa → aparece «Reintentar»
                     Nav.Place pl = new Nav.Place(); pl.lat = wLat + 0.05; pl.lon = wLon + 0.05; pl.name = "Prueba";
                     showRetry(new ArrayList<Nav.Place>(java.util.Collections.singletonList(pl)), pl, false);
@@ -5382,7 +5391,8 @@ public class Main extends Activity {
                 long sec = Math.max(0, (System.currentTimeMillis() - st0) / 1000);
                 float hrs = Extras.tripMin(prefs) / 60f;
                 odoSubTv.setText(String.format(java.util.Locale.US, "⏱ %d:%02d:%02d", sec / 3600, (sec / 60) % 60, sec % 60)
-                    + (hrs > 0.05f ? "  ·  " + Math.round(km / hrs) + " كم/س" : ""));
+                    + (hrs > 0.05f ? "  ·  متوسط " + Math.round(km / hrs) : "")
+                    + "  ·  دلوقتي " + (lastOk ? Math.round(speedFix(useMph() ? lastKmh * 0.621371f : lastKmh)) : "--") + " " + (useMph() ? "ميل/س" : "كم/س"));
             } else odoSubTv.setText(lk > 0 ? "آخر رحلة " + String.format(java.util.Locale.US, "%.1f", toUnit(lk)) + " " + unit : "");
         } else {
             odoTitleTv.setText("عداد الزيت");

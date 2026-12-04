@@ -153,7 +153,7 @@ final class Extras {
         if (now < 1767225600000L) return;   // reloj sin poner al encender (salió 4 de julio): se espera la hora buena
         if (gapDrive(p, l, now)) return;
         tripRollover(p, now);
-        if (tripPrev == null) { tripPrev = l; return; }
+        if (tripPrev == null) { tripSeed(p, l, now); tripPrev = l; return; }
         float d = tripPrev.distanceTo(l);
         float dt = Math.max(1, (l.getTime() - tripPrev.getTime()) / 1000f);
         if (dt > 120 && d > 500) diag(p, "الـ GPS قطع " + Math.round(dt / 60) + " دقيقة في الرحلة (" + Math.round(d / 100) / 10.0 + " كم)");
@@ -168,6 +168,32 @@ final class Extras {
         }
         if (now - tripSaved > 15000 || pendM > 300) tripFlush(p, now);
     }
+
+    /**
+     * البرنامج اتقفل (أندرويد قفله أو اتعمله إعادة تشغيل) والرحلة لسه شغالة: أول قراية بعد الرجوع بتتوصل بآخر نقطة
+     * محفوظة، فالمسافة اللي اتمشت في الفترة دي ما تضيعش (بخط مستقيم، أقل من الحقيقية شوية).
+     */
+    private static void tripSeed(SharedPreferences p, Location l, long now) {
+        long last = p.getLong("trip_t", 0);
+        if (last == 0 || now - last >= TRIP_GAP || !p.contains("last_lat")) return;
+        float[] d = new float[1];
+        Location.distanceBetween(p.getFloat("last_lat", 0), p.getFloat("last_lon", 0), l.getLatitude(), l.getLongitude(), d);
+        float dt = Math.max(1, (now - last) / 1000f);
+        if (d[0] < 20 || d[0] / dt > 70) return;
+        pendM += d[0];
+        pendS += (long) Math.min(dt, d[0] / 11f);   // وقت السواقة: بمتوسط 40 كم/س على الأكتر
+        diag(p, "البرنامج رجع والرحلة شغالة: اتضاف " + Math.round(d[0] / 100) / 10.0 + " كم");
+        tripPrev = l;
+        tripFlush(p, now);
+    }
+
+    /** يحفظ اللي لسه ما اتحفظش (لما البرنامج يروح ورا أو يتقفل). */
+    static void tripSave(SharedPreferences p) {
+        try { tripFlush(p, System.currentTimeMillis()); } catch (Throwable ignored) { }
+    }
+
+    /** للتجربة: زي ما البرنامج يتقفل ويرجع (اللي في الذاكرة يضيع). */
+    static void tripForget() { tripPrev = null; pendM = 0; pendS = 0; }
 
     private static void tripFlush(SharedPreferences p, long now) {
         if (pendM == 0 && pendS == 0) return;
