@@ -795,6 +795,9 @@ public class Main extends Activity {
                     applyTheme(); applyAccent(); rebuild();
                 }
                 else if ("dividir-aviso".equals(v)) splitHint("com.android.chrome");
+                else if ("volar".equals(v) && liveMap != null) {   // pruebas: vuelo desde 8 km al noreste con zoom 11
+                    liveMap.flyFrom(LiveMapView.worldX(wLon + 0.08), LiveMapView.worldY(wLat + 0.06), 11f);
+                }
                 else if (v.startsWith("nav-ir:")) {
                     // nav-ir:lat,lon,nombre — solo para capturas de la revisión
                     String[] a = v.substring(7).split(",");
@@ -4472,7 +4475,7 @@ public class Main extends Activity {
         } catch (Throwable ignored) { }
         LiveMapView.headingUp = true;
         updateNavHud();
-        if (liveMap != null) liveMap.invalidate();
+        if (liveMap != null) { liveMap.invalidate(); liveMap.flyIntro(); }   // vuelo suave desde toda la ruta hasta la flecha
         if (!r.incidents.isEmpty()) {
             toast(r.incidents.size() + " " + I18n.t(r.incidents.size() == 1 ? "incidente en la ruta" : "incidentes en la ruta"));
         } else if ("cache".equals(r.source)) {

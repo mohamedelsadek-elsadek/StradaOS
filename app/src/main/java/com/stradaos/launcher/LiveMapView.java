@@ -329,23 +329,89 @@ public class LiveMapView extends View {
     /** Pruebas: fija el zoom (14–18). */
     void setZoom(int z) { userZoom = true; zoom = Math.max(10, Math.min(18, z)); invalidate(); }
 
+    // ── cámara: vuelo suave al empezar la ruta (Elsadek Car) ──
+    // Al activar una ruta, la vista arranca mostrando toda la ruta y "vuela" (paneo + zoom con curva suave) hasta
+    // quedar cerca de la flecha del carro, en vez de saltar de golpe.
+    private static final long FLY_HOLD = 700, FLY_MS = 2300;
+    private long flyT0;
+    private double flyWx, flyWy;      // centro de partida (coordenadas del mundo 0..1)
+    private float flyZ;               // zoom de partida (con decimales)
+    private float carSX, carSY;       // dónde quedó la flecha en la pantalla (último cuadro)
+
+    static double worldX(double lon) { return (lon + 180.0) / 360.0; }
+    static double worldY(double lat) {
+        double lr = Math.toRadians(Math.max(-85.0511, Math.min(85.0511, lat)));
+        return (1.0 - Math.log(Math.tan(lr) + 1.0 / Math.cos(lr)) / Math.PI) / 2.0;
+    }
+
+    /** Vuelo desde la vista de toda la ruta activa hasta la flecha. Sin ruta o sin GPS no hace nada. */
+    public void flyIntro() {
+        Nav.Route r = Nav.active;
+        if (r == null || r.pts == null || r.pts.length < 4 || Double.isNaN(dLat) || getWidth() == 0) return;
+        double x0 = worldX(dLon), x1 = x0, y0 = worldY(dLat), y1 = y0;
+        for (int i = 0; i + 1 < r.pts.length; i += 2) {
+            double x = worldX(r.pts[i + 1]), y = worldY(r.pts[i]);
+            x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+        }
+        flyFrom((x0 + x1) / 2, (y0 + y1) / 2, fitZoom(x1 - x0, y1 - y0));
+    }
+
+    /** Vuelo desde un punto y zoom cualquiera hasta la flecha. */
+    void flyFrom(double wx, double wy, float z) {
+        flyWx = wx; flyWy = wy; flyZ = z;
+        flyT0 = SystemClock.uptimeMillis();
+        invalidate();
+    }
+
+    boolean flying() { return flyT0 != 0; }
+
+    private float fitZoom(double dx, double dy) {
+        float w = Math.max(1, getWidth() * 0.78f), h = Math.max(1, getHeight() * 0.62f), t = 256 * s;
+        double zx = dx <= 0 ? 18 : Math.log(w / (dx * t)) / Math.log(2), zy = dy <= 0 ? 18 : Math.log(h / (dy * t)) / Math.log(2);
+        return (float) Math.max(4, Math.min(zoom, Math.min(zx, zy)));
+    }
+
+    private static float ease(float t) { return t < 0.5f ? 4 * t * t * t : 1 - (float) Math.pow(-2 * t + 2, 3) / 2; }
+
     @Override
     protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
         c.drawColor(Main.LIGHT ? 0xFFE8EBF0 : 0xFF15171C);
-        boolean moving = step(SystemClock.uptimeMillis());
+        long now = SystemClock.uptimeMillis();
+        boolean moving = step(now);
 
         if (!Double.isNaN(dLat)) {
             OfflineMap fm = fileMap;
             boolean fileHere = fm != null && fm.contains(dLat, dLon);
             if (!fileHere && zoom > MAXZ[provider]) zoom = MAXZ[provider];
-            int n = 1 << zoom;
-            double fx = (dLon + 180.0) / 360.0 * n;
-            double latR = Math.toRadians(dLat);
-            double fy = (1.0 - Math.log(Math.tan(latR) + 1.0 / Math.cos(latR)) / Math.PI) / 2.0 * n;
-            float ts = 256 * s;                                    // tamaño de tesela en pantalla
-            boolean rot = headingUp && !Float.isNaN(dBr);
-            float cx = w / 2f, cy = Nav.active != null ? (rot ? h * 0.54f : h * 0.50f) : h * 0.42f;
+            // cámara: por defecto, centrada en el carro con el zoom de siempre
+            double cwx = worldX(dLon), cwy = worldY(dLat);
+            float zf = zoom, rf = 1f;
+            boolean rotWanted = headingUp && !Float.isNaN(dBr);
+            float cyEnd = Nav.active != null ? (rotWanted ? h * 0.54f : h * 0.50f) : h * 0.42f, cyStart = h * 0.5f;
+            float cx = w / 2f, cy = cyEnd;
+            if (flyT0 != 0) {
+                float t = (now - flyT0 - FLY_HOLD) / (float) FLY_MS;
+                if (t >= 1f) flyT0 = 0;
+                else {
+                    float e = ease(Math.max(0f, t));
+                    cwx = flyWx + (cwx - flyWx) * e;
+                    cwy = flyWy + (cwy - flyWy) * e;
+                    zf = flyZ + (zoom - flyZ) * e;
+                    cy = cyStart + (cyEnd - cyStart) * e;
+                    rf = e;
+                    moving = true;
+                }
+            }
+            int iz = (int) Math.floor(zf + 1e-4f);
+            int maxz = fileHere ? 18 : MAXZ[provider];
+            if (iz > maxz) iz = maxz;
+            if (iz < 2) iz = 2;
+            int n = 1 << iz;
+            double fx = cwx * n, fy = cwy * n;
+            float ts = (float) (256 * s * Math.pow(2, zf - iz));     // tamaño de tesela en pantalla (con zoom decimal)
+            boolean rot = rotWanted;
+            float rotDeg = rot ? dBr * rf : 0;
             int tx0 = (int) Math.floor(fx - cx / ts) - 1, tx1 = (int) Math.floor(fx + (w - cx) / ts) + 1;
             int ty0 = (int) Math.floor(fy - cy / ts) - 1, ty1 = (int) Math.floor(fy + (h - cy) / ts) + 1;
             if (rot) {
@@ -354,7 +420,7 @@ public class LiveMapView extends View {
                 tx0 = (int) Math.floor(fx - rr); tx1 = (int) Math.floor(fx + rr);
                 ty0 = (int) Math.floor(fy - rr); ty1 = (int) Math.floor(fy + rr);
                 c.save();
-                c.rotate(-dBr, cx, cy);
+                c.rotate(-rotDeg, cx, cy);
             }
             boolean anyFile = false;
             String trTpl = trafficTpl();
@@ -365,18 +431,18 @@ public class LiveMapView extends View {
                     int wx = ((tx % n) + n) % n;
                     float left = cx + (float) ((tx - fx) * ts), top = cy + (float) ((ty - fy) * ts);
                     dst.set(Math.round(left), Math.round(top), Math.round(left + ts) + 1, Math.round(top + ts) + 1);
-                    boolean fromFile = fm != null && fm.coversFast(zoom, wx, ty);
-                    Bitmap b = get(zoom, wx, ty, fromFile ? L_FILE : L_BASE);
+                    boolean fromFile = fm != null && fm.coversFast(iz, wx, ty);
+                    Bitmap b = get(iz, wx, ty, fromFile ? L_FILE : L_BASE);
                     if (b != null) {
                         tile.setFilterBitmap(rot || b.getWidth() != dst.width());
                         c.drawBitmap(b, null, dst, tile);
-                        if (trTpl != null && zoom >= 11) {
-                            Bitmap tr = getTraffic(zoom, wx, ty, trPv);
+                        if (trTpl != null && iz >= 11) {
+                            Bitmap tr = getTraffic(iz, wx, ty, trPv);
                             if (tr != null) c.drawBitmap(tr, null, dst, tile);
                         }
                         if (fromFile) anyFile = true;
                         else if (LABELS[provider] != null) {
-                            Bitmap l = get(zoom, wx, ty, L_LABELS);
+                            Bitmap l = get(iz, wx, ty, L_LABELS);
                             if (l != null) c.drawBitmap(l, null, dst, tile);
                         }
                     } else {
@@ -385,9 +451,18 @@ public class LiveMapView extends View {
                     }
                 }
             }
-            drawRoute(c, fx, fy, cx, cy, ts, n);
+            // la flecha: en el centro, salvo mientras la cámara vuela
+            float px = mapX(dLon, fx, cx, ts, n), py = mapY(dLat, fy, cy, ts, n);
+            drawRoute(c, fx, fy, cx, cy, ts, n, px, py);
             if (rot) c.restore();
-            drawMarker(c, cx, cy, rot);
+            if (rot && rotDeg != 0) {   // la flecha fuera del centro también gira con el mapa
+                double a = Math.toRadians(-rotDeg), ddx = px - cx, ddy = py - cy;
+                px = cx + (float) (ddx * Math.cos(a) - ddy * Math.sin(a));
+                py = cy + (float) (ddx * Math.sin(a) + ddy * Math.cos(a));
+            }
+            carSX = px; carSY = py;
+            lastFx = fx; lastFy = fy; lastCx = cx; lastCy = cy; lastTs = ts; lastN = n; lastRot = rotDeg;
+            drawMarker(c, px, py, Float.isNaN(dBr) ? 0 : dBr - rotDeg);
             String attr = anyFile ? I18n.t("© colaboradores de OpenStreetMap") + " · mapsforge"
                     : provider == 5 ? "© Esri, HERE, Garmin, © OpenStreetMap" : provider == 4 ? "© OpenStreetMap, SRTM · © OpenTopoMap" : I18n.t("© colaboradores de OpenStreetMap");
             c.drawText(attr, w - text.measureText(attr) - 10 * s, (Nav.active != null ? 96 : 14) * s, text);
@@ -397,11 +472,16 @@ public class LiveMapView extends View {
         if (moving) postInvalidateDelayed(FRAME_MS);
     }
 
-    private void drawMarker(Canvas c, float x, float y, boolean rotated) {
+    // último cuadro dibujado: para convertir un toque de la pantalla en un punto del mapa
+    double lastFx, lastFy;
+    float lastCx, lastCy, lastTs = 1, lastRot;
+    int lastN = 1;
+
+    private void drawMarker(Canvas c, float x, float y, float deg) {
         halo.setColor((Main.RED & 0x00FFFFFF) | 0x40000000);
         c.drawCircle(x, y, 22 * s, halo);
         c.save();
-        c.rotate(rotated || Float.isNaN(dBr) ? 0 : dBr, x, y);
+        c.rotate(deg, x, y);
         tri.reset();
         tri.moveTo(x, y - 14 * s);
         tri.lineTo(x + 10 * s, y + 11 * s);
@@ -432,7 +512,7 @@ public class LiveMapView extends View {
         return cy + (float) ((py - fy) * ts);
     }
 
-    private void drawRoute(Canvas c, double fx, double fy, float cx, float cy, float ts, int n) {
+    private void drawRoute(Canvas c, double fx, double fy, float cx, float cy, float ts, int n, float carX, float carY) {
         java.util.List<Nav.Route> alts = Nav.altRoutes;
         if (alts != null && alts.size() > 1) {
             routeBack.setColor(Main.LIGHT ? 0x554A5568 : 0x779AA2B1);
@@ -460,11 +540,11 @@ public class LiveMapView extends View {
         int nPts = r.pts.length / 2;
         int start = Math.max(0, Math.min(nPts - 1, Nav.curPtIdx));
         boolean offRoute = Nav.offlineOffRoute;
-        float startX = offRoute ? mapX(r.pts[start * 2 + 1], fx, cx, ts, n) : cx;
-        float startY = offRoute ? mapY(r.pts[start * 2], fy, cy, ts, n) : cy;
+        float startX = offRoute ? mapX(r.pts[start * 2 + 1], fx, cx, ts, n) : carX;
+        float startY = offRoute ? mapY(r.pts[start * 2], fy, cy, ts, n) : carY;
         if (offRoute) {
             routePath.reset();
-            routePath.moveTo(cx, cy);
+            routePath.moveTo(carX, carY);
             routePath.lineTo(startX, startY);
             routeBack.setColor(Main.LIGHT ? 0xAA000000 : 0xCCFFFFFF);
             c.drawPath(routePath, routeBack);

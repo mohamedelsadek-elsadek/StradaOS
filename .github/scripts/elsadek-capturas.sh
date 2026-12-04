@@ -76,6 +76,13 @@ adb shell cmd statusbar expand-notifications; shot 15-aviso-dividir 3
 adb shell cmd statusbar collapse; sleep 1
 adb shell am start -n $A --es prueba nav-buscar; shot 16-destino 5
 adb shell input keyevent 4; sleep 1
+# ── MoCar: cada idea con sus capturas ──
+# 1) vuelo de la cámara hasta la flecha
+adb shell am start -n $A --es prueba inicio; sleep 3
+adb shell am start -n $A --es prueba volar; shot 17-volar-a 0.6
+shot 17-volar-b 0.9
+shot 17-volar-c 0.9
+shot 17-volar-d 2.5
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20
