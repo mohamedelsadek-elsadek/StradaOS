@@ -803,9 +803,12 @@ public class Main extends Activity {
                     cyberDash.setTrip(I18n.t("Viaje") + " 12.4 km  ·  ⏱ 0:25");
                 }
                 else if ("video-yt".equals(v) && mapCardRef != null) { ensureVideoCard(); videoCard.openYoutube(); }
-                else if (v.startsWith("video-vel:") && videoCard != null)
+                else if (v.startsWith("video-vel:") && videoCard != null) {
+                    videoTestKmh = Float.parseFloat(v.substring(10));   // el GPS del emulador dice 0 cada segundo
+                    videoTestUntil = SystemClock.elapsedRealtime() + 15000;
                     videoCard.setSpeed(Float.parseFloat(v.substring(10)), prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
-                else if ("video-cerrar".equals(v)) closeVideo();
+                }
+                else if ("video-cerrar".equals(v)) { videoTestUntil = 0; closeVideo(); }
                 else if ("actualizacion-demo".equals(v)) { prefs.edit().putString("upd_avail", "9.9.9").apply(); showUpdIcon(); }
                 else if ("calibrar".equals(v)) speedCalib();
                 else if ("mis-lugares".equals(v)) {   // pruebas: dos lugares míos + un sitio frecuente sin guardar
@@ -3338,6 +3341,8 @@ public class Main extends Activity {
     // ───────────────────────── video en la tarjeta del mapa (Elsadek Car) ─────────────────────────
     static final int REQ_VIDEO_FILES = 86;
     private VideoCard videoCard;
+    private float videoTestKmh;
+    private long videoTestUntil;   // pruebas: velocidad fingida para el video (las capturas)
     private FrameLayout mapCardRef;
 
     private void openVideo() {
@@ -3358,6 +3363,8 @@ public class Main extends Activity {
             public void pickVideoFile() { Main.this.pickVideoFile(); }
         });
         mapCardRef.addView(videoCard, new FrameLayout.LayoutParams(-1, -1));
+        // los botones 3D del mapa tienen elevación: el video va encima de ellos
+        if (android.os.Build.VERSION.SDK_INT >= 21) videoCard.setElevation(40 * s);
         videoCard.setSpeed(lastOk ? lastKmh : 0, prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
     }
 
@@ -6935,7 +6942,7 @@ public class Main extends Activity {
         speedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--");
         if (carGauge != null) carGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (cyberDash != null && !(Obd.connected && Obd.speed >= 0)) cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
-        if (videoCard != null) videoCard.setSpeed(ok ? kmh : 0, prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
+        if (videoCard != null) videoCard.setSpeed(SystemClock.elapsedRealtime() < videoTestUntil ? videoTestKmh : ok ? kmh : 0, prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
         if (mapGauge != null) mapGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (topSpeedTv != null) topSpeedTv.setText((ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--") + " " + (useMph() ? "mph" : "km/h"));
         int gs = ok ? 0 : gpsState();
