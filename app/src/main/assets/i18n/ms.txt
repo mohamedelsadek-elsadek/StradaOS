@@ -1133,3 +1133,5 @@ Vas mucho a este lugar	Anda kerap ke sini
 días	hari
 Toca para ponerle nombre y guardarlo	Ketik untuk menamakan dan menyimpannya
 Guardar en mis lugares	Simpan ke tempat saya
+Tiempo	Masa
+Distancia	Jarak

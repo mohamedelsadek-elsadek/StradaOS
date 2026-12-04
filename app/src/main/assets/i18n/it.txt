@@ -1133,3 +1133,5 @@ Vas mucho a este lugar	Vai spesso in questo posto
 días	giorni
 Toca para ponerle nombre y guardarlo	Tocca per dargli un nome e salvarlo
 Guardar en mis lugares	Salva nei miei luoghi
+Tiempo	Tempo
+Distancia	Distanza

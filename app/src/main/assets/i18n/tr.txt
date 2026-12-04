@@ -1133,3 +1133,5 @@ Vas mucho a este lugar	Buraya sık gidiyorsun
 días	gün
 Toca para ponerle nombre y guardarlo	Ad verip kaydetmek için dokun
 Guardar en mis lugares	Yerlerime kaydet
+Tiempo	Süre
+Distancia	Mesafe

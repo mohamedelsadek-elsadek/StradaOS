@@ -798,9 +798,10 @@ public class Main extends Activity {
                 }
                 else if ("dividir-aviso".equals(v)) splitHint("com.android.chrome");
                 else if ("cyber-demo".equals(v) && cyberDash != null) {   // pruebas: números como con la pieza OBD
+                    cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;   // que el GPS y el reloj no lo borren
                     cyberDash.setObd(true, 2350, 89, 62);
                     cyberDash.setSpeed(78, true);
-                    cyberDash.setTrip(I18n.t("Viaje") + " 12.4 km  ·  ⏱ 0:25");
+                    cyberDash.setTrip(true, "1:16", "32.6");
                 }
                 else if ("video-yt".equals(v) && mapCardRef != null) { ensureVideoCard(); videoCard.openYoutube(); }
                 else if (v.startsWith("video-vel:") && videoCard != null) {
@@ -1886,6 +1887,11 @@ public class Main extends Activity {
         final float dy = cardH - 380 + (carSpeed ? 0 : 130) - gx;
         carTv = tv(prefs.getString("car_name", "Mi vehículo"), 20, TEXT, true);
         View badge = extrasOn() ? carBadge() : null;
+        if (badge instanceof TextView) {   // la marca ya está en la chapa: no repetirla en el nombre («NISSAN  Nissan»)
+            String brand = prefs.getString("car_brand", "NISSAN").trim(), nm = carTv.getText().toString().trim();
+            if (brand.length() > 0 && nm.toLowerCase(java.util.Locale.US).startsWith(brand.toLowerCase(java.util.Locale.US)))
+                carTv.setText(nm.substring(brand.length()).trim());
+        }
         if (badge != null) {
             place(card, carTv, 120, 16, 160, 26);
             if (badge instanceof ImageView) place(card, badge, 18, 10, 96, 36);
@@ -2019,19 +2025,23 @@ public class Main extends Activity {
     private CyberDash cyberDash;
 
     /** Viaje, aceite y lo de la pieza OBD en el tablero cyber. */
+    private long cyberDemoUntil;
+
     private void updateCyber() {
-        if (cyberDash == null) return;
+        if (cyberDash == null || SystemClock.elapsedRealtime() < cyberDemoUntil) return;
         long st = Extras.tripStartMs(prefs);
         if (st > 0) {
             long sec = Math.max(0, (System.currentTimeMillis() - st) / 1000);
-            cyberDash.setTrip(I18n.t("Viaje") + " " + String.format(java.util.Locale.US, "%.1f", toUnit(Extras.tripKm(prefs))) + " " + unit()
-                + "  ·  ⏱ " + String.format(java.util.Locale.US, "%d:%02d", sec / 3600, (sec / 60) % 60));
-        } else cyberDash.setTrip(I18n.t("Sin viaje"));
+            cyberDash.setTrip(true, String.format(java.util.Locale.US, "%d:%02d", sec / 3600, (sec / 60) % 60),
+                String.format(java.util.Locale.US, "%.1f", toUnit(Extras.tripKm(prefs))));
+        } else cyberDash.setTrip(false, "", "");
         if (oilOn() && prefs.contains("odo_base_km")) {
             float every = Math.max(1, prefs.getFloat("oil_interval_km", 5000)), left = oilNextKm() - odoKm(), fr = 1 - left / every;
-            cyberDash.setOil(Math.max(0, Math.min(1, fr)), Math.round(toUnit(left)) <= 0 ? I18n.t("¡Cambiar aceite!") : I18n.t("Aceite: " + fmtDist(left)),
-                fr >= 1 ? CyberDash.HOT : fr >= 0.9f ? CyberDash.WARN : CyberDash.GREEN);
-        } else cyberDash.setOil(-1, "", 0);
+            boolean due = Math.round(toUnit(left)) <= 0;
+            cyberDash.setOil(Math.max(0, Math.min(1, fr)), I18n.t("Aceite") + (due ? "" : " · " + unit()),
+                due ? I18n.t("¡Cambiar!") : I18n.integer(Math.round(toUnit(left))),
+                fr >= 1 ? CyberDash.HOT : fr >= 0.9f ? CyberDash.WARN : CyberDash.GOLD);
+        } else cyberDash.setOil(-1, "", "", 0);
         cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
     }
 
@@ -6941,7 +6951,7 @@ public class Main extends Activity {
         float v = speedFix(useMph() ? kmh * 0.621371f : kmh);
         speedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--");
         if (carGauge != null) carGauge.setSpeed(kmh < 2 ? 0 : v, ok);
-        if (cyberDash != null && !(Obd.connected && Obd.speed >= 0)) cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
+        if (cyberDash != null && !(Obd.connected && Obd.speed >= 0) && SystemClock.elapsedRealtime() >= cyberDemoUntil) cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
         if (videoCard != null) videoCard.setSpeed(SystemClock.elapsedRealtime() < videoTestUntil ? videoTestKmh : ok ? kmh : 0, prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
         if (mapGauge != null) mapGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (topSpeedTv != null) topSpeedTv.setText((ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--") + " " + (useMph() ? "mph" : "km/h"));

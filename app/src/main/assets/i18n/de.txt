@@ -1133,3 +1133,5 @@ Vas mucho a este lugar	Hier bist du oft
 días	Tage
 Toca para ponerle nombre y guardarlo	Tippen, um ihn zu benennen und zu speichern
 Guardar en mis lugares	In meinen Orten speichern
+Tiempo	Zeit
+Distancia	Strecke

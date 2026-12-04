@@ -1133,3 +1133,5 @@ Vas mucho a este lugar	你经常来这里
 días	天
 Toca para ponerle nombre y guardarlo	点一下命名并保存
 Guardar en mis lugares	保存到我的地点
+Tiempo	时间
+Distancia	距离

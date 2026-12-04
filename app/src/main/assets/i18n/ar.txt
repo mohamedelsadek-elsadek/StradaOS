@@ -1265,3 +1265,5 @@ Vas mucho a este lugar	بتروح المكان ده كتير
 días	أيام
 Toca para ponerle nombre y guardarlo	دوس عشان تسمّيه وتحفظه
 Guardar en mis lugares	احفظه في أماكني
+Tiempo	الوقت
+Distancia	المسافة
