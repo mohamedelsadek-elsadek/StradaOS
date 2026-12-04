@@ -795,6 +795,11 @@ public class Main extends Activity {
                     applyTheme(); applyAccent(); rebuild();
                 }
                 else if ("dividir-aviso".equals(v)) splitHint("com.android.chrome");
+                else if ("cyber-demo".equals(v) && cyberDash != null) {   // pruebas: números como con la pieza OBD
+                    cyberDash.setObd(true, 2350, 89, 62);
+                    cyberDash.setSpeed(78, true);
+                    cyberDash.setTrip(I18n.t("Viaje") + " 12.4 km  ·  ⏱ 0:25");
+                }
                 else if ("ruta-falla".equals(v)) {   // pruebas: ruta sin red ni mapa → aparece «Reintentar»
                     Nav.Place pl = new Nav.Place(); pl.lat = wLat + 0.05; pl.lon = wLon + 0.05; pl.name = "Prueba";
                     showRetry(new ArrayList<Nav.Place>(java.util.Collections.singletonList(pl)), pl, false);
@@ -1847,6 +1852,22 @@ public class Main extends Activity {
         }
         if (oilHome && speedo == 0) buildOilBadge(box, 0, 0);
         if (!oilHome) { oilValTv = null; oilBar = null; oilBarBg = null; oilLblTv = null; oilIc = null; }
+        // Elsadek Car: tablero cyber encima de todo el cuerpo de la tarjeta (lo de abajo se sigue actualizando igual)
+        cyberDash = null;
+        if (extrasOn() && carSpeed && prefs.getBoolean("cyber_dash", true)) {
+            cyberDash = new CyberDash(this, s);
+            cyberDash.setUnit(useMph());
+            place(card, cyberDash, 10, 58, 280, cardH - 68);
+            cyberDash.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
+                new TB(Main.this, dlg()).setTitle("Tablero cyber")
+                    .setItems(new String[]{I18n.t("Volver a la tarjeta normal"), I18n.t("Corregir la velocidad")}, new DialogInterface.OnClickListener() {
+                        public void onClick(DialogInterface d, int w) {
+                            if (w == 0) { prefs.edit().putBoolean("cyber_dash", false).apply(); rebuild(); }
+                            else showSettings(C_HOME);
+                        }}).show();
+                return true; }});
+            updateCyber();
+        }
         // Oculta: se arma igual (la velocidad y el aceite siguen actualizándose sin fallar) pero no se muestra.
         if (!showCar) board.removeView(card);
         setGps(false, 0);
@@ -1855,6 +1876,25 @@ public class Main extends Activity {
     // ───────────────────────── recordatorio de cambio de aceite ─────────────────────────
     // StradaOS no puede leer el odómetro del tablero, así que lo estima: el usuario escribe el kilometraje una vez
     // y StradaOS le suma la distancia recorrida que mide el GPS. Todo se guarda en km; se muestra en km o millas.
+
+    private CyberDash cyberDash;
+
+    /** Viaje, aceite y lo de la pieza OBD en el tablero cyber. */
+    private void updateCyber() {
+        if (cyberDash == null) return;
+        long st = Extras.tripStartMs(prefs);
+        if (st > 0) {
+            long sec = Math.max(0, (System.currentTimeMillis() - st) / 1000);
+            cyberDash.setTrip(I18n.t("Viaje") + " " + String.format(java.util.Locale.US, "%.1f", toUnit(Extras.tripKm(prefs))) + " " + unit()
+                + "  ·  ⏱ " + String.format(java.util.Locale.US, "%d:%02d", sec / 3600, (sec / 60) % 60));
+        } else cyberDash.setTrip(I18n.t("Sin viaje"));
+        if (oilOn() && prefs.contains("odo_base_km")) {
+            float every = Math.max(1, prefs.getFloat("oil_interval_km", 5000)), left = oilNextKm() - odoKm(), fr = 1 - left / every;
+            cyberDash.setOil(Math.max(0, Math.min(1, fr)), Math.round(toUnit(left)) <= 0 ? I18n.t("¡Cambiar aceite!") : I18n.t("Aceite: " + fmtDist(left)),
+                fr >= 1 ? CyberDash.HOT : fr >= 0.9f ? CyberDash.WARN : CyberDash.GREEN);
+        } else cyberDash.setOil(-1, "", 0);
+        cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
+    }
 
     private TextView oilValTv, oilLblTv;
     private ImageView oilIc;
@@ -5058,6 +5098,7 @@ public class Main extends Activity {
     private final Runnable liveTick = new Runnable() { public void run() {
         h.removeCallbacks(this);
         try {
+            if (cyberDash != null) updateCyber();
             if (Extras.tripStartMs(prefs) > 0) {
                 if (prefs.getInt("odo_view", 0) == 1) updateOdoPanel();
                 if (tripTv != null) tripTv.setText(tripText(Extras.tripKm(prefs), Extras.tripMin(prefs)));
@@ -5327,6 +5368,11 @@ public class Main extends Activity {
     }
 
     private void obdShow() {
+        if (cyberDash != null) {
+            // con la pieza conectada, la velocidad del tablero cyber es la de la computadora del carro
+            if (Obd.connected && Obd.speed >= 0) cyberDash.setSpeed(useMph() ? Obd.speed * 0.621371f : Obd.speed, true);
+            cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
+        }
         if (obdTv == null) return;
         String t;
         if (!Obd.connected) t = "OBD ✗";
@@ -6392,6 +6438,7 @@ public class Main extends Activity {
         float v = speedFix(useMph() ? kmh * 0.621371f : kmh);
         speedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--");
         if (carGauge != null) carGauge.setSpeed(kmh < 2 ? 0 : v, ok);
+        if (cyberDash != null && !(Obd.connected && Obd.speed >= 0)) cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
         if (mapGauge != null) mapGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (topSpeedTv != null) topSpeedTv.setText((ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--") + " " + (useMph() ? "mph" : "km/h"));
         int gs = ok ? 0 : gpsState();
@@ -8384,6 +8431,9 @@ public class Main extends Activity {
                 prefs.getInt("speedo", 0), new IntCb() { public void on(int i) {
                     prefs.edit().putInt("speedo", i).apply(); rebuild();
                 }});
+            if (extrasOn()) toggle(lay, "Tablero cyber", "Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)",
+                prefs.getBoolean("cyber_dash", true), new IntCb() { public void on(int i) {
+                    prefs.edit().putBoolean("cyber_dash", i == 1).apply(); rebuild(); showSettings(settingsCat); }});
         }
         LinearLayout mp = section(body, "Mapa");
         final String[] connKeys = {"both", "aa", "cp", "none"};

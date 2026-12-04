@@ -1091,3 +1091,11 @@ Cambiar (buscar)	Değiştir (ara)
 Elegir en el mapa	Haritadan seç
 Deja presionado el mapa para elegir un punto	Bir nokta seçmek için haritaya basılı tutun
 Reintentar	Tekrar dene
+Revoluciones	Devir
+Temperatura	Sıcaklık
+Viaje	Yolculuk
+Sin viaje	Yolculuk yok
+Tablero cyber	Siber gösterge
+Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Mavi ve yeşil neon: büyük hız, devir, sıcaklık ve yakıt (OBD adaptöründen)
+Volver a la tarjeta normal	Normal karta dön
+Corregir la velocidad	Hızı düzelt

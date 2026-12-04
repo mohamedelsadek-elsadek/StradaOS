@@ -1091,3 +1091,11 @@ Cambiar (buscar)	更改（搜索）
 Elegir en el mapa	在地图上选择
 Deja presionado el mapa para elegir un punto	长按地图选择位置
 Reintentar	重试
+Revoluciones	转速
+Temperatura	温度
+Viaje	行程
+Sin viaje	无行程
+Tablero cyber	赛博仪表盘
+Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	蓝绿霓虹：大号速度、转速、温度和油量（来自 OBD 适配器）
+Volver a la tarjeta normal	恢复普通卡片
+Corregir la velocidad	校正速度

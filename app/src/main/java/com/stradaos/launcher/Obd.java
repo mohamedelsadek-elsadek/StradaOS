@@ -24,7 +24,7 @@ final class Obd {
     static volatile boolean running, connected;
     static volatile String status = "مش متوصلة", device = "", version = "";
     static volatile float volt = Float.NaN;
-    static volatile int coolant = Integer.MIN_VALUE, rpm = -1, speed = -1;
+    static volatile int coolant = Integer.MIN_VALUE, rpm = -1, speed = -1, fuel = -1;
     static volatile long lastOk;
     static final List<String> log = new ArrayList<String>();
     /** بيتنادى على الـ main thread بعد كل قراية. */
@@ -149,7 +149,11 @@ final class Obd {
         addLog("✓ اتوصل بـ " + device);
     }
 
+    private static boolean fuelOk = true;
+    private static int fuelMiss;
+
     private static void init() throws Exception {
+        fuelOk = true; fuelMiss = 0;
         status = "بيجهز القطعة…";
         fire();
         String z = cmd("ATZ", 4000);
@@ -175,9 +179,16 @@ final class Obd {
         rpm = r != null ? (r[0] * 256 + r[1]) / 4 : rr.contains("NO DATA") ? 0 : -1;   // NO DATA = الموتور مطفي
         int[] sp = pid(cmd("010D", 3000), "410D", 1);
         speed = sp != null ? sp[0] : -1;
+        // البنزين في التانك (%): مش كل العربيات بتديه؛ لو مارجعش رد نبطّل نسأل عشان القراية تفضل سريعة
+        if (fuelOk) {
+            int[] fl = pid(cmd("012F", 3000), "412F", 1);
+            fuel = fl != null ? Math.round(fl[0] * 100f / 255f) : -1;
+            if (fl == null && ++fuelMiss >= 3) fuelOk = false;
+            if (fl != null) fuelMiss = 0;
+        }
         if (coolant != Integer.MIN_VALUE || rpm >= 0) status = "متوصلة ✓";
         p.edit().putFloat("obd_v", Float.isNaN(volt) ? 0 : volt).putInt("obd_c", coolant == Integer.MIN_VALUE ? -100 : coolant)
-            .putInt("obd_rpm", rpm).putLong("obd_t", System.currentTimeMillis()).apply();
+            .putInt("obd_rpm", rpm).putInt("obd_fuel", fuel).putLong("obd_t", System.currentTimeMillis()).apply();
     }
 
     /** "41 05 5A" أو "41055A" → البايتات بعد الرأس. */

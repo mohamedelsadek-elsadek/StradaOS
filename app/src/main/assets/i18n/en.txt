@@ -1157,3 +1157,10 @@ Cambiar (buscar)	Change (search)
 Elegir en el mapa	Pick on the map
 Deja presionado el mapa para elegir un punto	Press and hold the map to pick a point
 Reintentar	Try again
+Revoluciones	RPM
+Temperatura	Temperature
+Viaje	Trip
+Tablero cyber	Cyber dashboard
+Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Blue and green neon: big speed, RPM, temperature and fuel (from the OBD adapter)
+Volver a la tarjeta normal	Back to the normal card
+Corregir la velocidad	Correct the speed

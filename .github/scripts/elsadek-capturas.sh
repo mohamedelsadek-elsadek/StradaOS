@@ -92,6 +92,9 @@ adb shell input keyevent 4; sleep 1
 # 3) la ruta no se calculó → «Reintentar» en el mismo lugar
 adb shell am start -n $A --es prueba inicio; sleep 3
 adb shell am start -n $A --es prueba ruta-falla; shot 19-reintentar 2
+# 4) tablero cyber (números de prueba como con la pieza OBD)
+adb shell am start -n $A --es prueba inicio; sleep 3
+adb shell am start -n $A --es prueba cyber-demo; shot 20-cyber 3
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

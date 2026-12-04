@@ -1091,3 +1091,11 @@ Cambiar (buscar)	Ändern (suchen)
 Elegir en el mapa	Auf der Karte wählen
 Deja presionado el mapa para elegir un punto	Lange auf die Karte drücken, um einen Punkt zu wählen
 Reintentar	Erneut versuchen
+Revoluciones	Drehzahl
+Temperatura	Temperatur
+Viaje	Fahrt
+Sin viaje	Keine Fahrt
+Tablero cyber	Cyber-Tacho
+Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Blau-grünes Neon: große Geschwindigkeit, Drehzahl, Temperatur und Kraftstoff (vom OBD-Adapter)
+Volver a la tarjeta normal	Zurück zur normalen Karte
+Corregir la velocidad	Geschwindigkeit korrigieren

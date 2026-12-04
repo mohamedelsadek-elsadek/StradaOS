@@ -1091,3 +1091,11 @@ Cambiar (buscar)	Changer (rechercher)
 Elegir en el mapa	Choisir sur la carte
 Deja presionado el mapa para elegir un punto	Appuyez longuement sur la carte pour choisir un point
 Reintentar	Réessayer
+Revoluciones	Régime
+Temperatura	Température
+Viaje	Trajet
+Sin viaje	Aucun trajet
+Tablero cyber	Tableau de bord cyber
+Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Néon bleu et vert : grande vitesse, régime, température et carburant (de l'adaptateur OBD)
+Volver a la tarjeta normal	Revenir à la carte normale
+Corregir la velocidad	Corriger la vitesse

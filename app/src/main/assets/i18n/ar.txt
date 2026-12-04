@@ -1224,3 +1224,10 @@ Cambiar (buscar)	غيّره من البحث
 Elegir en el mapa	اختار من الخريطة
 Deja presionado el mapa para elegir un punto	دوس مطوّل على أي مكان في الخريطة عشان تختاره
 Reintentar	حاول تاني
+Revoluciones	لفات الموتور
+Temperatura	الحرارة
+Viaje	الرحلة
+Tablero cyber	تابلوه سايبر
+Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	نيون أزرق وأخضر: سرعة كبيرة، ولفات الموتور والحرارة والبنزين (من قطعة الكشف OBD)
+Volver a la tarjeta normal	ارجع للكارت العادي
+Corregir la velocidad	ظبط السرعة

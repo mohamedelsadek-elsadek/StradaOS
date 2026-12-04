@@ -1091,3 +1091,11 @@ Cambiar (buscar)	Tukar (cari)
 Elegir en el mapa	Pilih pada peta
 Deja presionado el mapa para elegir un punto	Tekan lama pada peta untuk memilih titik
 Reintentar	Cuba lagi
+Revoluciones	RPM
+Temperatura	Suhu
+Viaje	Perjalanan
+Sin viaje	Tiada perjalanan
+Tablero cyber	Papan pemuka siber
+Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Neon biru dan hijau: kelajuan besar, RPM, suhu dan minyak (dari penyesuai OBD)
+Volver a la tarjeta normal	Kembali ke kad biasa
+Corregir la velocidad	Betulkan kelajuan

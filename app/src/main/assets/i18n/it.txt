@@ -1091,3 +1091,11 @@ Cambiar (buscar)	Cambia (cerca)
 Elegir en el mapa	Scegli sulla mappa
 Deja presionado el mapa para elegir un punto	Tieni premuto sulla mappa per scegliere un punto
 Reintentar	Riprova
+Revoluciones	Giri
+Temperatura	Temperatura
+Viaje	Viaggio
+Sin viaje	Nessun viaggio
+Tablero cyber	Cruscotto cyber
+Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Neon blu e verde: velocità grande, giri, temperatura e carburante (dall'adattatore OBD)
+Volver a la tarjeta normal	Torna alla scheda normale
+Corregir la velocidad	Correggi la velocità
