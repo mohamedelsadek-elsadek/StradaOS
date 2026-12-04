@@ -1123,3 +1123,13 @@ Pon con − y + lo que marca el tablero	Tetapkan dengan − dan + apa yang ditun
 Esperando señal GPS…	Menunggu isyarat GPS…
 Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Pandu pada kelajuan tetap (60 atau 80) dan pilih peratus yang menjadikan kedua-dua nombor sama.
 Listo	Selesai
+Lugar nuevo	Tempat baharu
+Casa de mamá, la granja…	Rumah emak, ladang…
+Nombre del lugar	Nama tempat
+Aquí donde estoy	Di sini
+Guardado en	Disimpan sebagai
+Ya existe un lugar con ese nombre	Tempat dengan nama itu sudah wujud
+Vas mucho a este lugar	Anda kerap ke sini
+días	hari
+Toca para ponerle nombre y guardarlo	Ketik untuk menamakan dan menyimpannya
+Guardar en mis lugares	Simpan ke tempat saya

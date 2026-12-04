@@ -116,6 +116,9 @@ adb shell input keyevent 4; sleep 1
 # 9) el viaje sigue contando después de cerrar y volver: 12 km guardados + 3 km recorridos con la app cerrada
 adb shell am start -n $A --es prueba viaje-vuelta; sleep 2; shot 25-viaje-antes 1
 adb emu geo fix 31.2357 30.0444; sleep 2; adb emu geo fix 31.2358 30.0445; shot 25-viaje-vuelta 3
+# 10) أماكني: بيت ماما، مزارع المصرية + اقتراح مكان بتركن فيه كتير
+adb shell am start -n $A --es prueba mis-lugares; shot 26-mis-lugares 3
+adb shell input keyevent 4; sleep 1
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

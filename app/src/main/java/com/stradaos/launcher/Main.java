@@ -808,6 +808,15 @@ public class Main extends Activity {
                 else if ("video-cerrar".equals(v)) closeVideo();
                 else if ("actualizacion-demo".equals(v)) { prefs.edit().putString("upd_avail", "9.9.9").apply(); showUpdIcon(); }
                 else if ("calibrar".equals(v)) speedCalib();
+                else if ("mis-lugares".equals(v)) {   // pruebas: dos lugares míos + un sitio frecuente sin guardar
+                    prefs.edit().putString("my_places", "[{\"k\":\"nav_p_mama\",\"n\":\"بيت ماما\"},{\"k\":\"nav_p_granja\",\"n\":\"مزارع المصرية\"}]")
+                        .putString("park_spots", "[{\"a\":30.0610,\"o\":31.2200,\"n\":5,\"d\":\"2026-01-01\"}]").apply();
+                    Nav.Place a1 = new Nav.Place(); a1.name = "بيت ماما"; a1.sub = "مدينة نصر"; a1.lat = 30.0561; a1.lon = 31.3301;
+                    Nav.setSavedPlace(Main.this, "nav_p_mama", a1);
+                    Nav.Place a2 = new Nav.Place(); a2.name = "مزارع المصرية"; a2.sub = "طريق مصر إسكندرية الصحراوي"; a2.lat = 30.1900; a2.lon = 30.9800;
+                    Nav.setSavedPlace(Main.this, "nav_p_granja", a2);
+                    openNavSearch(false);
+                }
                 else if ("viaje-vuelta".equals(v)) {   // pruebas: el viaje sigue tras cerrarse la app (3 km más al norte hace 4 min)
                     long now = System.currentTimeMillis();
                     Extras.tripForget();
@@ -4225,6 +4234,10 @@ public class Main extends Activity {
         else openDrawer();
     }
 
+    private static String arNorm(String t) {
+        return t.replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي').replaceAll("[\\u064B-\\u0652]", "").trim();
+    }
+
     private void navigateSavedSlot(String key, String label) {
         Nav.Place p = Nav.savedPlace(this, key);
         if (p == null) {
@@ -4504,6 +4517,7 @@ public class Main extends Activity {
         LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, -2);
         qlp.bottomMargin = (int) (8 * s);
         body.addView(quickRow, qlp);
+        if (extrasOn()) addMyPlaceSlots(body, dref, insertActive, addStopMode);
         if (extrasOn() && !insertActive && liveMap != null) {
             // tercera forma: dejar presionado un punto del mapa (alfiler + «Empezar ruta»)
             TextView pick = tv("📍 " + I18n.t("Elegir en el mapa"), 13, TEXT, true);
@@ -4572,6 +4586,183 @@ public class Main extends Activity {
         dref[0] = b.show();
     }
 
+    // ── Elsadek Car: «أماكني» زي البيت والشغل (بيت ماما، المزارع…) ──
+    // my_places = [{k: مفتاح الحفظ nav_p_…, n: الاسم}]؛ المكان نفسه محفوظ زي البيت بـ Nav.setSavedPlace(k)
+
+    private org.json.JSONArray myPlaces() {
+        try { return new org.json.JSONArray(prefs.getString("my_places", "[]")); } catch (Throwable e) { return new org.json.JSONArray(); }
+    }
+
+    private String slotLabel(String key) {
+        if ("nav_home".equals(key)) return I18n.t("Casa");
+        if ("nav_work".equals(key)) return I18n.t("Trabajo");
+        org.json.JSONArray a = myPlaces();
+        for (int i = 0; i < a.length(); i++) if (key.equals(a.optJSONObject(i).optString("k"))) return a.optJSONObject(i).optString("n");
+        return key;
+    }
+
+    private boolean isMyPlaceKey(String key) { return key != null && key.startsWith("nav_p_"); }
+
+    /** Pone el nombre de la lista dentro del lugar guardado (así se ve igual en la ruta y en la voz). */
+    private void saveSlot(String key, Nav.Place p) {
+        if (isMyPlaceKey(key) && p != null) {
+            Nav.Place q = new Nav.Place();
+            q.lat = p.lat; q.lon = p.lon;
+            q.name = slotLabel(key);
+            q.sub = p.name != null && !p.name.equals(q.name) ? p.name : String.format(java.util.Locale.US, "%.5f, %.5f", p.lat, p.lon);
+            p = q;
+        }
+        Nav.setSavedPlace(this, key, p);
+        toast(I18n.t("Guardado en") + " " + slotLabel(key));
+    }
+
+    private void removeMyPlace(String key) {
+        org.json.JSONArray a = myPlaces(), b = new org.json.JSONArray();
+        for (int i = 0; i < a.length(); i++) if (!key.equals(a.optJSONObject(i).optString("k"))) b.put(a.opt(i));
+        prefs.edit().putString("my_places", b.toString()).apply();
+        Nav.setSavedPlace(this, key, null);
+    }
+
+    /** Agrega un nombre a «أماكني» y devuelve su clave (o null si ya existe / está vacío). */
+    private String newMyPlace(String name) {
+        name = name == null ? "" : name.trim();
+        if (name.length() == 0) return null;
+        org.json.JSONArray a = myPlaces();
+        for (int i = 0; i < a.length(); i++)
+            if (name.equals(a.optJSONObject(i).optString("n"))) { toast("Ya existe un lugar con ese nombre"); return null; }
+        String k = "nav_p_" + Long.toString(System.currentTimeMillis(), 36);
+        try { a.put(new org.json.JSONObject().put("k", k).put("n", name)); } catch (Throwable ignored) { }
+        prefs.edit().putString("my_places", a.toString()).apply();
+        return k;
+    }
+
+    /** Elegir de dónde sale el lugar: aquí, buscando o con el alfiler en el mapa. */
+    private void chooseSlotSource(final String key, final boolean insertActive) {
+        new TB(this, dlg()).raw().setTitle(slotLabel(key))
+            .setItems(new String[]{I18n.t("Aquí donde estoy"), I18n.t("Cambiar (buscar)"), I18n.t("Elegir en el mapa")}, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    if (w == 0) { if (saveCurrentGpsAs(key, slotLabel(key))) openNavSearch(insertActive); }
+                    else {
+                        saveSlotKey = key; saveSlotAt = SystemClock.elapsedRealtime();
+                        if (w == 1) openNavSearch(false); else toast("Deja presionado el mapa para elegir un punto");
+                    }
+                }
+            }).setNegativeButton("Cancelar", null).show();
+    }
+
+    private void addMyPlaceSlots(LinearLayout body, final android.app.AlertDialog[] dref, final boolean insertActive, final boolean[] addStopMode) {
+        org.json.JSONArray a = myPlaces();
+        int n = a.length() + 1;   // + «مكان جديد»
+        LinearLayout row = null;
+        for (int i = 0; i < n; i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+                rlp.bottomMargin = (int) (8 * s);
+                body.addView(row, rlp);
+            }
+            boolean left = i % 2 == 0;
+            if (i < a.length()) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                addQuickSlot(row, o.optString("k"), o.optString("n"), left, dref, insertActive, addStopMode);
+            } else {
+                LinearLayout slot = new LinearLayout(this);
+                slot.setOrientation(LinearLayout.VERTICAL);
+                slot.setGravity(Gravity.CENTER);
+                slot.setBackground(round(INNER, 12));
+                slot.setPadding((int) (12 * s), (int) (9 * s), (int) (12 * s), (int) (9 * s));
+                slot.addView(tv("+ " + I18n.t("Lugar nuevo"), 14, RED, true));
+                TextView sub = tv(I18n.t("Casa de mamá, la granja…"), 11, MUTED, false);
+                sub.setPadding(0, (int) (2 * s), 0, 0);
+                slot.addView(sub);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+                if (left) lp.rightMargin = (int) (8 * s);
+                row.addView(slot, lp);
+                slot.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                    if (dref[0] != null) try { dref[0].dismiss(); } catch (Throwable ignored) { }
+                    askText(I18n.t("Nombre del lugar"), "", new TextCb() { public void on(String name) {
+                        String k = newMyPlace(name);
+                        if (k != null) chooseSlotSource(k, insertActive);
+                    }});
+                }});
+                if (left) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            }
+        }
+        // sugerencia: un sitio donde se estaciona mucho y no está guardado
+        final org.json.JSONObject sug = frequentSpot();
+        if (sug != null) {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.HORIZONTAL);
+            box.setGravity(Gravity.CENTER_VERTICAL);
+            box.setBackground(round(0x332DBE6C, 12));
+            box.setPadding((int) (12 * s), (int) (8 * s), (int) (6 * s), (int) (8 * s));
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.addView(tv("📍 " + I18n.t("Vas mucho a este lugar") + " (" + sug.optInt("n") + " " + I18n.t("días") + ")", 13, TEXT, true));
+            col.addView(tv(I18n.t("Toca para ponerle nombre y guardarlo"), 11, SOFT, false));
+            box.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView no = tv("✕", 18, MUTED, true);
+            no.setPadding((int) (12 * s), (int) (4 * s), (int) (12 * s), (int) (4 * s));
+            box.addView(no);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-1, -2);
+            blp.bottomMargin = (int) (8 * s);
+            body.addView(box, blp);
+            box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (dref[0] != null) try { dref[0].dismiss(); } catch (Throwable ignored) { }
+                askText(I18n.t("Nombre del lugar"), "", new TextCb() { public void on(String name) {
+                    String k = newMyPlace(name);
+                    if (k == null) return;
+                    Nav.Place p = new Nav.Place();
+                    p.lat = sug.optDouble("a"); p.lon = sug.optDouble("o"); p.name = name.trim();
+                    saveSlot(k, p);
+                    openNavSearch(insertActive);
+                }});
+            }});
+            no.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                spotIgnore(sug);
+                if (dref[0] != null) try { dref[0].dismiss(); } catch (Throwable ignored) { }
+                openNavSearch(insertActive);
+            }});
+        }
+    }
+
+    /** El sitio con más días estacionado (3 o más) que no está guardado ni descartado. */
+    private org.json.JSONObject frequentSpot() {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("park_spots", "[]"));
+            List<Nav.Place> saved = new ArrayList<Nav.Place>();
+            saved.add(Nav.savedPlace(this, "nav_home")); saved.add(Nav.savedPlace(this, "nav_work"));
+            org.json.JSONArray m = myPlaces();
+            for (int i = 0; i < m.length(); i++) saved.add(Nav.savedPlace(this, m.optJSONObject(i).optString("k")));
+            org.json.JSONObject best = null;
+            float[] d = new float[1];
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                if (o.optBoolean("x") || o.optInt("n") < 3) continue;
+                boolean known = false;
+                for (Nav.Place p : saved) {
+                    if (p == null) continue;
+                    Location.distanceBetween(p.lat, p.lon, o.getDouble("a"), o.getDouble("o"), d);
+                    if (d[0] < 250) { known = true; break; }
+                }
+                if (!known && (best == null || o.optInt("n") > best.optInt("n"))) best = o;
+            }
+            return best;
+        } catch (Throwable e) { return null; }
+    }
+
+    private void spotIgnore(org.json.JSONObject sug) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(prefs.getString("park_spots", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                if (Math.abs(o.getDouble("a") - sug.getDouble("a")) < 1e-6 && Math.abs(o.getDouble("o") - sug.getDouble("o")) < 1e-6) o.put("x", true);
+            }
+            prefs.edit().putString("park_spots", a.toString()).apply();
+        } catch (Throwable ignored) { }
+    }
+
     private void addQuickSlot(LinearLayout parent, final String key, final String label, boolean leftMarginRight,
                               final android.app.AlertDialog[] dref, final boolean insertActive, final boolean[] addStopMode) {
         final Nav.Place saved = Nav.savedPlace(this, key);
@@ -4602,11 +4793,16 @@ public class Main extends Activity {
             slot.setOnLongClickListener(new View.OnLongClickListener() {
                 public boolean onLongClick(View v) {
                     if (dref[0] != null) try { dref[0].dismiss(); } catch (Throwable ignored) { }
+                    String[] it0 = isMyPlaceKey(key)
+                        ? new String[]{I18n.t("Actualizar con GPS actual"), I18n.t("Cambiar (buscar)"), I18n.t("Cambiar el nombre"), I18n.t("Borrar")}
+                        : new String[]{I18n.t("Actualizar con GPS actual"), I18n.t("Cambiar (buscar)")};
                     new TB(Main.this, dlg()).raw().setTitle(I18n.t(label))
-                        .setItems(new String[]{I18n.t("Actualizar con GPS actual"), I18n.t("Cambiar (buscar)")}, new DialogInterface.OnClickListener() {
+                        .setItems(it0, new DialogInterface.OnClickListener() {
                             public void onClick(DialogInterface d, int w) {
                                 if (w == 0) { if (saveCurrentGpsAs(key, label)) openNavSearch(insertActive); }
-                                else { saveSlotKey = key; saveSlotAt = SystemClock.elapsedRealtime(); openNavSearch(false); }
+                                else if (w == 1) { saveSlotKey = key; saveSlotAt = SystemClock.elapsedRealtime(); openNavSearch(false); }
+                                else if (w == 2) renameMyPlace(key, insertActive);
+                                else { removeMyPlace(key); toast("Eliminado"); openNavSearch(insertActive); }
                             }
                         }).setNegativeButton("Cancelar", null).show();
                     return true;
@@ -4617,7 +4813,14 @@ public class Main extends Activity {
             slot.setOnLongClickListener(new View.OnLongClickListener() {
                 public boolean onLongClick(View v) {
                     if (dref[0] != null) try { dref[0].dismiss(); } catch (Throwable ignored) { }
-                    String[] items = {
+                    String[] items = isMyPlaceKey(key) ? new String[]{
+                        I18n.t("Ir ahora"),
+                        I18n.t("Añadir como parada"),
+                        I18n.t("Actualizar con GPS actual"),
+                        I18n.t("Cambiar (buscar)"),
+                        I18n.t("Borrar"),
+                        I18n.t("Cambiar el nombre")
+                    } : new String[]{
                         I18n.t("Ir ahora"),
                         I18n.t("Añadir como parada"),
                         I18n.t("Actualizar con GPS actual"),
@@ -4632,6 +4835,8 @@ public class Main extends Activity {
                                 else if (w == 1) handlePickedPlace(saved, insertActive, true);
                                 else if (w == 2) { if (saveCurrentGpsAs(key, label)) openNavSearch(insertActive); }
                                 else if (w == 3) { saveSlotKey = key; saveSlotAt = SystemClock.elapsedRealtime(); openNavSearch(false); }
+                                else if (w == 5) renameMyPlace(key, insertActive);
+                                else if (isMyPlaceKey(key)) { removeMyPlace(key); toast("Eliminado"); openNavSearch(insertActive); }
                                 else {
                                     Nav.setSavedPlace(Main.this, key, null);
                                     toast("Eliminado");
@@ -4647,6 +4852,21 @@ public class Main extends Activity {
         }
     }
 
+    private void renameMyPlace(final String key, final boolean insertActive) {
+        askText(I18n.t("Nombre del lugar"), slotLabel(key), new TextCb() { public void on(String name) {
+            name = name.trim();
+            if (name.length() == 0) return;
+            org.json.JSONArray a = myPlaces();
+            try {
+                for (int i = 0; i < a.length(); i++) if (key.equals(a.getJSONObject(i).optString("k"))) a.getJSONObject(i).put("n", name);
+            } catch (Throwable ignored) { }
+            prefs.edit().putString("my_places", a.toString()).apply();
+            Nav.Place p = Nav.savedPlace(Main.this, key);
+            if (p != null) { p.name = name; Nav.setSavedPlace(Main.this, key, p); }
+            openNavSearch(insertActive);
+        }});
+    }
+
     private boolean saveCurrentGpsAs(String key, String label) {
         if (Double.isNaN(wLat) || Double.isNaN(wLon)) seedLastLocation();
         if (Double.isNaN(wLat) || Double.isNaN(wLon)) {
@@ -4658,8 +4878,7 @@ public class Main extends Activity {
         p.sub = String.format(java.util.Locale.US, "%.5f, %.5f", wLat, wLon);
         p.lat = wLat;
         p.lon = wLon;
-        Nav.setSavedPlace(this, key, p);
-        toast("nav_home".equals(key) ? "Guardado en Casa" : "Guardado en Trabajo");
+        saveSlot(key, p);
         return true;
     }
 
@@ -4740,8 +4959,7 @@ public class Main extends Activity {
             String k = saveSlotKey;
             saveSlotKey = null;
             if (SystemClock.elapsedRealtime() - saveSlotAt < 300000) {
-                Nav.setSavedPlace(this, k, p);
-                toast("nav_home".equals(k) ? "Guardado en Casa" : "Guardado en Trabajo");
+                saveSlot(k, p);
                 openNavSearch(false);
                 return;
             }
@@ -5086,6 +5304,15 @@ public class Main extends Activity {
                 toast("Guardado en Trabajo");
             }
         });
+        if (extrasOn()) {
+            labels.add(I18n.t("Guardar en mis lugares"));
+            actions.add(new Runnable() { public void run() {
+                askText(I18n.t("Nombre del lugar"), "", new TextCb() { public void on(String name) {
+                    String k = newMyPlace(name);
+                    if (k != null) saveSlot(k, curDest);
+                }});
+            }});
+        }
         labels.add(I18n.t("Abrir en otra app"));
         actions.add(new Runnable() { public void run() { openExternalNavApp(); } });
         labels.add(I18n.t("Detener navegación"));
@@ -5903,6 +6130,15 @@ public class Main extends Activity {
         if (c.contains("وقف") || c.contains("اسكت") || c.contains("اقفل الراديو") || c.contains("اقفل الاغاني")) {
             if (NetRadio.current != null) NetRadio.pause(this); else sendMediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE);
             return;
+        }
+        if (extrasOn() && (c.contains("ودي") || c.contains("روح") || c.contains("وصل"))) {   // «وديني بيت ماما»
+            org.json.JSONArray mp = myPlaces();
+            String cn = arNorm(c), bestK = null; int bestL = 0;
+            for (int i = 0; i < mp.length(); i++) {
+                String nm = arNorm(mp.optJSONObject(i).optString("n"));
+                if (nm.length() > bestL && (cn.contains(nm) || (nm.startsWith("ال") && cn.contains(nm.substring(2))))) { bestK = mp.optJSONObject(i).optString("k"); bestL = nm.length(); }
+            }
+            if (bestK != null) { navigateSavedSlot(bestK, slotLabel(bestK)); return; }
         }
         if (c.contains("البيت") && (c.contains("ودي") || c.contains("روح") || c.contains("وصل"))) { navigateSavedSlot("nav_home", "Casa"); return; }
         if (c.contains("الشغل") && (c.contains("ودي") || c.contains("روح") || c.contains("وصل"))) { navigateSavedSlot("nav_work", "Trabajo"); return; }

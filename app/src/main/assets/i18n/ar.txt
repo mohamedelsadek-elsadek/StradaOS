@@ -1255,3 +1255,13 @@ Pon con − y + lo que marca el tablero	حط بـ − و + الرقم اللي �
 Esperando señal GPS…	مستني إشارة GPS…
 Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	سوق بسرعة ثابتة (60 أو 80) واختار النسبة اللي تخلي الرقمين زي بعض.
 Listo	تمام
+Lugar nuevo	مكان جديد
+Casa de mamá, la granja…	بيت ماما، المزرعة…
+Nombre del lugar	اسم المكان
+Aquí donde estoy	هنا مكاني دلوقتي
+Guardado en	اتحفظ في
+Ya existe un lugar con ese nombre	فيه مكان بنفس الاسم ده
+Vas mucho a este lugar	بتروح المكان ده كتير
+días	أيام
+Toca para ponerle nombre y guardarlo	دوس عشان تسمّيه وتحفظه
+Guardar en mis lugares	احفظه في أماكني

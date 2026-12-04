@@ -138,7 +138,44 @@ final class Extras {
         }
         p.edit().putFloat("park_lat", (float) lat).putFloat("park_lon", (float) lon).putFloat("park_acc", acc)
             .putLong("park_t", t > 0 ? t : System.currentTimeMillis()).putLong("sync_state_at", 0).apply();   // يتبعت على طول
+        spotVisit(p, lat, lon, t > 0 ? t : System.currentTimeMillis());
         return true;
+    }
+
+    /**
+     * الأماكن اللي بتركن فيها كتير: كل ركنة بتتعد على أقرب مكان (150 م)، مرة واحدة في اليوم.
+     * لما مكان يوصل 3 أيام ومش متسجل، «حدد وجهتك» بيقترح تسجّله باسم.
+     * park_spots = [{a: lat, o: lon, n: عدد الأيام, d: آخر يوم, x: true لو قال لأ}]
+     */
+    static void spotVisit(SharedPreferences p, double lat, double lon, long t) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(p.getString("park_spots", "[]"));
+            String today = day(t);
+            float[] d = new float[1];
+            org.json.JSONObject hit = null;
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                Location.distanceBetween(o.getDouble("a"), o.getDouble("o"), lat, lon, d);
+                if (d[0] < 150) { hit = o; break; }
+            }
+            if (hit == null) {
+                hit = new org.json.JSONObject().put("a", lat).put("o", lon).put("n", 1).put("d", today);
+                a.put(hit);
+            } else if (!today.equals(hit.optString("d"))) {
+                int n = hit.optInt("n", 1);   // المكان يتظبط ناحية المتوسط
+                hit.put("a", (hit.getDouble("a") * n + lat) / (n + 1)).put("o", (hit.getDouble("o") * n + lon) / (n + 1));
+                hit.put("n", n + 1).put("d", today);
+            }
+            while (a.length() > 40) {   // يمسح الأقل والأقدم
+                int worst = 0;
+                for (int i = 1; i < a.length(); i++)
+                    if (a.getJSONObject(i).optInt("n") < a.getJSONObject(worst).optInt("n")) worst = i;
+                org.json.JSONArray b = new org.json.JSONArray();
+                for (int i = 0; i < a.length(); i++) if (i != worst) b.put(a.get(i));
+                a = b;
+            }
+            p.edit().putString("park_spots", a.toString()).apply();
+        } catch (Throwable ignored) { }
     }
 
     static final long TRIP_GAP = 20 * 60 * 1000L;

@@ -1123,3 +1123,13 @@ Pon con − y + lo que marca el tablero	Réglez avec − et + ce qu'affiche le c
 Esperando señal GPS…	En attente du signal GPS…
 Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Roulez à vitesse constante (60 ou 80) et choisissez le pourcentage qui rend les deux chiffres égaux.
 Listo	Terminé
+Lugar nuevo	Nouveau lieu
+Casa de mamá, la granja…	Chez maman, la ferme…
+Nombre del lugar	Nom du lieu
+Aquí donde estoy	Ici, là où je suis
+Guardado en	Enregistré dans
+Ya existe un lugar con ese nombre	Un lieu porte déjà ce nom
+Vas mucho a este lugar	Vous allez souvent ici
+días	jours
+Toca para ponerle nombre y guardarlo	Touchez pour le nommer et l'enregistrer
+Guardar en mis lugares	Enregistrer dans mes lieux

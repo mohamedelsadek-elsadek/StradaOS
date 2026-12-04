@@ -1188,3 +1188,13 @@ Pon con − y + lo que marca el tablero	Set what the dashboard shows with − an
 Esperando señal GPS…	Waiting for GPS signal…
 Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Drive at a steady speed (60 or 80) and choose the percentage that makes both numbers equal.
 Listo	Done
+Lugar nuevo	New place
+Casa de mamá, la granja…	Mom's house, the farm…
+Nombre del lugar	Place name
+Aquí donde estoy	Right here
+Guardado en	Saved as
+Ya existe un lugar con ese nombre	A place with that name already exists
+Vas mucho a este lugar	You go here a lot
+días	days
+Toca para ponerle nombre y guardarlo	Tap to name it and save it
+Guardar en mis lugares	Save to my places

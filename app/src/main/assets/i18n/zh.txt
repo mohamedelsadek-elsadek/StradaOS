@@ -1123,3 +1123,13 @@ Pon con − y + lo que marca el tablero	用 − 和 + 输入仪表显示的数�
 Esperando señal GPS…	正在等待 GPS 信号…
 Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	以稳定速度（60 或 80）行驶，选择让两个数字相同的百分比。
 Listo	完成
+Lugar nuevo	新地点
+Casa de mamá, la granja…	妈妈家、农场…
+Nombre del lugar	地点名称
+Aquí donde estoy	就是我现在的位置
+Guardado en	已保存为
+Ya existe un lugar con ese nombre	已有同名地点
+Vas mucho a este lugar	你经常来这里
+días	天
+Toca para ponerle nombre y guardarlo	点一下命名并保存
+Guardar en mis lugares	保存到我的地点

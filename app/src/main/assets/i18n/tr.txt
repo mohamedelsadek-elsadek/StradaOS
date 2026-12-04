@@ -1123,3 +1123,13 @@ Pon con − y + lo que marca el tablero	Göstergenin gösterdiğini − ve + ile
 Esperando señal GPS…	GPS sinyali bekleniyor…
 Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Sabit hızda (60 veya 80) sürün ve iki sayıyı eşitleyen yüzdeyi seçin.
 Listo	Tamam
+Lugar nuevo	Yeni yer
+Casa de mamá, la granja…	Annemin evi, çiftlik…
+Nombre del lugar	Yerin adı
+Aquí donde estoy	Şu an bulunduğum yer
+Guardado en	Kaydedildi:
+Ya existe un lugar con ese nombre	Bu adla bir yer zaten var
+Vas mucho a este lugar	Buraya sık gidiyorsun
+días	gün
+Toca para ponerle nombre y guardarlo	Ad verip kaydetmek için dokun
+Guardar en mis lugares	Yerlerime kaydet

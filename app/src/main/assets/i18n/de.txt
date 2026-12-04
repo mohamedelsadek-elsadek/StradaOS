@@ -1123,3 +1123,13 @@ Pon con − y + lo que marca el tablero	Stell mit − und + ein, was der Tacho z
 Esperando señal GPS…	Warte auf GPS-Signal…
 Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Fahre gleichmäßig (60 oder 80) und wähle den Prozentsatz, bei dem beide Zahlen gleich sind.
 Listo	Fertig
+Lugar nuevo	Neuer Ort
+Casa de mamá, la granja…	Mamas Haus, der Hof…
+Nombre del lugar	Name des Ortes
+Aquí donde estoy	Hier, wo ich bin
+Guardado en	Gespeichert als
+Ya existe un lugar con ese nombre	Es gibt schon einen Ort mit diesem Namen
+Vas mucho a este lugar	Hier bist du oft
+días	Tage
+Toca para ponerle nombre y guardarlo	Tippen, um ihn zu benennen und zu speichern
+Guardar en mis lugares	In meinen Orten speichern
