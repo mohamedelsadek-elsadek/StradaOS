@@ -1112,3 +1112,14 @@ Por seguridad la imagen no se ve manejando	Aus Sicherheitsgründen wird das Bild
 Solo sonido	Nur Ton
 Pausar el video	Video pausieren
 Desde qué velocidad	Ab welcher Geschwindigkeit
+Calibrar la velocidad	Geschwindigkeit kalibrieren
+El número de StradaOS al lado del tablero del carro, hasta que coincidan	Die Zahl von StradaOS neben dem Tacho des Autos, bis sie übereinstimmen
+Tablero del carro	Tacho des Autos
+Tablero (pieza OBD)	Tacho (OBD-Adapter)
+Coinciden	Stimmen überein
+StradaOS marca menos: sube el porcentaje	StradaOS zeigt weniger: Prozentsatz erhöhen
+StradaOS marca más: baja el porcentaje	StradaOS zeigt mehr: Prozentsatz senken
+Pon con − y + lo que marca el tablero	Stell mit − und + ein, was der Tacho zeigt
+Esperando señal GPS…	Warte auf GPS-Signal…
+Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Fahre gleichmäßig (60 oder 80) und wähle den Prozentsatz, bei dem beide Zahlen gleich sind.
+Listo	Fertig

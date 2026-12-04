@@ -806,6 +806,7 @@ public class Main extends Activity {
                     videoCard.setSpeed(Float.parseFloat(v.substring(10)), prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
                 else if ("video-cerrar".equals(v)) closeVideo();
                 else if ("actualizacion-demo".equals(v)) { prefs.edit().putString("upd_avail", "9.9.9").apply(); showUpdIcon(); }
+                else if ("calibrar".equals(v)) speedCalib();
                 else if ("ruta-falla".equals(v)) {   // pruebas: ruta sin red ni mapa → aparece «Reintentar»
                     Nav.Place pl = new Nav.Place(); pl.lat = wLat + 0.05; pl.lon = wLon + 0.05; pl.name = "Prueba";
                     showRetry(new ArrayList<Nav.Place>(java.util.Collections.singletonList(pl)), pl, false);
@@ -1079,6 +1080,106 @@ public class Main extends Activity {
      * porcentaje, para que coincida con el tablero (que casi siempre marca un poco más que el GPS). Solo cambia el
      * número que se ve: el kilometraje y los mantenimientos siguen con la distancia real del GPS.
      */
+    // ── «Calibrar la velocidad» (Elsadek Car): el número del programa al lado del tablero del carro ──
+    static final String[] CALIB = {"0", "+3%", "+5%", "+7%", "+10%", "+15%"};
+
+    private void speedCalib() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * s);
+        box.setPadding(pad, pad / 2, pad, 0);
+        LinearLayout nums = new LinearLayout(this);
+        nums.setGravity(Gravity.CENTER);
+        final TextView app = tv("--", 54, CyberDash.CYAN, true), car = tv("--", 54, TEXT, true);
+        final TextView appL = tv("StradaOS", 13, MUTED, false), carL = tv("Tablero del carro", 13, MUTED, false);
+        final int[] carManual = {-1};
+        for (int k = 0; k < 2; k++) {
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setGravity(Gravity.CENTER);
+            col.setBackground(round(INNER, 16));
+            col.setPadding(pad, pad / 2, pad, pad / 2);
+            TextView n = k == 0 ? app : car;
+            n.setGravity(Gravity.CENTER);
+            col.addView(k == 0 ? appL : carL);
+            col.addView(n);
+            if (k == 1) {   // sin la pieza OBD: el número del tablero se pone a mano con − y +
+                LinearLayout pm = new LinearLayout(this);
+                pm.setGravity(Gravity.CENTER);
+                for (int q = 0; q < 2; q++) {
+                    final int d = q == 0 ? -1 : 1;
+                    TextView b = tv(q == 0 ? "−" : "+", 22, Color.WHITE, true);
+                    b.setGravity(Gravity.CENTER);
+                    b.setBackground(round(BTN, 12));
+                    LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams((int) (52 * s), (int) (40 * s));
+                    blp.leftMargin = blp.rightMargin = (int) (6 * s);
+                    pm.addView(b, blp);
+                    b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                        if (carManual[0] < 0) carManual[0] = Math.round(lastOk ? lastKmh : 0);
+                        carManual[0] = Math.max(0, carManual[0] + d);
+                    }});
+                    b.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
+                        if (carManual[0] < 0) carManual[0] = Math.round(lastOk ? lastKmh : 0);
+                        carManual[0] = Math.max(0, carManual[0] + d * 10); return true; }});
+                }
+                col.addView(pm);
+            }
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (k == 0) clp.rightMargin = (int) (12 * s);
+            nums.addView(col, clp);
+        }
+        box.addView(nums);
+        final TextView match = tv("", 15, TEXT, true);
+        match.setGravity(Gravity.CENTER);
+        match.setPadding(0, (int) (10 * s), 0, (int) (6 * s));
+        box.addView(match);
+        LinearLayout btns = new LinearLayout(this);
+        btns.setGravity(Gravity.CENTER);
+        final TextView[] bv = new TextView[CALIB.length];
+        for (int i = 0; i < CALIB.length; i++) {
+            final String o = CALIB[i];
+            bv[i] = tv(i == 0 ? "0%" : o, 15, TEXT, true);
+            bv[i].setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, (int) (48 * s), 1);
+            lp.leftMargin = lp.rightMargin = (int) (4 * s);
+            btns.addView(bv[i], lp);
+            bv[i].setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                prefs.edit().putString("speed_offset", o).apply();
+            }});
+        }
+        box.addView(btns);
+        TextView hint = tv("Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.", 12, MUTED, false);
+        hint.setSingleLine(false);
+        hint.setPadding(0, (int) (10 * s), 0, (int) (8 * s));
+        box.addView(hint);
+        final Runnable[] tick = new Runnable[1];
+        final AlertDialog d = new TB(this, dlg()).setTitle("Calibrar la velocidad").setView(box)
+            .setPositiveButton("Listo", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) { rebuild(); } })
+            .create();
+        tick[0] = new Runnable() { public void run() {
+            if (!d.isShowing()) return;
+            String cur = prefs.getString("speed_offset", "0");
+            for (int i = 0; i < CALIB.length; i++) {
+                boolean on = CALIB[i].equals(cur);
+                bv[i].setBackground(round(on ? RED : BTN, 12));
+                bv[i].setTextColor(on ? Color.WHITE : TEXT);
+            }
+            float g = lastOk ? (useMph() ? lastKmh * 0.621371f : lastKmh) : -1;
+            int a = g < 0 ? -1 : Math.round(speedFix(g));
+            app.setText(a < 0 ? "--" : String.valueOf(a));
+            boolean obd = Obd.connected && Obd.speed >= 0;
+            int c = obd ? Math.round(useMph() ? Obd.speed * 0.621371f : Obd.speed) : carManual[0];
+            carL.setText(I18n.t(obd ? "Tablero (pieza OBD)" : "Tablero del carro"));
+            car.setText(c < 0 ? "--" : String.valueOf(c));
+            if (a < 0 || c < 0) { match.setText(I18n.t(a < 0 ? "Esperando señal GPS…" : "Pon con − y + lo que marca el tablero")); match.setTextColor(MUTED); }
+            else if (Math.abs(a - c) <= 1) { match.setText("✓ " + I18n.t("Coinciden")); match.setTextColor(0xFF3DDC84); }
+            else { match.setText(I18n.t(a < c ? "StradaOS marca menos: sube el porcentaje" : "StradaOS marca más: baja el porcentaje")); match.setTextColor(0xFFF2A61D); }
+            h.postDelayed(this, 500);
+        }};
+        d.show();
+        tick[0].run();
+    }
+
     private float speedFix(float v) {
         if (v < 1) return v;
         String o = prefs.getString("speed_offset", "0").trim();
@@ -1090,7 +1191,7 @@ public class Main extends Activity {
     }
 
     static final String[] SPEED_OFFSETS = {"0", "+1", "+2", "+3", "+4", "+5", "+7", "+10", "-1", "-2", "-3",
-        "+3%", "+5%", "+7%", "+10%", "-5%"};
+        "+3%", "+5%", "+7%", "+10%", "-5%", "+15%"};
 
     /** Al conectar algo por USB: si aún no se eligió cómo conectar el celular y hay varias opciones, se pregunta. */
     private final BroadcastReceiver usbReceiver = new BroadcastReceiver() {
@@ -1880,7 +1981,7 @@ public class Main extends Activity {
                     .setItems(new String[]{I18n.t("Volver a la tarjeta normal"), I18n.t("Corregir la velocidad")}, new DialogInterface.OnClickListener() {
                         public void onClick(DialogInterface d, int w) {
                             if (w == 0) { prefs.edit().putBoolean("cyber_dash", false).apply(); rebuild(); }
-                            else showSettings(C_HOME);
+                            else speedCalib();
                         }}).show();
                 return true; }});
             updateCyber();
@@ -8300,6 +8401,8 @@ public class Main extends Activity {
             offLbl, Math.max(0, java.util.Arrays.asList(SPEED_OFFSETS).indexOf(prefs.getString("speed_offset", "0"))), new IntCb() { public void on(int i) {
                 prefs.edit().putString("speed_offset", SPEED_OFFSETS[i]).apply(); rebuild(); showSettings(settingsCat);
             }});
+        if (extrasOn()) row(un, "Calibrar la velocidad", "El número de StradaOS al lado del tablero del carro, hasta que coincidan", null,
+            new Runnable() { public void run() { speedCalib(); } });
         LinearLayout mt = section(body, "Mantenimientos");
         row(mt, "Aceite, filtros, SOAT y más", "Ahora están en su propia sección", null, new Runnable() { public void run() { showSettings(C_MAINT); } });
     }

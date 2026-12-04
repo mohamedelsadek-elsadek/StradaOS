@@ -1112,3 +1112,14 @@ Por seguridad la imagen no se ve manejando	Güvenlik için sürüş sırasında 
 Solo sonido	Yalnızca ses
 Pausar el video	Videoyu duraklat
 Desde qué velocidad	Hangi hızdan itibaren
+Calibrar la velocidad	Hızı kalibre et
+El número de StradaOS al lado del tablero del carro, hasta que coincidan	StradaOS'un sayısı aracın göstergesinin yanında, eşleşene kadar
+Tablero del carro	Araç göstergesi
+Tablero (pieza OBD)	Gösterge (OBD adaptörü)
+Coinciden	Eşleşiyor
+StradaOS marca menos: sube el porcentaje	StradaOS daha düşük gösteriyor: yüzdeyi artırın
+StradaOS marca más: baja el porcentaje	StradaOS daha yüksek gösteriyor: yüzdeyi azaltın
+Pon con − y + lo que marca el tablero	Göstergenin gösterdiğini − ve + ile ayarlayın
+Esperando señal GPS…	GPS sinyali bekleniyor…
+Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Sabit hızda (60 veya 80) sürün ve iki sayıyı eşitleyen yüzdeyi seçin.
+Listo	Tamam

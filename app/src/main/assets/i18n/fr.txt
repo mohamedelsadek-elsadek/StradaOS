@@ -1112,3 +1112,14 @@ Por seguridad la imagen no se ve manejando	Par sécurité, l'image est masquée 
 Solo sonido	Son uniquement
 Pausar el video	Mettre la vidéo en pause
 Desde qué velocidad	À partir de quelle vitesse
+Calibrar la velocidad	Calibrer la vitesse
+El número de StradaOS al lado del tablero del carro, hasta que coincidan	Le chiffre de StradaOS à côté du compteur de la voiture, jusqu'à ce qu'ils correspondent
+Tablero del carro	Compteur de la voiture
+Tablero (pieza OBD)	Compteur (adaptateur OBD)
+Coinciden	Ils correspondent
+StradaOS marca menos: sube el porcentaje	StradaOS indique moins : augmentez le pourcentage
+StradaOS marca más: baja el porcentaje	StradaOS indique plus : baissez le pourcentage
+Pon con − y + lo que marca el tablero	Réglez avec − et + ce qu'affiche le compteur
+Esperando señal GPS…	En attente du signal GPS…
+Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Roulez à vitesse constante (60 ou 80) et choisissez le pourcentage qui rend les deux chiffres égaux.
+Listo	Terminé

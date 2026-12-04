@@ -109,6 +109,10 @@ adb shell am start -n $A --es prueba video-cerrar; sleep 2
 # 7) hay versión nueva: ícono amarillo arriba
 adb shell am start -n $A --es prueba actualizacion-demo; shot 23-actualizacion 2
 adb shell am start -n $A --es prueba pref:upd_avail=; sleep 1
+# 8) calibrar la velocidad (a 60 km/h simulados con el GPS del emulador)
+adb shell am start -n $A --es prueba calibrar; sleep 2
+adb shell input tap 760 330; adb shell input tap 760 330; shot 24-calibrar 2
+adb shell input keyevent 4; sleep 1
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

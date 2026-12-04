@@ -1244,3 +1244,14 @@ Por seguridad la imagen no se ve manejando	عشان الأمان الصورة م
 Solo sonido	صوت بس
 Pausar el video	وقّف الفيديو
 Desde qué velocidad	من سرعة كام
+Calibrar la velocidad	معايرة السرعة
+El número de StradaOS al lado del tablero del carro, hasta que coincidan	رقم StradaOS جنب رقم عداد العربية، لحد ما يتطابقوا
+Tablero del carro	عداد العربية
+Tablero (pieza OBD)	عداد العربية (من قطعة الكشف)
+Coinciden	متطابقين
+StradaOS marca menos: sube el porcentaje	StradaOS بيقرا أقل: زوّد النسبة
+StradaOS marca más: baja el porcentaje	StradaOS بيقرا أكتر: قلّل النسبة
+Pon con − y + lo que marca el tablero	حط بـ − و + الرقم اللي في عداد العربية
+Esperando señal GPS…	مستني إشارة GPS…
+Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	سوق بسرعة ثابتة (60 أو 80) واختار النسبة اللي تخلي الرقمين زي بعض.
+Listo	تمام

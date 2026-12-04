@@ -1112,3 +1112,14 @@ Por seguridad la imagen no se ve manejando	Demi keselamatan gambar disembunyikan
 Solo sonido	Bunyi sahaja
 Pausar el video	Jeda video
 Desde qué velocidad	Dari kelajuan berapa
+Calibrar la velocidad	Kalibrasi kelajuan
+El número de StradaOS al lado del tablero del carro, hasta que coincidan	Nombor StradaOS di sebelah papan pemuka kereta, sehingga sepadan
+Tablero del carro	Papan pemuka kereta
+Tablero (pieza OBD)	Papan pemuka (penyesuai OBD)
+Coinciden	Sepadan
+StradaOS marca menos: sube el porcentaje	StradaOS bacaan lebih rendah: naikkan peratus
+StradaOS marca más: baja el porcentaje	StradaOS bacaan lebih tinggi: turunkan peratus
+Pon con − y + lo que marca el tablero	Tetapkan dengan − dan + apa yang ditunjukkan papan pemuka
+Esperando señal GPS…	Menunggu isyarat GPS…
+Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Pandu pada kelajuan tetap (60 atau 80) dan pilih peratus yang menjadikan kedua-dua nombor sama.
+Listo	Selesai

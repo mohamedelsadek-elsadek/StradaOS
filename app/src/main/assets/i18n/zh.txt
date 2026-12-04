@@ -1112,3 +1112,14 @@ Por seguridad la imagen no se ve manejando	为安全起见，行驶时隐藏画�
 Solo sonido	仅声音
 Pausar el video	暂停视频
 Desde qué velocidad	从多少速度开始
+Calibrar la velocidad	校准速度
+El número de StradaOS al lado del tablero del carro, hasta que coincidan	StradaOS 的数字与汽车仪表并排，直到一致
+Tablero del carro	汽车仪表
+Tablero (pieza OBD)	仪表（OBD 适配器）
+Coinciden	一致
+StradaOS marca menos: sube el porcentaje	StradaOS 偏低：调高百分比
+StradaOS marca más: baja el porcentaje	StradaOS 偏高：调低百分比
+Pon con − y + lo que marca el tablero	用 − 和 + 输入仪表显示的数字
+Esperando señal GPS…	正在等待 GPS 信号…
+Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	以稳定速度（60 或 80）行驶，选择让两个数字相同的百分比。
+Listo	完成

@@ -1177,3 +1177,14 @@ Por seguridad la imagen no se ve manejando	For safety the picture is hidden whil
 Solo sonido	Sound only
 Pausar el video	Pause the video
 Desde qué velocidad	From what speed
+Calibrar la velocidad	Calibrate speed
+El número de StradaOS al lado del tablero del carro, hasta que coincidan	StradaOS's number next to the car's dashboard, until they match
+Tablero del carro	Car dashboard
+Tablero (pieza OBD)	Dashboard (OBD adapter)
+Coinciden	They match
+StradaOS marca menos: sube el porcentaje	StradaOS reads lower: raise the percentage
+StradaOS marca más: baja el porcentaje	StradaOS reads higher: lower the percentage
+Pon con − y + lo que marca el tablero	Set what the dashboard shows with − and +
+Esperando señal GPS…	Waiting for GPS signal…
+Maneja a velocidad pareja (60 o 80) y elige el porcentaje con el que los dos números quedan iguales.	Drive at a steady speed (60 or 80) and choose the percentage that makes both numbers equal.
+Listo	Done
