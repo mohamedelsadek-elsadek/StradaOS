@@ -1215,3 +1215,4 @@ Ajustes de Android → Opciones de desarrollador → «Habilitar ventanas de for
 Esta pantalla no tiene activadas las ventanas libres. Para dividirla: Ajustes de Android → Opciones de desarrollador → «Habilitar ventanas de forma libre» y «Forzar actividades redimensionables», y reinicia. Mientras tanto, la música sigue sonando y el navegador queda delante.	الشاشة دي لسه مش مفعّل فيها النوافذ الحرة. عشان تتقسم: إعدادات أندرويد ← خيارات المطوّرين ← فعّل «Enable freeform windows» و«Force activities to be resizable» وبعدين ريستارت. لحد ما تعملها: الأغاني هتفضل شغالة والخريطة قدامك.
 No hay apps de música o video instaladas	مفيش برامج أغاني أو فيديو متسطبة
 Elige primero la app de navegación	اختار برنامج الخريطة الأول
+Teléfono	التليفون

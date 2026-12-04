@@ -66,6 +66,16 @@ adb shell am start -n $A --es prueba pref:odo_view=0; sleep 2
 adb shell am start -n $A --es prueba pref:palette=1; shot 8-tema-inicio 6
 adb shell am start -n $A --es prueba ajustes:5; shot 9-temas 5
 adb shell am start -n $A --es prueba pref:palette=0; sleep 3
+# 2.24: خلفيات، أزرار عريضة، شعار العربية، وإشعار «قسّم الشاشة»
+adb shell am start -n $A --es prueba inicio; shot 14-fondo-estrellas 4
+adb shell am start -n $A --es prueba fondo:sunset; shot 14-fondo-atardecer 5
+adb shell am start -n $A --es prueba fondo:aurora; shot 14-fondo-aurora 5
+adb shell am start -n $A --es prueba fondo:stars; sleep 3
+adb shell am start -n $A --es prueba dividir-aviso; sleep 2
+adb shell cmd statusbar expand-notifications; shot 15-aviso-dividir 3
+adb shell cmd statusbar collapse; sleep 1
+adb shell am start -n $A --es prueba nav-buscar; shot 16-destino 5
+adb shell input keyevent 4; sleep 1
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

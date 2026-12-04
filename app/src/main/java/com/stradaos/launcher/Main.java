@@ -202,6 +202,25 @@ public class Main extends Activity {
             if (prefs.getString("user_name", "").trim().length() == 0) e.putString("user_name", "محمد");
             e.apply();
         }
+        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init3", false)) {
+            // 2.24: أنغامي/يوتيوب بيفتحوا عادي والتقسيم بزرار، أزرار عريضة ملونة، خلفية نجوم، وشعار العربية
+            SharedPreferences.Editor e = prefs.edit().putBoolean("elsadek_init3", true);
+            e.putBoolean("split_on", false);
+            if (!prefs.contains("conn_buttons")) e.putString("conn_buttons", "none");
+            boolean custom = false;
+            for (int k = 0; k < 10; k++) if (prefs.contains("dock_" + k)) custom = true;
+            if (!custom) {
+                String[] d = {"phone", "music", "netradio", "nav", "split", "radio", "settings", "apps"};
+                for (int k = 0; k < d.length; k++) e.putString("dock_" + k, "fn:" + d[k]);
+                e.putInt("dock_count", d.length);
+                e.putString("dock_style", "bar");
+            }
+            if (!prefs.contains("wallpaper")) e.putString("wallpaper", "stars");
+            String cn = prefs.getString("car_name", "").trim();
+            if (cn.length() == 0 || "Mi vehículo".equals(cn) || "مركبتي".equals(cn)) e.putString("car_name", "نيسان صني");
+            if (!prefs.contains("car_brand")) e.putString("car_brand", "NISSAN");
+            e.apply();
+        }
         I18n.init(this, prefs);
         Updates.init(this);
         try { Extras.apiKey = getString(R.string.sync_key); } catch (Throwable ignored) { }
@@ -771,6 +790,11 @@ public class Main extends Activity {
                     applyTheme(); applyAccent(); rebuild();
                 }
                 else if ("nav-buscar".equals(v)) openNavSearch();
+                else if (v.startsWith("fondo:")) {   // fondo:stars|sunset|aurora|none
+                    prefs.edit().putString("wallpaper", v.substring(6)).apply();
+                    applyTheme(); applyAccent(); rebuild();
+                }
+                else if ("dividir-aviso".equals(v)) splitHint("com.android.chrome");
                 else if (v.startsWith("nav-ir:")) {
                     // nav-ir:lat,lon,nombre — solo para capturas de la revisión
                     String[] a = v.substring(7).split(",");
@@ -1150,7 +1174,9 @@ public class Main extends Activity {
             root.addView(bg, new FrameLayout.LayoutParams(-1, -1));
         } else {
             root.setPadding(0, 0, 0, 0);
-            root.setBackgroundColor(BG);
+            Bitmap wp = wallpaperBmp(W, H);
+            if (wp != null) root.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(), wp));
+            else root.setBackgroundColor(BG);
         }
         // Diseño del inicio (Ajustes → Apariencia → Diseño del inicio)
         String dm = prefs.getString("dock_mode", "normal");
@@ -1653,6 +1679,45 @@ public class Main extends Activity {
         catch (Throwable e) { fallback.run(); }
     }
 
+    /** شعار العربية فوق كارت العربية: صورة من عند المستخدم، أو اسم الماركة في شارة. null = مخفي. */
+    private View carBadge() {
+        String mode = prefs.getString("car_logo", "text");
+        if ("none".equals(mode)) return null;
+        if ("img".equals(mode)) {
+            Bitmap lg = null;
+            try { lg = BitmapFactory.decodeFile(new File(getFilesDir(), "car_logo.png").getAbsolutePath()); } catch (Throwable ignored) { }
+            if (lg != null) {
+                ImageView iv = new ImageView(this);
+                iv.setImageBitmap(lg);
+                iv.setScaleType(ImageView.ScaleType.FIT_START);
+                return iv;
+            }
+        }
+        String brand = prefs.getString("car_brand", "NISSAN").trim();
+        if (brand.length() == 0) return null;
+        TextView t = tv(brand.toUpperCase(java.util.Locale.US), 12, Color.WHITE, true);
+        if (android.os.Build.VERSION.SDK_INT >= 21) t.setLetterSpacing(0.2f);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2A2F3A, 0xFF0E1015});
+        g.setCornerRadius(8 * s);
+        g.setStroke(Math.max(1, (int) (1.5f * s)), RED);
+        t.setBackground(g);
+        t.setPadding((int) (10 * s), (int) (5 * s), (int) (10 * s), (int) (5 * s));
+        return t;
+    }
+
+    private void carLogoMenu() {
+        new TB(this, dlg()).setTitle("شعار العربية")
+            .setItems(new String[]{"اسم الماركة: " + prefs.getString("car_brand", "NISSAN"), "صورة الشعار من عندك", "اخفي الشعار"}, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    if (w == 0) {
+                        prefs.edit().putString("car_logo", "text").apply();
+                        edit("car_brand", "اسم الماركة (مثلًا NISSAN)", "NISSAN").run();
+                    } else if (w == 1) pickImage(REQ_LOGO);
+                    else { prefs.edit().putString("car_logo", "none").apply(); rebuild(); }
+                }
+            }).show();
+    }
+
     private void buildCarCard() {
         final FrameLayout card = card(carX, rowY, 300, cardH, CARD);
         carCard = card;
@@ -1664,7 +1729,13 @@ public class Main extends Activity {
         final float gx = speedo > 0 ? 70 : 0;
         final float dy = cardH - 380 + (carSpeed ? 0 : 130) - gx;
         carTv = tv(prefs.getString("car_name", "Mi vehículo"), 20, TEXT, true);
-        place(card, carTv, 20, 16, 260, 26);
+        View badge = extrasOn() ? carBadge() : null;
+        if (badge != null) {
+            place(card, carTv, 120, 16, 160, 26);
+            if (badge instanceof ImageView) place(card, badge, 18, 10, 96, 36);
+            else placeWrap(card, badge, 18, 14);
+            badge.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { carLogoMenu(); } });
+        } else place(card, carTv, 20, 16, 260, 26);
         TextView chip = tv(prefs.getString("car_tag", ""), 11, Color.WHITE, true);
         chipTv = chip;
         chip.setPadding((int) (8 * s), (int) (3 * s), (int) (8 * s), (int) (3 * s));
@@ -2731,7 +2802,7 @@ public class Main extends Activity {
         ImageView goIc = icon("navigation", 16);
         goIc.setColorFilter(RED);
         goBtn.addView(goIc, new LinearLayout.LayoutParams((int) (16 * s), (int) (16 * s)));
-        TextView goTv = tv("Ir a…", 13, TEXT, true);
+        TextView goTv = tv(extrasOn() ? "حدد وجهتك" : "Ir a…", 13, TEXT, true);
         goTv.setPadding((int) (6 * s), 0, 0, 0);
         goBtn.addView(goTv);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, -2);
@@ -2740,7 +2811,7 @@ public class Main extends Activity {
         goBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openNavSearch(); }
         });
-        if (!prefs.getBoolean("map_live", true) || !"internal".equals(prefs.getString("nav_app", null))) goBtn.setVisibility(View.GONE);
+        if (!prefs.getBoolean("map_live", true) || (!extrasOn() && !"internal".equals(prefs.getString("nav_app", null)))) goBtn.setVisibility(View.GONE);
         navSearchBtn = goBtn;
         mapTagBox = topRow;
         placeWrap(card, topRow, 16, 16);
@@ -3543,6 +3614,7 @@ public class Main extends Activity {
         {"carplay", "CarPlay", "phone_iphone"}, {"web", "Navegador web", "public"}, {"files", "Archivos", "folder"},
         {"nav_home", "Ir a Casa", "location_on"}, {"nav_work", "Ir a Trabajo", "directions_car"},
         {"netradio", "Radio por internet", "radio"},
+        {"phone", "Teléfono", "call"}, {"split", "Pantalla dividida", "vertical_split"},
         {"settings", "Ajustes", "settings"}, {"apps", "Apps", "apps"},
     };
 
@@ -3664,9 +3736,11 @@ public class Main extends Activity {
             rail.setBackground(round(DOCK, 20));
             place(board, rail, railX, 12, RAIL, boardH - 24);
         }
+        final boolean barStyle = "bar".equals(prefs.getString("dock_style", "circle")) && !sideDock;
         for (int i = 0; i < n; i++) {
             final int idx = i;
             String t = dockTarget(i);
+            if (barStyle) { dockBar(i, t, n); continue; }
             LinearLayout b = new LinearLayout(this);
             b.setOrientation(LinearLayout.VERTICAL);
             b.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -3711,6 +3785,47 @@ public class Main extends Activity {
         }
     }
 
+    /** Elsadek Car: زرار عريض ملوّن (أيقونة واسم) بدل الدايرة. */
+    private void dockBar(final int i, String t, int n) {
+        float bw = (948 + ex) / (float) n, w = bw - 10, hgt = compactDock ? boardH - dockTop - 16 : 78;
+        float y = compactDock ? dockTop + 8 : dockTop + (boardH - dockTop - hgt) / 2;
+        boolean wide = w >= 150;
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        int col = DOCK_COLORS[i % DOCK_COLORS.length];
+        int light = 0xFF000000 | (Math.min(255, ((col >> 16) & 255) + 40) << 16) | (Math.min(255, ((col >> 8) & 255) + 40) << 8) | Math.min(255, (col & 255) + 40);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{light, col});
+        g.setCornerRadius(16 * s);
+        g.setStroke(Math.max(1, (int) s), 0x33FFFFFF);
+        b.setBackground(g);
+        b.setPadding((int) (6 * s), (int) (4 * s), (int) (6 * s), (int) (4 * s));
+        Drawable appIc = t.startsWith("app:") ? appIcon(t.substring(4)) : null;
+        ImageView iv = new ImageView(this);
+        if (appIc != null) iv.setImageDrawable(appIc);
+        else {
+            iv.setImageBitmap(asset("ic/" + dockFn(t.startsWith("fn:") ? t.substring(3) : dockDefault(i))[2] + ".png"));
+            iv.setColorFilter(Color.WHITE);
+        }
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int isz = (int) ((wide ? 28 : 30) * s);
+        b.addView(iv, new LinearLayout.LayoutParams(isz, isz));
+        TextView l = tv(dockName(i), wide ? 15 : 13, Color.WHITE, true);
+        l.setSingleLine(true);
+        l.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        l.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
+        if (wide) llp.leftMargin = (int) (8 * s); else llp.topMargin = (int) (3 * s);
+        b.addView(l, llp);
+        place(board, b, 38 + bw * i + 5, y, w, hgt);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) { runDock(i); }
+        });
+        b.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) { dockMenu(i, null); return true; }
+        });
+    }
+
     private void runDock(int i) {
         String t = dockTarget(i);
         if (t.startsWith("app:")) {
@@ -3740,6 +3855,8 @@ public class Main extends Activity {
         else if ("aa".equals(id)) openAndroidAuto();
         else if ("carplay".equals(id)) openCarPlay();
         else if ("netradio".equals(id)) showRadio();
+        else if ("phone".equals(id)) runKeyAction("phone");
+        else if ("split".equals(id)) splitNow();
         else if ("nav_home".equals(id)) navigateSavedSlot("nav_home", "Casa");
         else if ("nav_work".equals(id)) navigateSavedSlot("nav_work", "Trabajo");
         else openDrawer();
@@ -4608,6 +4725,8 @@ public class Main extends Activity {
         } else {
             d = new GradientDrawable();
             d.setColor(color);
+            // كروت نص شفافة فوق الخلفية: حرف فاتح رفيع زي الإزاز
+            if (color == CARD && Color.alpha(color) < 255) d.setStroke(Math.max(1, (int) s), 0x26FFFFFF);
         }
         d.setCornerRadius(r * s);
         return d;
@@ -4643,7 +4762,7 @@ public class Main extends Activity {
     private FrameLayout card(float x, float y, float w, float hh, int color) {
         FrameLayout c = new FrameLayout(this);
         c.setBackground(round(color, 20));
-        if (look3d && android.os.Build.VERSION.SDK_INT >= 21) c.setElevation(10 * s);
+        if (look3d && Color.alpha(color) == 255 && android.os.Build.VERSION.SDK_INT >= 21) c.setElevation(10 * s);
         place(board, c, x, y, w, hh);
         return c;
     }
@@ -4908,9 +5027,10 @@ public class Main extends Activity {
     /** true si se encargó de abrir la app (dividida o con su alternativa). force: «Probar ahora». */
     private boolean splitLaunch(final Intent i, boolean force) {
         if (!extrasOn() || android.os.Build.VERSION.SDK_INT < 24) return false;
-        if (!force && !prefs.getBoolean("split_on", true)) return false;
         String pkg = i.getComponent() != null ? i.getComponent().getPackageName() : i.getPackage();
         if (pkg == null || !splitApps().contains(pkg)) return false;
+        prefs.edit().putString("split_last", pkg).apply();
+        if (!force && !prefs.getBoolean("split_on", false)) { splitHint(pkg); return false; }
         final Intent nav = splitNavIntent();
         boolean internal = "internal".equals(prefs.getString("nav_app", null));
         if (nav == null && !internal) return false;
@@ -5005,6 +5125,37 @@ public class Main extends Activity {
     }
 
     /** «Probar ahora»: la primera app de la lista que esté instalada. */
+    /** زرار «قسّم الشاشة»: آخر برنامج أغاني/فيديو اتفتح (أنغامي، يوتيوب…) جنب الخريطة. */
+    private void splitNow() {
+        String last = prefs.getString("split_last", null);
+        Intent i = last == null || !installed(last) ? null : getPackageManager().getLaunchIntentForPackage(last);
+        if (i == null) { splitTest(); return; }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        if (!splitLaunch(i, true)) toast("اختار برنامج الخريطة الأول من الإعدادات");
+    }
+
+    /** أنغامي اتفتح عادي (التقسيم مش أوتوماتيك): إشعار صغير من غير صوت، تدوس عليه يقسم الشاشة. */
+    @SuppressWarnings("deprecation")
+    private void splitHint(String pkg) {
+        try {
+            android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (android.os.Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("elsadek_split") == null)
+                nm.createNotificationChannel(new android.app.NotificationChannel("elsadek_split", "تقسيم الشاشة", android.app.NotificationManager.IMPORTANCE_LOW));
+            Intent it = new Intent(this, Main.class).putExtra("key_action", "split")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            android.app.PendingIntent pi = android.app.PendingIntent.getActivity(this, 79, it,
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 23 ? android.app.PendingIntent.FLAG_IMMUTABLE : 0));
+            android.app.Notification.Builder b = android.os.Build.VERSION.SDK_INT >= 26
+                ? new android.app.Notification.Builder(this, "elsadek_split") : new android.app.Notification.Builder(this);
+            b.setSmallIcon(android.R.drawable.ic_menu_mapmode)
+                .setContentTitle("قسّم الشاشة")
+                .setContentText("دوس هنا: الخريطة على ناحيتك و" + labelOf(pkg) + " جنبها")
+                .setContentIntent(pi).setAutoCancel(true);
+            if (android.os.Build.VERSION.SDK_INT >= 26) b.setTimeoutAfter(15 * 60000L);
+            nm.notify(79, b.build());
+        } catch (Throwable e) { Guard.log("split hint: " + e); }
+    }
+
     private void splitTest() {
         for (String p : splitApps()) {
             Intent i = getPackageManager().getLaunchIntentForPackage(p);
@@ -5207,7 +5358,7 @@ public class Main extends Activity {
         try {
             if ("home".equals(a)) return;   // ده كفاية: Main قدام
             if ("nav".equals(a)) openNavApp();
-            else if ("split".equals(a)) splitTest();
+            else if ("split".equals(a)) splitNow();
             else if ("music".equals(a)) openMusicApp();
             else if ("radio".equals(a)) showRadio();
             else if ("voice".equals(a)) listenCommand();
@@ -6907,6 +7058,10 @@ public class Main extends Activity {
             if (res == RESULT_OK && data != null && data.getData() != null) backupDocument(data.getData(), req == REQ_BACKUP_CREATE);
             return;
         }
+        if (req == REQ_BG || req == REQ_LOGO) {
+            if (res == RESULT_OK && data != null && data.getData() != null) saveImage(data.getData(), req == REQ_BG);
+            return;
+        }
         if (req != REQ_PHOTO || res != RESULT_OK || data == null || data.getData() == null) return;
         final Uri uri = data.getData();
         processPhoto(new CarPhoto.Opener() {
@@ -7153,7 +7308,64 @@ public class Main extends Activity {
                 int[] c = (int[]) THEMES[t][1];
                 BG = c[0]; CARD = c[1]; INNER = c[2]; BTN = c[3]; DOCK = c[4]; CIRCLE = c[5]; MUTED = c[6]; SOFT = c[7];
             }
+            // Elsadek Car: مع خلفية، الكروت والشريط نص شفافين عشان الخلفية تبان
+            if (wallpaperOn()) { CARD = (CARD & 0x00FFFFFF) | 0xC8000000; DOCK = (DOCK & 0x00FFFFFF) | 0x8C000000; }
         }
+    }
+
+    private boolean wallpaperOn() {
+        return extrasOn() && !"none".equals(prefs.getString("wallpaper", "none"));
+    }
+
+    private String wpKey;
+    private Bitmap wpBmp;
+
+    private Bitmap wallpaperBmp(int w, int h) {
+        if (LIGHT || !wallpaperOn()) return null;
+        String kind = prefs.getString("wallpaper", "none");
+        String key = kind + w + "x" + h + "/" + prefs.getLong("wallpaper_t", 0);
+        if (key.equals(wpKey)) return wpBmp;
+        try { wpBmp = Wallpaper.make(kind, w, h, new File(getFilesDir(), "bg.jpg")); }
+        catch (Throwable e) { wpBmp = null; Guard.log("fondo: " + e); }
+        wpKey = key;
+        return wpBmp;
+    }
+
+    static final int REQ_BG = 91, REQ_LOGO = 92;
+
+    private void pickImage(int req) {
+        try {
+            Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+            i.setType("image/*");
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(Intent.createChooser(i, "اختار الصورة"), req);
+        } catch (Throwable e) { toast("مفيش برنامج صور على الشاشة"); }
+    }
+
+    /** الصورة اللي اتختارت: خلفية (bg.jpg) أو شعار العربية (car_logo.png). */
+    private void saveImage(final Uri uri, final boolean bg) {
+        toast("بيجهّز الصورة…");
+        new Thread(new Runnable() { public void run() {
+            String err = null;
+            try {
+                Bitmap b = CarPhoto.decode(new CarPhoto.Opener() {
+                    public InputStream open() throws Exception { return getContentResolver().openInputStream(uri); }
+                });
+                if (!bg && b.getHeight() > 160) b = Bitmap.createScaledBitmap(b, Math.max(1, b.getWidth() * 160 / b.getHeight()), 160, true);
+                FileOutputStream o = new FileOutputStream(new File(getFilesDir(), bg ? "bg.jpg" : "car_logo.png"));
+                b.compress(bg ? Bitmap.CompressFormat.JPEG : Bitmap.CompressFormat.PNG, 88, o);
+                o.close();
+            } catch (Throwable e) { err = String.valueOf(e.getMessage()); }
+            final String fe = err;
+            runOnUiThread(new Runnable() { public void run() {
+                if (fe != null) { toast("الصورة مافتحتش: " + fe); return; }
+                SharedPreferences.Editor e = prefs.edit().putLong("wallpaper_t", System.currentTimeMillis());
+                if (bg) e.putString("wallpaper", "photo"); else e.putString("car_logo", "img");
+                e.apply();
+                applyTheme(); applyAccent(); rebuild();
+                if (settingsView != null) showSettings(settingsCat);
+            }});
+        }}).start();
     }
 
     /**
@@ -7691,6 +7903,12 @@ public class Main extends Activity {
         row(c, "Nombre del vehículo", null, prefs.getString("car_name", "Mi vehículo"), edit("car_name", "Nombre del vehículo", "Mi vehículo"));
         row(c, "Etiqueta", "Versión o placa. Déjala vacía para ocultarla", prefs.getString("car_tag", ""), edit("car_tag", "Etiqueta (vacío para ocultarla)", ""));
         if (extrasOn()) {
+            String lm = prefs.getString("car_logo", "text");
+            row(c, "شعار العربية", "فوق كارت العربية: اسم الماركة أو صورة الشعار",
+                "none".equals(lm) ? "مخفي" : "img".equals(lm) ? "صورة" : prefs.getString("car_brand", "NISSAN"),
+                new Runnable() { public void run() { carLogoMenu(); } });
+        }
+        if (extrasOn()) {
             LinearLayout acc = section(body, "Cuenta de tus programas");
             final String em = prefs.getString("fb_email", "");
             row(acc, em.length() > 0 ? "Conectada" : "Sin conectar",
@@ -7825,6 +8043,16 @@ public class Main extends Activity {
         LinearLayout s3d = section(body, "Estilo 3D");
         toggle(s3d, "Tarjetas y botones en 3D", "Relieve, brillo y sombra", look3d, new IntCb() { public void on(int i) {
             prefs.edit().putBoolean("look3d", i == 1).apply(); applyTheme(); rebuild(); }});
+        if (extrasOn()) {
+            LinearLayout wps = section(body, "الخلفية");
+            String wk = prefs.getString("wallpaper", "none");
+            choice(wps, "خلفية الشاشة الرئيسية", LIGHT ? "بتبان في الوضع الداكن بس" : "بتبان ورا الكروت والأزرار",
+                Wallpaper.NAMES, Math.max(0, java.util.Arrays.asList(Wallpaper.KEYS).indexOf(wk)), new IntCb() { public void on(int i) {
+                    if (i == 4) { pickImage(REQ_BG); return; }
+                    prefs.edit().putString("wallpaper", Wallpaper.KEYS[i]).apply();
+                    applyTheme(); applyAccent(); rebuild(); showSettings(settingsCat);
+                }});
+        }
         LinearLayout th = section(body, "Temas");
         LinearLayout thr = rowBase(th, "Tema de colores", LIGHT ? "En modo claro se usa el tema claro; los temas son para el modo oscuro" : "Fondo, tarjetas, botones y acento. Después puedes cambiar el acento");
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
@@ -7902,8 +8130,9 @@ public class Main extends Activity {
         LinearLayout ic = section(body, "Íconos");
         String dstyle = prefs.getString("dock_style", "circle");
         segmented(ic, "Íconos de la barra", "Apps: el ícono de la app que abre cada botón (radio, cámara…). Colores: un color por botón",
-                new String[]{"StradaOS", "Apps", "Colores"}, "apps".equals(dstyle) ? 1 : "color".equals(dstyle) ? 2 : 0, new IntCb() { public void on(int i) {
-            prefs.edit().putString("dock_style", i == 1 ? "apps" : i == 2 ? "color" : "circle").apply(); rebuild(); showSettings(settingsCat);
+                extrasOn() ? new String[]{"StradaOS", "Apps", "Colores", "أزرار عريضة"} : new String[]{"StradaOS", "Apps", "Colores"},
+                "apps".equals(dstyle) ? 1 : "color".equals(dstyle) ? 2 : "bar".equals(dstyle) ? 3 : 0, new IntCb() { public void on(int i) {
+            prefs.edit().putString("dock_style", i == 1 ? "apps" : i == 2 ? "color" : i == 3 ? "bar" : "circle").apply(); rebuild(); showSettings(settingsCat);
         }});
         final List<String[]> packs = IconPack.installed(this);
         String curPack = prefs.getString("icon_pack", "");
@@ -7941,7 +8170,7 @@ public class Main extends Activity {
         if (extrasOn()) {   // Elsadek Car: primero, para encontrarlo fácil
             LinearLayout sp = section(body, "Pantalla dividida");
             toggle(sp, "Navegador al lado de la música", "Al abrir Anghami, YouTube… el navegador se abre de tu lado y la app del otro lado",
-                prefs.getBoolean("split_on", true), new IntCb() { public void on(int i) {
+                prefs.getBoolean("split_on", false), new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("split_on", i == 1).apply(); showSettings(settingsCat); }});
             int sr = prefs.getInt("split_ratio", 50);
             segmented(sp, "Espacio de la app de música o video", null, new String[]{"Un tercio", "La mitad", "Dos tercios"}, sr <= 34 ? 0 : sr >= 66 ? 2 : 1, new IntCb() { public void on(int i) {
@@ -9325,7 +9554,7 @@ public class Main extends Activity {
 
     private void refreshStates() {
         if (navSearchBtn != null) {
-            boolean showGo = prefs.getBoolean("map_live", true) && "internal".equals(prefs.getString("nav_app", null));
+            boolean showGo = prefs.getBoolean("map_live", true) && (extrasOn() || "internal".equals(prefs.getString("nav_app", null)));
             navSearchBtn.setVisibility(showGo ? View.VISIBLE : View.GONE);
         }
         if (aaBtnTv == null && cpSubTv == null) return;

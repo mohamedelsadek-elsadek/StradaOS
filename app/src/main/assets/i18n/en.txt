@@ -1150,3 +1150,4 @@ La pantalla permite dividirse	This screen can split ✓
 La pantalla todavía no permite dividirse	This screen can't split yet
 No hay apps de música o video instaladas	No music or video apps installed
 Elige primero la app de navegación	Choose a navigation app first
+Teléfono	Phone
