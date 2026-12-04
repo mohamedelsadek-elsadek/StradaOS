@@ -106,6 +106,9 @@ adb shell am start -n $A --es prueba video-yt; shot 22-video-youtube 14
 adb shell am start -n $A --es prueba video-vel:60; shot 22-video-andando 2
 adb shell am start -n $A --es prueba video-vel:0; sleep 1
 adb shell am start -n $A --es prueba video-cerrar; sleep 2
+# 7) hay versión nueva: ícono amarillo arriba
+adb shell am start -n $A --es prueba actualizacion-demo; shot 23-actualizacion 2
+adb shell am start -n $A --es prueba pref:upd_avail=; sleep 1
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

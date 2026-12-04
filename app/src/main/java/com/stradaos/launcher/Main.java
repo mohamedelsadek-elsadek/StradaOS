@@ -805,6 +805,7 @@ public class Main extends Activity {
                 else if (v.startsWith("video-vel:") && videoCard != null)
                     videoCard.setSpeed(Float.parseFloat(v.substring(10)), prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
                 else if ("video-cerrar".equals(v)) closeVideo();
+                else if ("actualizacion-demo".equals(v)) { prefs.edit().putString("upd_avail", "9.9.9").apply(); showUpdIcon(); }
                 else if ("ruta-falla".equals(v)) {   // pruebas: ruta sin red ni mapa → aparece «Reintentar»
                     Nav.Place pl = new Nav.Place(); pl.lat = wLat + 0.05; pl.lon = wLon + 0.05; pl.name = "Prueba";
                     showRetry(new ArrayList<Nav.Place>(java.util.Collections.singletonList(pl)), pl, false);
@@ -1515,6 +1516,17 @@ public class Main extends Activity {
         }
         weatherBox.setVisibility(View.GONE);
         weatherBox.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showWeatherDetail(); } });
+        updIcon = null;
+        if (extrasOn()) {   // hay versión nueva: círculo amarillo → descargar → instalar
+            FrameLayout ub = big3dCircle("system_update", 34, 0xFFFFC21A, 0xFF3A2A00);
+            if (android.os.Build.VERSION.SDK_INT >= 21) ub.setElevation(4 * s);
+            LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams((int) (34 * s), (int) (34 * s));
+            ulp.rightMargin = (int) (10 * s);
+            right.addView(ub, ulp);
+            ub.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { updIconTap(); } });
+            updIcon = ub;
+            showUpdIcon();
+        }
         // Íconos de Wi-Fi y Bluetooth (2.17, Reinaldo y Daniel): ver si están activos sin abrir los ajustes
         wifiIc = null;
         btIc = null;
@@ -9678,7 +9690,8 @@ public class Main extends Activity {
         boolean auto = prefs.getBoolean("auto_update", !Updates.fromFdroid(this));
         if (getPackageName().endsWith(".debug")) auto = false;   // la versión de prueba no ofrece actualizar a la normal
         if (!getResources().getBoolean(R.bool.updates_on)) auto = false;   // edición (Elsadek Car): no ofrece el APK de StradaOS
-        if (auto && now - prefs.getLong("upd_last", 0) > 20L * 3600 * 1000) { checkUpdates(false); return; }
+        // Elsadek Car: se revisa cada 3 h (con el ícono amarillo arriba no interrumpe); StradaOS, cada 20 h
+        if (auto && now - prefs.getLong("upd_last", 0) > (extrasOn() ? 3L : 20L) * 3600 * 1000) { checkUpdates(false); return; }
         // recuadro tipo SimpMusic: tras 5 días de uso y 15 aperturas, y luego cada 45 días si eligió «Más tarde»
         int opens = prefs.getInt("opens", 0) + 1;
         long first = prefs.getLong("first_use", 0);
@@ -9692,6 +9705,24 @@ public class Main extends Activity {
         }
     }
 
+    // ── ícono amarillo de actualización en la barra de arriba (Elsadek Car) ──
+    private Updates.Release updRelease;
+    private View updIcon;
+
+    private boolean updPending() {
+        String v = prefs.getString("upd_avail", "");
+        return v.length() > 0 && Updates.compare(v, Updates.currentVersion(this)) > 0;
+    }
+
+    private void showUpdIcon() {
+        if (updIcon != null) updIcon.setVisibility(extrasOn() && updPending() ? View.VISIBLE : View.GONE);
+    }
+
+    private void updIconTap() {
+        if (updRelease != null && updRelease.apkUrl != null) { downloadUpdate(updRelease); return; }
+        checkUpdates(true);   // después de reiniciar no queda el enlace: se vuelve a pedir (y abre la ventana de siempre)
+    }
+
     private void checkUpdates(final boolean manual) {
         if (updBusy) return;
         updBusy = true;
@@ -9701,8 +9732,13 @@ public class Main extends Activity {
                 h.post(new Runnable() { public void run() {
                     updBusy = false;
                     if (settingsView != null && settingsCat == C_ABOUT) showSettings(C_ABOUT);
+                    if (r == null && err == null) { prefs.edit().remove("upd_avail").apply(); showUpdIcon(); }
                     if (r != null) {
-                        if (manual || !r.version.equals(prefs.getString("upd_skip", ""))) updateDialog(r);
+                        updRelease = r;
+                        prefs.edit().putString("upd_avail", r.version).apply();
+                        showUpdIcon();
+                        // Elsadek Car: la revisión automática solo enciende el ícono amarillo (no abre ventanas manejando)
+                        if (manual || (!extrasOn() && !r.version.equals(prefs.getString("upd_skip", "")))) updateDialog(r);
                     } else if (manual) {
                         if (err != null) linkDialog("No se pudo comprobar", "Esta pantalla no logró conectarse con GitHub (" + shortNetErr(err) + "). Puedes revisar las versiones desde tu celular:", Updates.RELEASES_URL);
                         else new TB(Main.this, dlg()).setTitle("Tienes la última versión (" + Updates.currentVersion(Main.this) + ")")
