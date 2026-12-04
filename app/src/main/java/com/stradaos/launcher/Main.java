@@ -4772,7 +4772,7 @@ public class Main extends Activity {
         slot.setPadding((int) (12 * s), (int) (9 * s), (int) (12 * s), (int) (9 * s));
         slot.addView(tv(label, 14, TEXT, true));
         TextView sub = tv("", 11, saved != null ? SOFT : MUTED, false);
-        sub.setText(saved != null ? saved.name : I18n.t("Toca para guardar GPS"));
+        sub.setText(saved != null ? (isMyPlaceKey(key) && saved.sub != null && saved.sub.length() > 0 ? saved.sub : saved.name) : I18n.t("Toca para guardar GPS"));
         sub.setPadding(0, (int) (2 * s), 0, 0);
         slot.addView(sub);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
