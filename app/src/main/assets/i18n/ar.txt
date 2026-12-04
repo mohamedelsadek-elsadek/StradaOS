@@ -1267,3 +1267,7 @@ Toca para ponerle nombre y guardarlo	دوس عشان تسمّيه وتحفظه
 Guardar en mis lugares	احفظه في أماكني
 Tiempo	الوقت
 Distancia	المسافة
+Mapa neón	خريطة نيون
+Azul marino con calles de colores y edificios en 3D	كحلي والشوارع ملونة والمباني مجسمة
+Mapa en 3D	الخريطة 3D
+El mapa inclinado, como en la navegación del celular	الخريطة مايلة زي الملاحة في الموبايل

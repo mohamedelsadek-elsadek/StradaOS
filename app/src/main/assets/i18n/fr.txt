@@ -1135,3 +1135,7 @@ Toca para ponerle nombre y guardarlo	Touchez pour le nommer et l'enregistrer
 Guardar en mis lugares	Enregistrer dans mes lieux
 Tiempo	Temps
 Distancia	Distance
+Mapa neón	Carte néon
+Azul marino con calles de colores y edificios en 3D	Bleu marine avec rues colorées et bâtiments en 3D
+Mapa en 3D	Carte en 3D
+El mapa inclinado, como en la navegación del celular	Carte inclinée, comme la navigation du téléphone

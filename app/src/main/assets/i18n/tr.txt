@@ -1135,3 +1135,7 @@ Toca para ponerle nombre y guardarlo	Ad verip kaydetmek için dokun
 Guardar en mis lugares	Yerlerime kaydet
 Tiempo	Süre
 Distancia	Mesafe
+Mapa neón	Neon harita
+Azul marino con calles de colores y edificios en 3D	Renkli sokaklar ve 3B binalarla lacivert
+Mapa en 3D	3B harita
+El mapa inclinado, como en la navegación del celular	Telefondaki navigasyon gibi eğik harita

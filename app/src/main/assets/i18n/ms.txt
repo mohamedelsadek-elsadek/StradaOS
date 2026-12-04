@@ -1135,3 +1135,7 @@ Toca para ponerle nombre y guardarlo	Ketik untuk menamakan dan menyimpannya
 Guardar en mis lugares	Simpan ke tempat saya
 Tiempo	Masa
 Distancia	Jarak
+Mapa neón	Peta neon
+Azul marino con calles de colores y edificios en 3D	Biru tua dengan jalan berwarna dan bangunan 3D
+Mapa en 3D	Peta 3D
+El mapa inclinado, como en la navegación del celular	Peta condong, seperti navigasi telefon

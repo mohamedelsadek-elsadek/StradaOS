@@ -575,8 +575,26 @@ public class OfflineMap {
         int[] road = new int[ROADS.length];
     }
 
+    /** Elsadek Car: estilo «neón» (azul marino, calles que brillan de cian a dorado, edificios en 3D). */
+    static volatile boolean NEON;
+
     static Palette palette(boolean light, int bright) {
         Palette p = new Palette();
+        if (!light && NEON) {
+            p.land = 0xFF0C1430; p.sea = 0xFF0A2C55; p.urban = 0xFF111B3C; p.green = 0xFF0D2F33; p.forest = 0xFF0B2A2C;
+            p.building = 0xFF22306A; p.rail = 0xFF5B4E9E; p.text = 0xFFE8F0FF; p.halo = 0xE6070C1E; p.casing = 0xFF060A1A;
+            int[] r = {0xFF26386E, 0xFF2C4280, 0xFF324C8F, 0xFF3A58A3, 0xFF3A58A3, 0xFF3A58A3,
+                    0xFF2F8FC4, 0xFF2FC2E6, 0xFFE8B43D, 0xFFFF9A3D, 0xFFFF6B5A};
+            float lift = bright <= 0 ? 0f : bright == 1 ? 0.05f : 0.11f;
+            if (lift > 0) {
+                p.land = mix(p.land, lift); p.urban = mix(p.urban, lift); p.green = mix(p.green, lift); p.forest = mix(p.forest, lift);
+                p.building = mix(p.building, lift); p.sea = mix(p.sea, lift);
+                for (int i = 0; i < r.length; i++) r[i] = mix(r[i], lift * 1.4f);
+            }
+            p.road = r;
+            p.minor = r[0];
+            return p;
+        }
         if (light) {
             p.land = 0xFFF2EFE9; p.sea = 0xFFAAD3DF; p.urban = 0xFFE9E5DF; p.green = 0xFFCDEBC0; p.forest = 0xFFB5D9A4;
             p.building = 0xFFDCD3CC; p.rail = 0xFF9A9A9A; p.text = 0xFF2B2E34; p.halo = 0xF0FFFFFF; p.casing = 0xFFC4BCB2;
@@ -634,6 +652,29 @@ public class OfflineMap {
             for (W w : d.ways) {
                 if (w.kind != kind) continue;
                 boolean area = kind <= WATER || kind == BUILDING;
+                if (area && kind == BUILDING && NEON && !light && z >= 15) {
+                    // edificio en 3D: sombra, paredes (copias corridas hacia abajo) y techo más claro con borde de luz
+                    float ho = Math.min(6f * k, 2.2f * k * zf);
+                    path.reset();
+                    path.setFillType(Path.FillType.EVEN_ODD);
+                    for (float[] p : w.pts) addPoly(path, p, true);
+                    fill.setColor(0xFF050916);
+                    path.offset(ho * 0.6f, ho * 0.9f);
+                    c.drawPath(path, fill);
+                    path.offset(-ho * 0.6f, -ho * 0.9f);
+                    fill.setColor(0xFF141E48);
+                    int steps = Math.max(1, Math.round(ho / Math.max(1f, k)));
+                    for (int st = 0; st < steps; st++) {
+                        path.offset(0, -ho / steps);
+                        c.drawPath(path, fill);
+                    }
+                    fill.setColor(pal.building);
+                    c.drawPath(path, fill);
+                    line.setColor(0xFF4F67B8);
+                    line.setStrokeWidth(Math.max(1f, 0.8f * k));
+                    c.drawPath(path, line);
+                    continue;
+                }
                 if (area) {
                     fill.setColor(kind == SEA || kind == WATER ? pal.sea : kind == LAND ? pal.land : kind == URBAN ? pal.urban
                             : kind == GREEN ? pal.green : kind == FOREST ? pal.forest : pal.building);

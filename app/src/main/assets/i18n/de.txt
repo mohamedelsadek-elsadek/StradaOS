@@ -1135,3 +1135,7 @@ Toca para ponerle nombre y guardarlo	Tippen, um ihn zu benennen und zu speichern
 Guardar en mis lugares	In meinen Orten speichern
 Tiempo	Zeit
 Distancia	Strecke
+Mapa neón	Neon-Karte
+Azul marino con calles de colores y edificios en 3D	Marineblau mit farbigen Straßen und 3D-Gebäuden
+Mapa en 3D	3D-Karte
+El mapa inclinado, como en la navegación del celular	Geneigte Karte wie bei der Handy-Navigation

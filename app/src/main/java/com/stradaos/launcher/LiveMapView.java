@@ -121,6 +121,7 @@ public class LiveMapView extends View {
     private final Path tri = new Path();
     private final Path routePath = new Path();
     private final Rect dst = new Rect();
+    private final Paint fog = new Paint();
 
     public LiveMapView(Context c, float scale, float radiusPx) {
         super(c);
@@ -220,6 +221,10 @@ public class LiveMapView extends View {
         float lift = level <= 0 ? 14 : level == 1 ? 40 : 64, k = level <= 0 ? 0.85f : level == 1 ? 0.80f : 0.78f;
         m.postConcat(new android.graphics.ColorMatrix(new float[]{
                 k, 0, 0, 0, lift, 0, k, 0, 0, lift, 0, 0, k * 1.05f, 0, lift + 4, 0, 0, 0, 1, 0}));
+        if (OfflineMap.NEON) {   // Elsadek Car: hacia el azul marino del estilo neón
+            m.postConcat(new android.graphics.ColorMatrix(new float[]{
+                    0.70f, 0, 0, 0, 0, 0, 0.84f, 0, 0, 6, 0, 0, 1.0f, 0, 26, 0, 0, 0, 1, 0}));
+        }
         Paint pt = new Paint(Paint.FILTER_BITMAP_FLAG);
         pt.setColorFilter(new android.graphics.ColorMatrixColorFilter(m));
         new Canvas(out).drawBitmap(src, 0, 0, pt);
@@ -446,7 +451,9 @@ public class LiveMapView extends View {
     /** Pone el alfiler donde se dejó presionado el dedo. false si todavía no hay mapa. */
     public boolean pinAtTouch() {
         if (Double.isNaN(dLat) || lastN <= 1) return false;
-        double a = Math.toRadians(lastRot), dx = downX - lastCx, dy = downY - lastCy;
+        float[] q = {downX, downY};
+        if (tiltOn) tiltInv.mapPoints(q);   // del dedo en la pantalla al plano del mapa inclinado
+        double a = Math.toRadians(lastRot), dx = q[0] - lastCx, dy = q[1] - lastCy;
         double ux = dx * Math.cos(a) - dy * Math.sin(a), uy = dx * Math.sin(a) + dy * Math.cos(a);   // sin el giro del mapa
         double tx = lastFx + ux / lastTs, ty = lastFy + uy / lastTs;
         pinLon = tx / lastN * 360.0 - 180.0;
@@ -492,7 +499,8 @@ public class LiveMapView extends View {
             double cwx = worldX(dLon), cwy = worldY(dLat);
             float zf = zoom, rf = 1f;
             boolean rotWanted = headingUp && !Float.isNaN(dBr) && !panned();
-            float cyEnd = Nav.active != null ? (rotWanted ? h * 0.54f : h * 0.50f) : h * 0.42f, cyStart = h * 0.5f;
+            float tilt = TILT && !panned() ? 48f : 0f;
+            float cyEnd = tilt > 0 ? h * 0.60f : Nav.active != null ? (rotWanted ? h * 0.54f : h * 0.50f) : h * 0.42f, cyStart = h * 0.5f;
             float cx = w / 2f, cy = cyEnd;
             if (panned()) {   // el usuario movió el mapa: norte arriba, centrado donde lo dejó
                 cwx = panWx; cwy = panWy; rotWanted = false; cy = h * 0.5f;
@@ -507,6 +515,7 @@ public class LiveMapView extends View {
                     zf = flyZ + (zoom - flyZ) * e;
                     cy = cyStart + (cyEnd - cyStart) * e;
                     rf = e;
+                    tilt *= e;   // el vuelo empieza plano (se ve toda la ruta) y se inclina al llegar al carro
                     moving = true;
                 }
             }
@@ -519,11 +528,33 @@ public class LiveMapView extends View {
             float ts = (float) (256 * s * Math.pow(2, zf - iz));     // tamaño de tesela en pantalla (con zoom decimal)
             boolean rot = rotWanted;
             float rotDeg = rot ? dBr * rf : 0;
+            tiltOn = tilt > 0.5f;
+            float tiltR = 0;
+            if (tiltOn) {
+                cam3d.save();
+                cam3d.setLocation(0, 0, -8);
+                cam3d.rotateX(tilt);
+                cam3d.getMatrix(tiltM);
+                cam3d.restore();
+                tiltM.preTranslate(-cx, -cy);
+                tiltM.postTranslate(cx, cy);
+                tiltM.invert(tiltInv);
+                // qué parte del suelo se ve: las cuatro esquinas de la pantalla, llevadas al plano del mapa
+                tp[0] = 0; tp[1] = 0; tp[2] = w; tp[3] = 0; tp[4] = 0; tp[5] = h; tp[6] = w; tp[7] = h;
+                tiltInv.mapPoints(tp);
+                for (int q = 0; q < 8; q += 2) tiltR = Math.max(tiltR, (float) Math.hypot(tp[q] - cx, tp[q + 1] - cy));
+                tiltR = Math.min(tiltR, 7 * ts);   // tope: el horizonte lo tapa la neblina
+            }
             int tx0 = (int) Math.floor(fx - cx / ts) - 1, tx1 = (int) Math.floor(fx + (w - cx) / ts) + 1;
             int ty0 = (int) Math.floor(fy - cy / ts) - 1, ty1 = (int) Math.floor(fy + (h - cy) / ts) + 1;
-            if (rot) {
+            if (tiltOn) {
+                c.save();
+                c.concat(tiltM);
+            }
+            if (rot || tiltOn) {
                 // al girar hacen falta teselas en un círculo alrededor de la posición (hasta la esquina más lejana)
                 float rr = (float) Math.sqrt(Math.max(cx, w - cx) * Math.max(cx, w - cx) + Math.max(cy, h - cy) * Math.max(cy, h - cy)) / ts;
+                if (tiltOn) rr = Math.max(rr, tiltR / ts);
                 tx0 = (int) Math.floor(fx - rr); tx1 = (int) Math.floor(fx + rr);
                 ty0 = (int) Math.floor(fy - rr); ty1 = (int) Math.floor(fy + rr);
                 c.save();
@@ -561,11 +592,19 @@ public class LiveMapView extends View {
             // la flecha: en el centro, salvo mientras la cámara vuela
             float px = mapX(dLon, fx, cx, ts, n), py = mapY(dLat, fy, cy, ts, n);
             drawRoute(c, fx, fy, cx, cy, ts, n, px, py);
-            if (rot) c.restore();
+            if (rot || tiltOn) c.restore();
             if (rot && rotDeg != 0) {   // la flecha fuera del centro también gira con el mapa
                 double a = Math.toRadians(-rotDeg), ddx = px - cx, ddy = py - cy;
                 px = cx + (float) (ddx * Math.cos(a) - ddy * Math.sin(a));
                 py = cy + (float) (ddx * Math.sin(a) + ddy * Math.cos(a));
+            }
+            if (tiltOn) {
+                c.restore();
+                float[] q = toScreen(px, py); px = q[0]; py = q[1];
+                // neblina en el horizonte: lo lejano se funde con el cielo
+                fog.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.42f,
+                        new int[]{0xFF0A1230, 0xCC0A1230, 0x000A1230}, new float[]{0f, 0.45f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                c.drawRect(0, 0, w, h * 0.42f, fog);
             }
             carSX = px; carSY = py;
             lastFx = fx; lastFy = fy; lastCx = cx; lastCy = cy; lastTs = ts; lastN = n; lastRot = rotDeg;
@@ -578,6 +617,7 @@ public class LiveMapView extends View {
                     nsx = cx + (float) (ddx * Math.cos(a) - ddy * Math.sin(a));
                     nsy = cy + (float) (ddx * Math.sin(a) + ddy * Math.cos(a));
                 }
+                if (tiltOn) { float[] q = toScreen(nsx, nsy); nsx = q[0]; nsy = q[1]; }
                 drawPin(c, nsx, nsy);
             }
             if (Math.abs(nsx - pinSX) > 0.5f || Math.abs(nsy - pinSY) > 0.5f) {
@@ -591,6 +631,21 @@ public class LiveMapView extends View {
         corner.setColor(Main.BG);
         c.drawPath(corners, corner);
         if (moving) postInvalidateDelayed(FRAME_MS);
+    }
+
+    // ── Elsadek Car: vista 3D (mapa inclinado como en la navegación de los celulares) ──
+    static volatile boolean TILT;
+    static void clearMem() { mem.evictAll(); }
+    private final android.graphics.Camera cam3d = new android.graphics.Camera();
+    private final android.graphics.Matrix tiltM = new android.graphics.Matrix(), tiltInv = new android.graphics.Matrix();
+    private boolean tiltOn;
+    private final float[] tp = new float[8];
+
+    /** Pasa un punto del plano del mapa (sin inclinar) a la pantalla. */
+    private float[] toScreen(float x, float y) {
+        float[] q = {x, y};
+        if (tiltOn) tiltM.mapPoints(q);
+        return q;
     }
 
     // último cuadro dibujado: para convertir un toque de la pantalla en un punto del mapa
@@ -620,6 +675,7 @@ public class LiveMapView extends View {
     }
 
     private void drawMarker(Canvas c, float x, float y, float deg) {
+        if (OfflineMap.NEON) { drawMarker3d(c, x, y, deg); return; }
         halo.setColor((Main.RED & 0x00FFFFFF) | 0x40000000);
         c.drawCircle(x, y, 22 * s, halo);
         c.save();
@@ -635,6 +691,42 @@ public class LiveMapView extends View {
         c.drawPath(tri, arrow);
         arrow.setStyle(Paint.Style.STROKE);
         arrow.setStrokeWidth(2 * s);
+        arrow.setColor(0xFFFFFFFF);
+        c.drawPath(tri, arrow);
+        c.restore();
+    }
+
+    /** Flecha del carro en 3D: sombra, dos caras (una con luz y otra en sombra), borde blanco y halo de neón. */
+    private void drawMarker3d(Canvas c, float x, float y, float deg) {
+        float k = 1.25f * s;
+        halo.setShader(new android.graphics.RadialGradient(x, y, 30 * k, new int[]{0x662FE6FF, 0x002FE6FF}, null, android.graphics.Shader.TileMode.CLAMP));
+        c.drawCircle(x, y, 30 * k, halo);
+        halo.setShader(null);
+        c.save();
+        c.rotate(deg, x, y);
+        // sombra en el suelo
+        arrow.setStyle(Paint.Style.FILL);
+        arrow.setColor(0x66000000);
+        tri.reset();
+        tri.moveTo(x + 2 * k, y - 12 * k); tri.lineTo(x + 12 * k, y + 14 * k); tri.lineTo(x + 2 * k, y + 8 * k); tri.lineTo(x - 8 * k, y + 14 * k); tri.close();
+        c.drawPath(tri, arrow);
+        // cara izquierda (con luz)
+        tri.reset();
+        tri.moveTo(x, y - 16 * k); tri.lineTo(x, y + 5 * k); tri.lineTo(x - 11 * k, y + 12 * k); tri.close();
+        arrow.setShader(new android.graphics.LinearGradient(x - 11 * k, y, x, y, Main.shade(Main.RED, 0.45f), Main.shade(Main.RED, 0.15f), android.graphics.Shader.TileMode.CLAMP));
+        c.drawPath(tri, arrow);
+        // cara derecha (en sombra)
+        tri.reset();
+        tri.moveTo(x, y - 16 * k); tri.lineTo(x + 11 * k, y + 12 * k); tri.lineTo(x, y + 5 * k); tri.close();
+        arrow.setShader(new android.graphics.LinearGradient(x, y, x + 11 * k, y, Main.shade(Main.RED, -0.25f), Main.shade(Main.RED, -0.5f), android.graphics.Shader.TileMode.CLAMP));
+        c.drawPath(tri, arrow);
+        arrow.setShader(null);
+        // borde blanco
+        tri.reset();
+        tri.moveTo(x, y - 16 * k); tri.lineTo(x + 11 * k, y + 12 * k); tri.lineTo(x, y + 5 * k); tri.lineTo(x - 11 * k, y + 12 * k); tri.close();
+        arrow.setStyle(Paint.Style.STROKE);
+        arrow.setStrokeJoin(Paint.Join.ROUND);
+        arrow.setStrokeWidth(2.2f * s);
         arrow.setColor(0xFFFFFFFF);
         c.drawPath(tri, arrow);
         c.restore();

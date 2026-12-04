@@ -1135,3 +1135,7 @@ Toca para ponerle nombre y guardarlo	点一下命名并保存
 Guardar en mis lugares	保存到我的地点
 Tiempo	时间
 Distancia	距离
+Mapa neón	霓虹地图
+Azul marino con calles de colores y edificios en 3D	深蓝底色、彩色街道和 3D 建筑
+Mapa en 3D	3D 地图
+El mapa inclinado, como en la navegación del celular	倾斜地图，像手机导航一样

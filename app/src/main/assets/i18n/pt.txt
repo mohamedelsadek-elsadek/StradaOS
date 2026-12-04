@@ -1135,3 +1135,7 @@ Toca para ponerle nombre y guardarlo	Toque para dar um nome e salvar
 Guardar en mis lugares	Salvar em meus lugares
 Tiempo	Tempo
 Distancia	Distância
+Mapa neón	Mapa neon
+Azul marino con calles de colores y edificios en 3D	Azul-marinho com ruas coloridas e prédios em 3D
+Mapa en 3D	Mapa em 3D
+El mapa inclinado, como en la navegación del celular	Mapa inclinado, como na navegação do celular

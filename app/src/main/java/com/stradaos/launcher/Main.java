@@ -2963,6 +2963,8 @@ public class Main extends Activity {
         // fondo decorativo mientras no hay GPS; encima, el mapa en vivo
         card.addView(new MapView(this, s, 20 * s), new FrameLayout.LayoutParams(-1, -1));
         if (!prefs.getBoolean("map_live", true)) { liveMap = null; seedLastLocation(); buildAaCardRest(card); return; }
+        OfflineMap.NEON = extrasOn() && prefs.getBoolean("map_neon", true);
+        LiveMapView.TILT = extrasOn() && prefs.getBoolean("map_3d", true);
         liveMap = new LiveMapView(this, s, 20 * s);
         card.addView(liveMap, new FrameLayout.LayoutParams(-1, -1));
         liveMap.setVisibility(View.INVISIBLE);
@@ -4152,11 +4154,14 @@ public class Main extends Activity {
                 lp.gravity = Gravity.CENTER;
                 f.addView(iv, lp);
                 b.addView(f, new LinearLayout.LayoutParams((int) (cs * s), (int) (cs * s)));
+                if (extrasOn()) glassBtn(f, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : 0xFF2B3A66, false);
             } else {
                 String id = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
-                b.addView(circleIcon(dockFn(id)[2], cs, cs * 0.44f, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : CIRCLE),
-                    new LinearLayout.LayoutParams((int) (cs * s), (int) (cs * s)));
+                FrameLayout ci = circleIcon(dockFn(id)[2], cs, cs * 0.44f, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : CIRCLE);
+                b.addView(ci, new LinearLayout.LayoutParams((int) (cs * s), (int) (cs * s)));
+                if (extrasOn()) glassBtn(ci, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : 0xFF2B3A66);
             }
+            if (extrasOn()) pressFx(b);
             if (dockLabels) {
                 TextView l = tv(dockName(i), lblSize, SOFT, false);
                 l.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -4189,11 +4194,17 @@ public class Main extends Activity {
         b.setGravity(Gravity.CENTER);
         int col = DOCK_COLORS[i % DOCK_COLORS.length];
         int light = 0xFF000000 | (Math.min(255, ((col >> 16) & 255) + 40) << 16) | (Math.min(255, ((col >> 8) & 255) + 40) << 8) | Math.min(255, (col & 255) + 40);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{light, col});
-        g.setCornerRadius(16 * s);
-        g.setStroke(Math.max(1, (int) s), 0x33FFFFFF);
-        b.setBackground(g);
-        b.setPadding((int) (6 * s), (int) (4 * s), (int) (6 * s), (int) (4 * s));
+        if (extrasOn()) {
+            b.setBackground(bar3d(col, 16 * s));
+            b.setPadding((int) (6 * s), (int) (2 * s), (int) (6 * s), (int) (8 * s));
+            pressFx(b);
+        } else {
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{light, col});
+            g.setCornerRadius(16 * s);
+            g.setStroke(Math.max(1, (int) s), 0x33FFFFFF);
+            b.setBackground(g);
+            b.setPadding((int) (6 * s), (int) (4 * s), (int) (6 * s), (int) (4 * s));
+        }
         Drawable appIc = t.startsWith("app:") ? appIcon(t.substring(4)) : null;
         ImageView iv = new ImageView(this);
         if (appIc != null) iv.setImageDrawable(appIc);
@@ -4205,6 +4216,10 @@ public class Main extends Activity {
         int isz = (int) ((wide ? 28 : 30) * s);
         b.addView(iv, new LinearLayout.LayoutParams(isz, isz));
         TextView l = tv(dockName(i), wide ? 15 : 13, Color.WHITE, true);
+        if (extrasOn()) {   // letras e ícono con sombrita: se leen sobre cualquier color
+            l.setShadowLayer(3 * s, 0, 1.5f * s, 0x99000000);
+            if (android.os.Build.VERSION.SDK_INT >= 21) iv.setElevation(3 * s);
+        }
         l.setSingleLine(true);
         l.setEllipsize(android.text.TextUtils.TruncateAt.END);
         l.setGravity(Gravity.CENTER);
@@ -5476,7 +5491,9 @@ public class Main extends Activity {
     }
 
     /** Botón redondo de vidrio: luz arriba, sombra abajo, aro brillante y brillo en forma de media luna. */
-    private void glassBtn(FrameLayout f, int color) {
+    private void glassBtn(FrameLayout f, int color) { glassBtn(f, color, true); }
+
+    private void glassBtn(FrameLayout f, int color, boolean whiteIcon) {
         GradientDrawable g = new GradientDrawable();
         g.setShape(GradientDrawable.OVAL);
         g.setColors(new int[]{shade(color, 0.5f), color, shade(color, -0.45f)});
@@ -5491,7 +5508,40 @@ public class Main extends Activity {
         ld.setLayerInset(1, in * 2, in, in * 2, in * 6);   // media luna de brillo arriba
         f.setBackground(ld);
         if (android.os.Build.VERSION.SDK_INT >= 21) { f.setElevation(12 * s); f.setTranslationZ(2 * s); }
-        if (f.getChildAt(0) instanceof ImageView) ((ImageView) f.getChildAt(0)).setColorFilter(0xFFFFFFFF);
+        if (whiteIcon && f.getChildAt(0) instanceof ImageView) ((ImageView) f.getChildAt(0)).setColorFilter(0xFFFFFFFF);
+    }
+
+    /** Al tocarlo se hunde un poco (como un botón de verdad) y vuelve al soltarlo. */
+    private void pressFx(final View b) {
+        b.setOnTouchListener(new View.OnTouchListener() { public boolean onTouch(View v, MotionEvent e) {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN) v.animate().scaleX(0.93f).scaleY(0.93f).translationY(2 * s).setDuration(70).start();
+            else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) v.animate().scaleX(1f).scaleY(1f).translationY(0).setDuration(140).start();
+            return false;
+        }});
+    }
+
+    /** Elsadek Car: fondo 3D de un botón ancho — sombra abajo, cara con degradado, brillo arriba y bisel de luz. */
+    private Drawable bar3d(int col, float rad) {
+        GradientDrawable shadow = new GradientDrawable();
+        shadow.setColor(0x99000000);
+        shadow.setCornerRadius(rad);
+        GradientDrawable edge = new GradientDrawable();   // canto inferior más oscuro (el grosor del botón)
+        edge.setColor(shade(col, -0.45f));
+        edge.setCornerRadius(rad);
+        GradientDrawable body = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{shade(col, 0.42f), col, shade(col, -0.18f)});
+        body.setCornerRadius(rad);
+        body.setStroke(Math.max(1, (int) (1.2f * s)), shade(col, 0.55f));
+        GradientDrawable gloss = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x66FFFFFF, 0x10FFFFFF});
+        gloss.setCornerRadius(rad * 0.8f);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{shadow, edge, body, gloss});
+        int d = (int) (4 * s), e = (int) (2 * s);
+        ld.setLayerInset(0, e, d + e, e, 0);          // sombra corrida abajo
+        ld.setLayerInset(1, 0, d, 0, e);               // canto
+        ld.setLayerInset(2, 0, 0, 0, d + e);           // cara
+        ld.setLayerInset(3, d, e, d, 0);               // brillo (se recorta abajo con la cara)
+        return ld;
     }
 
     private FrameLayout circleIcon(String name, float d, float ic, int color) {
@@ -9227,6 +9277,14 @@ public class Main extends Activity {
         segmented(m, "Brillo del mapa", "Solo en modo oscuro", new String[]{"Bajo", "Medio", "Alto"}, prefs.getInt("map_bright", 1), new IntCb() { public void on(int i) {
             prefs.edit().putInt("map_bright", i).apply(); rebuild();
         }});
+        if (extrasOn()) {
+            toggle(m, "Mapa neón", "Azul marino con calles de colores y edificios en 3D", prefs.getBoolean("map_neon", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("map_neon", i == 1).apply(); LiveMapView.clearMem(); rebuild();
+            }});
+            toggle(m, "Mapa en 3D", "El mapa inclinado, como en la navegación del celular", prefs.getBoolean("map_3d", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("map_3d", i == 1).apply(); rebuild();
+            }});
+        }
         if (navIn) {
             LinearLayout nvp = section(body, "Navegación");
             toggle(nvp, "Evitar peajes", "Intenta evitar vías de peaje al calcular la ruta", prefs.getBoolean("nav_avoid_tolls", false), new IntCb() { public void on(int i) {
