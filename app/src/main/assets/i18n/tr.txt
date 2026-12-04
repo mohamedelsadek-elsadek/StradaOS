@@ -1085,3 +1085,8 @@ En 150 metros	150 metre sonra
 En 500 pies	500 fit sonra
 En un cuarto de milla	Çeyrek mil sonra
 Parada intermedia	Ara durak
+Empezar ruta	Rotayı başlat
+Punto elegido en el mapa	Haritada seçilen nokta
+Cambiar (buscar)	Değiştir (ara)
+Elegir en el mapa	Haritadan seç
+Deja presionado el mapa para elegir un punto	Bir nokta seçmek için haritaya basılı tutun

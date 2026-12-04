@@ -83,6 +83,12 @@ adb shell am start -n $A --es prueba volar; shot 17-volar-a 0.6
 shot 17-volar-b 0.9
 shot 17-volar-c 0.9
 shot 17-volar-d 2.5
+# 2) mover el mapa con el dedo, alfiler + «Empezar ruta», y «Elegir en el mapa» en «حدد وجهتك»
+adb shell am start -n $A --es prueba inicio; sleep 3
+adb shell input swipe 760 260 600 330 600; shot 18-mover 1.5
+adb shell am start -n $A --es prueba alfiler; shot 18-alfiler 2
+adb shell am start -n $A --es prueba nav-buscar; shot 18-destino-3-formas 4
+adb shell input keyevent 4; sleep 1
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

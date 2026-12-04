@@ -795,6 +795,10 @@ public class Main extends Activity {
                     applyTheme(); applyAccent(); rebuild();
                 }
                 else if ("dividir-aviso".equals(v)) splitHint("com.android.chrome");
+                else if ("alfiler".equals(v) && liveMap != null) {   // pruebas: alfiler 1/4 a la derecha y arriba del centro
+                    liveMap.touchAt(liveMap.getWidth() * 0.72f, liveMap.getHeight() * 0.3f);
+                    liveMap.pinAtTouch();
+                }
                 else if ("volar".equals(v) && liveMap != null) {   // pruebas: vuelo desde 8 km al noreste con zoom 11
                     liveMap.flyFrom(LiveMapView.worldX(wLon + 0.08), LiveMapView.worldY(wLat + 0.06), 11f);
                 }
@@ -2773,6 +2777,8 @@ public class Main extends Activity {
         });
         liveMap.setOnLongClickListener(new View.OnLongClickListener() {
             public boolean onLongClick(View v) {
+                // Elsadek Car: dejar presionado un punto pone el alfiler rojo y el botón verde «Empezar ruta»
+                if (extrasOn() && liveMap.pinAtTouch()) return true;
                 showMapDiag();
                 return true;
             }
@@ -2780,7 +2786,59 @@ public class Main extends Activity {
         seedLastLocation();
 
         buildAaCardRest(card);
+        if (extrasOn()) buildPinButton(card);
     }
+
+    /** Botón verde debajo del alfiler: empezar la ruta a ese punto (con ✕ para quitarlo). */
+    private void buildPinButton(FrameLayout card) {
+        final LinearLayout box = new LinearLayout(this);
+        box.setGravity(Gravity.CENTER_VERTICAL);
+        TextView go = tv("Empezar ruta", 15, Color.WHITE, true);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF4CD06A, 0xFF239B45});
+        g.setCornerRadius(22 * s);
+        g.setStroke(Math.max(1, (int) (1.5f * s)), 0xCCFFFFFF);
+        go.setBackground(g);
+        go.setPadding((int) (18 * s), (int) (10 * s), (int) (18 * s), (int) (10 * s));
+        android.graphics.drawable.BitmapDrawable di = new android.graphics.drawable.BitmapDrawable(getResources(), asset("ic/navigation.png"));
+        di.setBounds(0, 0, (int) (18 * s), (int) (18 * s));
+        go.setCompoundDrawables(di, null, null, null);
+        go.setCompoundDrawablePadding((int) (8 * s));
+        if (android.os.Build.VERSION.SDK_INT >= 21) go.setElevation(8 * s);
+        box.addView(go);
+        TextView x = tv("✕", 16, Color.WHITE, true);
+        x.setGravity(Gravity.CENTER);
+        x.setBackground(round(0xE0202228, 18));
+        LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams((int) (36 * s), (int) (36 * s));
+        xlp.leftMargin = (int) (8 * s);
+        box.addView(x, xlp);
+        box.setVisibility(View.GONE);
+        card.addView(box, new FrameLayout.LayoutParams(-2, -2));
+        final LiveMapView lm = liveMap;
+        lm.onPin = new Runnable() { public void run() {
+            if (lm.pinSX < 0 || Double.isNaN(lm.pinLat)) { box.setVisibility(View.GONE); return; }
+            box.setVisibility(View.VISIBLE);
+            int bw = box.getWidth() > 0 ? box.getWidth() : (int) (200 * s);
+            float tx = Math.max(6 * s, Math.min(lm.getWidth() - bw - 6 * s, lm.pinSX - bw / 2f));
+            float ty = Math.min(lm.getHeight() - 52 * s, lm.pinSY + 10 * s);
+            box.setTranslationX(tx);
+            box.setTranslationY(ty);
+            if (box.getWidth() == 0) box.post(this);
+        }};
+        go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            Nav.Place p = new Nav.Place();
+            p.lat = lm.pinLat; p.lon = lm.pinLon;
+            p.name = I18n.t("Punto elegido en el mapa");
+            lm.clearPin();
+            lm.recenter();
+            if (saveSlotKey != null && SystemClock.elapsedRealtime() - saveSlotAt < 300000) { handlePickedPlace(p, false, false); return; }
+            startInternalNav(p);
+        }});
+        x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { lm.clearPin(); } });
+    }
+
+    /** Casa/Trabajo: «Cambiar (buscar)» guarda el próximo lugar que se elija (búsqueda o alfiler) en vez de ir. */
+    private String saveSlotKey;
+    private long saveSlotAt;
 
     private void buildAaCardRest(FrameLayout card) {
         LinearLayout topRow = new LinearLayout(this);
@@ -4144,6 +4202,20 @@ public class Main extends Activity {
         LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-1, -2);
         qlp.bottomMargin = (int) (8 * s);
         body.addView(quickRow, qlp);
+        if (extrasOn() && !insertActive && liveMap != null) {
+            // tercera forma: dejar presionado un punto del mapa (alfiler + «Empezar ruta»)
+            TextView pick = tv("📍 " + I18n.t("Elegir en el mapa"), 13, TEXT, true);
+            pick.setGravity(Gravity.CENTER);
+            pick.setBackground(round(INNER, 10));
+            pick.setPadding((int) (12 * s), (int) (9 * s), (int) (12 * s), (int) (9 * s));
+            pick.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (dref[0] != null) try { dref[0].dismiss(); } catch (Throwable ignored) { }
+                toast("Deja presionado el mapa para elegir un punto");
+            }});
+            LinearLayout.LayoutParams plp2 = new LinearLayout.LayoutParams(-1, -2);
+            plp2.bottomMargin = (int) (8 * s);
+            body.addView(pick, plp2);
+        }
 
 
         if (LiveMapView.fileMap != null) {
@@ -4223,6 +4295,22 @@ public class Main extends Activity {
                 }
             }
         });
+        if (saved == null) {
+            // todavía sin guardar: dejarlo presionado deja elegirlo con la búsqueda o el alfiler (no solo el GPS)
+            slot.setOnLongClickListener(new View.OnLongClickListener() {
+                public boolean onLongClick(View v) {
+                    if (dref[0] != null) try { dref[0].dismiss(); } catch (Throwable ignored) { }
+                    new TB(Main.this, dlg()).raw().setTitle(I18n.t(label))
+                        .setItems(new String[]{I18n.t("Actualizar con GPS actual"), I18n.t("Cambiar (buscar)")}, new DialogInterface.OnClickListener() {
+                            public void onClick(DialogInterface d, int w) {
+                                if (w == 0) { if (saveCurrentGpsAs(key, label)) openNavSearch(insertActive); }
+                                else { saveSlotKey = key; saveSlotAt = SystemClock.elapsedRealtime(); openNavSearch(false); }
+                            }
+                        }).setNegativeButton("Cancelar", null).show();
+                    return true;
+                }
+            });
+        }
         if (saved != null) {
             slot.setOnLongClickListener(new View.OnLongClickListener() {
                 public boolean onLongClick(View v) {
@@ -4231,6 +4319,7 @@ public class Main extends Activity {
                         I18n.t("Ir ahora"),
                         I18n.t("Añadir como parada"),
                         I18n.t("Actualizar con GPS actual"),
+                        I18n.t("Cambiar (buscar)"),
                         I18n.t("Borrar")
                     };
                     new TB(Main.this, dlg()).raw()
@@ -4240,6 +4329,7 @@ public class Main extends Activity {
                                 if (w == 0) startInternalNav(saved);
                                 else if (w == 1) handlePickedPlace(saved, insertActive, true);
                                 else if (w == 2) { if (saveCurrentGpsAs(key, label)) openNavSearch(insertActive); }
+                                else if (w == 3) { saveSlotKey = key; saveSlotAt = SystemClock.elapsedRealtime(); openNavSearch(false); }
                                 else {
                                     Nav.setSavedPlace(Main.this, key, null);
                                     toast("Eliminado");
@@ -4344,6 +4434,16 @@ public class Main extends Activity {
 
     private void handlePickedPlace(Nav.Place p, boolean insertActive, boolean asStop) {
         if (p == null) return;
+        if (saveSlotKey != null) {
+            String k = saveSlotKey;
+            saveSlotKey = null;
+            if (SystemClock.elapsedRealtime() - saveSlotAt < 300000) {
+                Nav.setSavedPlace(this, k, p);
+                toast("nav_home".equals(k) ? "Guardado en Casa" : "Guardado en Trabajo");
+                openNavSearch(false);
+                return;
+            }
+        }
         if (insertActive) {
             insertStopIntoActive(p);
             return;

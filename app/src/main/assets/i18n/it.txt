@@ -1085,3 +1085,8 @@ En 150 metros	Tra 150 metri
 En 500 pies	Tra 500 piedi
 En un cuarto de milla	Tra un quarto di miglio
 Parada intermedia	Tappa intermedia
+Empezar ruta	Avvia percorso
+Punto elegido en el mapa	Punto scelto sulla mappa
+Cambiar (buscar)	Cambia (cerca)
+Elegir en el mapa	Scegli sulla mappa
+Deja presionado el mapa para elegir un punto	Tieni premuto sulla mappa per scegliere un punto

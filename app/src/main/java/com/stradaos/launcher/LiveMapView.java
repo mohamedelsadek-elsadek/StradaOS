@@ -332,8 +332,8 @@ public class LiveMapView extends View {
     // ── cámara: vuelo suave al empezar la ruta (Elsadek Car) ──
     // Al activar una ruta, la vista arranca mostrando toda la ruta y "vuela" (paneo + zoom con curva suave) hasta
     // quedar cerca de la flecha del carro, en vez de saltar de golpe.
-    private static final long FLY_HOLD = 700, FLY_MS = 2300;
-    private long flyT0;
+    private static final long FLY_MS = 2300;
+    private long flyT0, flyHold = 700, flyDur = FLY_MS;
     private double flyWx, flyWy;      // centro de partida (coordenadas del mundo 0..1)
     private float flyZ;               // zoom de partida (con decimales)
     private float carSX, carSY;       // dónde quedó la flecha en la pantalla (último cuadro)
@@ -357,10 +357,114 @@ public class LiveMapView extends View {
     }
 
     /** Vuelo desde un punto y zoom cualquiera hasta la flecha. */
-    void flyFrom(double wx, double wy, float z) {
-        flyWx = wx; flyWy = wy; flyZ = z;
+    void flyFrom(double wx, double wy, float z) { flyFrom(wx, wy, z, 700, FLY_MS); }
+
+    void flyFrom(double wx, double wy, float z, long hold, long dur) {
+        flyWx = wx; flyWy = wy; flyZ = z; flyHold = hold; flyDur = dur;
         flyT0 = SystemClock.uptimeMillis();
         invalidate();
+    }
+
+    // ── mover el mapa con el dedo y elegir un punto (Elsadek Car) ──
+    private double panWx = Double.NaN, panWy = Double.NaN;
+    private float downX, downY, lastX, lastY;
+    private boolean dragging;
+    private long touchAt;
+    double pinLat = Double.NaN, pinLon = Double.NaN;
+    float pinSX = -1, pinSY = -1;
+    /** Se llama (en el hilo de la pantalla) cuando el alfiler aparece, se mueve en la pantalla o se quita. */
+    Runnable onPin;
+    /** Se llama cuando el mapa deja de seguir al carro o vuelve a seguirlo. */
+    Runnable onPanChange;
+
+    boolean panned() { return !Double.isNaN(panWx); }
+
+    /** Vuelve a seguir al carro con un vuelo corto. */
+    public void recenter() {
+        if (panned()) {
+            double wx = panWx, wy = panWy;
+            panWx = panWy = Double.NaN;
+            flyFrom(wx, wy, zoom, 0, 900);
+        } else if (userZoom) {
+            userZoom = false;
+            invalidate();
+        }
+        if (onPanChange != null) onPanChange.run();
+    }
+
+    private final Runnable panTimeout = new Runnable() { public void run() {
+        // 25 s sin tocar el mapa (y sin alfiler): vuelve solo a la flecha
+        if (panned() && Double.isNaN(pinLat) && SystemClock.uptimeMillis() - touchAt >= 24000) recenter();
+    }};
+
+    @Override
+    public boolean onTouchEvent(android.view.MotionEvent e) {
+        float x = e.getX(), y = e.getY();
+        switch (e.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                downX = lastX = x; downY = lastY = y; dragging = false;
+                touchAt = SystemClock.uptimeMillis();
+                break;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if (!dragging && Math.hypot(x - downX, y - downY) > 14 * s && !Double.isNaN(dLat)) {
+                    dragging = true;
+                    cancelLongPress();
+                    if (!panned()) {   // empieza a mover: el mapa queda con el norte arriba, desde donde estaba
+                        panWx = lastFx / lastN; panWy = lastFy / lastN;
+                        flyT0 = 0;
+                        if (onPanChange != null) onPanChange.run();
+                    }
+                }
+                if (dragging) {
+                    double k = 1.0 / (lastTs * lastN);
+                    panWx -= (x - lastX) * k;
+                    panWy -= (y - lastY) * k;
+                    panWy = Math.max(0, Math.min(1, panWy));
+                    lastX = x; lastY = y;
+                    touchAt = SystemClock.uptimeMillis();
+                    invalidate();
+                    return true;
+                }
+                break;
+            case android.view.MotionEvent.ACTION_UP:
+            case android.view.MotionEvent.ACTION_CANCEL:
+                if (dragging) {
+                    dragging = false;
+                    removeCallbacks(panTimeout);
+                    postDelayed(panTimeout, 25000);
+                    android.view.MotionEvent c = android.view.MotionEvent.obtain(e);
+                    c.setAction(android.view.MotionEvent.ACTION_CANCEL);
+                    super.onTouchEvent(c);   // que no cuente como toque (cambiar el zoom)
+                    c.recycle();
+                    return true;
+                }
+                break;
+        }
+        return super.onTouchEvent(e);
+    }
+
+    /** Pone el alfiler donde se dejó presionado el dedo. false si todavía no hay mapa. */
+    public boolean pinAtTouch() {
+        if (Double.isNaN(dLat) || lastN <= 1) return false;
+        double a = Math.toRadians(lastRot), dx = downX - lastCx, dy = downY - lastCy;
+        double ux = dx * Math.cos(a) - dy * Math.sin(a), uy = dx * Math.sin(a) + dy * Math.cos(a);   // sin el giro del mapa
+        double tx = lastFx + ux / lastTs, ty = lastFy + uy / lastTs;
+        pinLon = tx / lastN * 360.0 - 180.0;
+        pinLat = Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * ty / lastN))));
+        invalidate();
+        return true;
+    }
+
+    /** Pruebas: como si el dedo hubiera tocado ahí. */
+    void touchAt(float x, float y) { downX = x; downY = y; }
+
+    public void clearPin() {
+        pinLat = pinLon = Double.NaN;
+        pinSX = pinSY = -1;
+        invalidate();
+        if (onPin != null) onPin.run();
+        removeCallbacks(panTimeout);
+        postDelayed(panTimeout, 25000);
     }
 
     boolean flying() { return flyT0 != 0; }
@@ -387,11 +491,14 @@ public class LiveMapView extends View {
             // cámara: por defecto, centrada en el carro con el zoom de siempre
             double cwx = worldX(dLon), cwy = worldY(dLat);
             float zf = zoom, rf = 1f;
-            boolean rotWanted = headingUp && !Float.isNaN(dBr);
+            boolean rotWanted = headingUp && !Float.isNaN(dBr) && !panned();
             float cyEnd = Nav.active != null ? (rotWanted ? h * 0.54f : h * 0.50f) : h * 0.42f, cyStart = h * 0.5f;
             float cx = w / 2f, cy = cyEnd;
+            if (panned()) {   // el usuario movió el mapa: norte arriba, centrado donde lo dejó
+                cwx = panWx; cwy = panWy; rotWanted = false; cy = h * 0.5f;
+            }
             if (flyT0 != 0) {
-                float t = (now - flyT0 - FLY_HOLD) / (float) FLY_MS;
+                float t = (now - flyT0 - flyHold) / (float) flyDur;
                 if (t >= 1f) flyT0 = 0;
                 else {
                     float e = ease(Math.max(0f, t));
@@ -463,6 +570,20 @@ public class LiveMapView extends View {
             carSX = px; carSY = py;
             lastFx = fx; lastFy = fy; lastCx = cx; lastCy = cy; lastTs = ts; lastN = n; lastRot = rotDeg;
             drawMarker(c, px, py, Float.isNaN(dBr) ? 0 : dBr - rotDeg);
+            float nsx = -1, nsy = -1;
+            if (!Double.isNaN(pinLat)) {   // alfiler rojo del punto elegido
+                nsx = mapX(pinLon, fx, cx, ts, n); nsy = mapY(pinLat, fy, cy, ts, n);
+                if (rot && rotDeg != 0) {
+                    double a = Math.toRadians(-rotDeg), ddx = nsx - cx, ddy = nsy - cy;
+                    nsx = cx + (float) (ddx * Math.cos(a) - ddy * Math.sin(a));
+                    nsy = cy + (float) (ddx * Math.sin(a) + ddy * Math.cos(a));
+                }
+                drawPin(c, nsx, nsy);
+            }
+            if (Math.abs(nsx - pinSX) > 0.5f || Math.abs(nsy - pinSY) > 0.5f) {
+                pinSX = nsx; pinSY = nsy;
+                if (onPin != null) post(onPin);
+            }
             String attr = anyFile ? I18n.t("© colaboradores de OpenStreetMap") + " · mapsforge"
                     : provider == 5 ? "© Esri, HERE, Garmin, © OpenStreetMap" : provider == 4 ? "© OpenStreetMap, SRTM · © OpenTopoMap" : I18n.t("© colaboradores de OpenStreetMap");
             c.drawText(attr, w - text.measureText(attr) - 10 * s, (Nav.active != null ? 96 : 14) * s, text);
@@ -476,6 +597,27 @@ public class LiveMapView extends View {
     double lastFx, lastFy;
     float lastCx, lastCy, lastTs = 1, lastRot;
     int lastN = 1;
+
+    private void drawPin(Canvas c, float x, float y) {
+        float r = 12 * s;
+        destPin.setStyle(Paint.Style.FILL);
+        destPin.setColor(0x55000000);
+        c.drawOval(new RectF(x - 7 * s, y - 3 * s, x + 7 * s, y + 3 * s), destPin);
+        Path p = new Path();
+        p.moveTo(x, y);
+        p.cubicTo(x - r * 0.4f, y - r * 1.2f, x - r * 1.15f, y - r * 1.5f, x - r * 1.15f, y - r * 2.35f);
+        p.arcTo(new RectF(x - r * 1.15f, y - r * 3.5f, x + r * 1.15f, y - r * 1.2f), 180, 180);
+        p.cubicTo(x + r * 1.15f, y - r * 1.5f, x + r * 0.4f, y - r * 1.2f, x, y);
+        p.close();
+        destPin.setColor(0xFFE53935);
+        c.drawPath(p, destPin);
+        destPin.setStyle(Paint.Style.STROKE);
+        destPin.setStrokeWidth(2 * s);
+        destPin.setColor(0xFFFFFFFF);
+        c.drawPath(p, destPin);
+        destPin.setStyle(Paint.Style.FILL);
+        c.drawCircle(x, y - r * 2.35f, r * 0.42f, destPin);
+    }
 
     private void drawMarker(Canvas c, float x, float y, float deg) {
         halo.setColor((Main.RED & 0x00FFFFFF) | 0x40000000);

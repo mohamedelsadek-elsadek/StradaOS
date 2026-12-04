@@ -1085,3 +1085,8 @@ En 150 metros	In 150 Metern
 En 500 pies	In 500 Fuß
 En un cuarto de milla	In einer Viertelmeile
 Parada intermedia	Zwischenstopp
+Empezar ruta	Route starten
+Punto elegido en el mapa	Auf der Karte gewählter Punkt
+Cambiar (buscar)	Ändern (suchen)
+Elegir en el mapa	Auf der Karte wählen
+Deja presionado el mapa para elegir un punto	Lange auf die Karte drücken, um einen Punkt zu wählen

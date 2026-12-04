@@ -1151,3 +1151,8 @@ La pantalla todavía no permite dividirse	This screen can't split yet
 No hay apps de música o video instaladas	No music or video apps installed
 Elige primero la app de navegación	Choose a navigation app first
 Teléfono	Phone
+Empezar ruta	Start route
+Punto elegido en el mapa	Point picked on the map
+Cambiar (buscar)	Change (search)
+Elegir en el mapa	Pick on the map
+Deja presionado el mapa para elegir un punto	Press and hold the map to pick a point

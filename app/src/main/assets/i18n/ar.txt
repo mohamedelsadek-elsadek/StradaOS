@@ -1218,3 +1218,8 @@ Elige primero la app de navegación	اختار برنامج الخريطة ال�
 Teléfono	التليفون
 + Añadir parada intermedia	+ زوّد وقفة في السكة
 Modo parada activo: elige una parada	اختار الوقفة اللي عايزها
+Empezar ruta	ابدأ الاتجاه
+Punto elegido en el mapa	النقطة اللي اخترتها على الخريطة
+Cambiar (buscar)	غيّره من البحث
+Elegir en el mapa	اختار من الخريطة
+Deja presionado el mapa para elegir un punto	دوس مطوّل على أي مكان في الخريطة عشان تختاره

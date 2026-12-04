@@ -1085,3 +1085,8 @@ En 150 metros	150 米后
 En 500 pies	500 英尺后
 En un cuarto de milla	四分之一英里后
 Parada intermedia	途经点
+Empezar ruta	开始导航
+Punto elegido en el mapa	地图上选择的位置
+Cambiar (buscar)	更改（搜索）
+Elegir en el mapa	在地图上选择
+Deja presionado el mapa para elegir un punto	长按地图选择位置

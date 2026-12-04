@@ -1085,3 +1085,8 @@ En 150 metros	Dalam 150 meter
 En 500 pies	Dalam 500 kaki
 En un cuarto de milla	Dalam suku batu
 Parada intermedia	Perhentian di laluan
+Empezar ruta	Mula laluan
+Punto elegido en el mapa	Titik dipilih pada peta
+Cambiar (buscar)	Tukar (cari)
+Elegir en el mapa	Pilih pada peta
+Deja presionado el mapa para elegir un punto	Tekan lama pada peta untuk memilih titik
