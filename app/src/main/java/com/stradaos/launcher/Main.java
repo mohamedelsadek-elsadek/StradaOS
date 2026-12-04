@@ -626,6 +626,7 @@ public class Main extends Activity {
 
     /** Android 6+: respuesta a la solicitud de permisos. */
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        if (req == REQ_VIDEO_FILES) { h.post(new Runnable() { public void run() { pickVideoFile(); } }); return; }
         if (req == REQ_STORAGE_W) {   // con o sin permiso se sigue (sin él, el mapa se guarda en la carpeta de la app)
             h.post(new Runnable() { public void run() { chooseMapToDownload(""); } });
             return;
@@ -800,6 +801,10 @@ public class Main extends Activity {
                     cyberDash.setSpeed(78, true);
                     cyberDash.setTrip(I18n.t("Viaje") + " 12.4 km  ·  ⏱ 0:25");
                 }
+                else if ("video-yt".equals(v) && mapCardRef != null) { ensureVideoCard(); videoCard.openYoutube(); }
+                else if (v.startsWith("video-vel:") && videoCard != null)
+                    videoCard.setSpeed(Float.parseFloat(v.substring(10)), prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
+                else if ("video-cerrar".equals(v)) closeVideo();
                 else if ("ruta-falla".equals(v)) {   // pruebas: ruta sin red ni mapa → aparece «Reintentar»
                     Nav.Place pl = new Nav.Place(); pl.lat = wLat + 0.05; pl.lon = wLon + 0.05; pl.name = "Prueba";
                     showRetry(new ArrayList<Nav.Place>(java.util.Collections.singletonList(pl)), pl, false);
@@ -2919,6 +2924,19 @@ public class Main extends Activity {
         });
         if (!prefs.getBoolean("map_live", true) || (!extrasOn() && !"internal".equals(prefs.getString("nav_app", null)))) goBtn.setVisibility(View.GONE);
         navSearchBtn = goBtn;
+        if (extrasOn()) {   // video dentro de esta tarjeta
+            FrameLayout vb = new FrameLayout(this);
+            vb.setBackground(round((CARD & 0x00FFFFFF) | 0xE0000000, 12));
+            ImageView vi = icon("ondemand_video", 18);
+            vi.setColorFilter(RED);
+            FrameLayout.LayoutParams vlp = new FrameLayout.LayoutParams((int) (18 * s), (int) (18 * s));
+            vlp.gravity = Gravity.CENTER;
+            vb.addView(vi, vlp);
+            LinearLayout.LayoutParams vblp = new LinearLayout.LayoutParams((int) (40 * s), (int) (32 * s));
+            vblp.leftMargin = (int) (8 * s);
+            topRow.addView(vb, vblp);
+            vb.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openVideo(); } });
+        }
         // «Reintentar»: mismo lugar que «Elige tu destino», visible solo cuando la ruta falló
         retryBtn = tv("↻ " + I18n.t("Reintentar"), 14, Color.WHITE, true);
         retryBtn.setBackground(round(0xFFE8572A, 12));
@@ -3179,6 +3197,91 @@ public class Main extends Activity {
             });
         }
         updateMapTag();
+        mapCardRef = card;
+        if (videoCard != null && extrasOn()) {   // al reconstruir el inicio, el video sigue en la tarjeta nueva
+            if (videoCard.getParent() != null) ((ViewGroup) videoCard.getParent()).removeView(videoCard);
+            card.addView(videoCard, new FrameLayout.LayoutParams(-1, -1));
+        }
+    }
+
+    // ───────────────────────── video en la tarjeta del mapa (Elsadek Car) ─────────────────────────
+    static final int REQ_VIDEO_FILES = 86;
+    private VideoCard videoCard;
+    private FrameLayout mapCardRef;
+
+    private void openVideo() {
+        if (mapCardRef == null) { toast("Activa el mapa en la pantalla de inicio"); return; }
+        new TB(this, dlg()).setTitle("Video")
+            .setItems(new String[]{"YouTube", I18n.t("Videos de la memoria USB")}, new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    if (w == 0) { ensureVideoCard(); videoCard.openYoutube(); }
+                    else pickVideoFile();
+                }
+            }).setNegativeButton("Cancelar", null).show();
+    }
+
+    private void ensureVideoCard() {
+        if (videoCard != null) return;
+        videoCard = new VideoCard(this, s, new VideoCard.Host() {
+            public void closeVideo() { Main.this.closeVideo(); }
+            public void pickVideoFile() { Main.this.pickVideoFile(); }
+        });
+        mapCardRef.addView(videoCard, new FrameLayout.LayoutParams(-1, -1));
+        videoCard.setSpeed(lastOk ? lastKmh : 0, prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
+    }
+
+    private void closeVideo() {
+        if (videoCard == null) return;
+        videoCard.destroy();
+        if (videoCard.getParent() != null) ((ViewGroup) videoCard.getParent()).removeView(videoCard);
+        videoCard = null;
+    }
+
+    private void pickVideoFile() {
+        if (mapCardRef == null) return;
+        if (android.os.Build.VERSION.SDK_INT >= 23
+                && checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            if (!prefs.getBoolean("video_perm_asked", false)) {
+                prefs.edit().putBoolean("video_perm_asked", true).apply();
+                requestPermissions(new String[]{android.Manifest.permission.READ_EXTERNAL_STORAGE}, REQ_VIDEO_FILES);
+                return;
+            }
+        }
+        final ProgressDialogLite pd = new ProgressDialogLite("Buscando videos…");
+        new Thread(new Runnable() { public void run() {
+            final List<File> found = new ArrayList<File>();
+            scanned.clear();
+            File ext = android.os.Environment.getExternalStorageDirectory();
+            for (String r : new String[]{ext.getAbsolutePath(), "/mnt", "/storage", "/udisk", "/mnt/usb_storage"}) scanVideos(new File(r), 5, found);
+            Collections.sort(found, new Comparator<File>() { public int compare(File a, File b) { return a.getName().compareToIgnoreCase(b.getName()); } });
+            runOnUiThread(new Runnable() { public void run() {
+                pd.dismiss();
+                if (found.isEmpty()) { toast("No encontré videos. Pon la memoria USB con videos (.mp4, .mkv…)"); return; }
+                String[] names = new String[found.size()];
+                for (int i = 0; i < names.length; i++) names[i] = found.get(i).getName();
+                new TB(Main.this, dlg()).setTitle(I18n.t("Videos de la memoria USB") + " (" + names.length + ")")
+                    .setItems(names, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                        ensureVideoCard();
+                        videoCard.openFiles(found, w);
+                    }}).setNegativeButton("Cancelar", null).show();
+            }});
+        }}).start();
+    }
+
+    private void scanVideos(File dir, int depth, List<File> out) {
+        if (depth < 0 || dir == null || out.size() > 500) return;
+        try { if (!scanned.add(dir.getCanonicalPath())) return; } catch (Throwable ignored) { }
+        File[] fs = dir.listFiles();
+        if (fs == null) return;
+        for (File f : fs) {
+            String n = f.getName().toLowerCase(ES);
+            if (f.isFile() && !n.startsWith(".") && f.length() > 100000 && (n.endsWith(".mp4") || n.endsWith(".mkv") || n.endsWith(".avi")
+                    || n.endsWith(".3gp") || n.endsWith(".webm") || n.endsWith(".mov") || n.endsWith(".m4v") || n.endsWith(".ts"))) out.add(f);
+        }
+        for (File f : fs) {
+            String n = f.getName();
+            if (f.isDirectory() && !n.startsWith(".") && !"Android".equals(n) && !"LOST.DIR".equals(n) && !"StradaDiag".equals(n)) scanVideos(f, depth - 1, out);
+        }
     }
 
     /**
@@ -3751,7 +3854,7 @@ public class Main extends Activity {
         {"carplay", "CarPlay", "phone_iphone"}, {"web", "Navegador web", "public"}, {"files", "Archivos", "folder"},
         {"nav_home", "Ir a Casa", "location_on"}, {"nav_work", "Ir a Trabajo", "directions_car"},
         {"netradio", "Radio por internet", "radio"},
-        {"phone", "Teléfono", "call"}, {"split", "Pantalla dividida", "vertical_split"},
+        {"phone", "Teléfono", "call"}, {"split", "Pantalla dividida", "vertical_split"}, {"video", "Video", "ondemand_video"},
         {"settings", "Ajustes", "settings"}, {"apps", "Apps", "apps"},
     };
 
@@ -3994,6 +4097,7 @@ public class Main extends Activity {
         else if ("netradio".equals(id)) showRadio();
         else if ("phone".equals(id)) runKeyAction("phone");
         else if ("split".equals(id)) splitNow();
+        else if ("video".equals(id)) openVideo();
         else if ("nav_home".equals(id)) navigateSavedSlot("nav_home", "Casa");
         else if ("nav_work".equals(id)) navigateSavedSlot("nav_work", "Trabajo");
         else openDrawer();
@@ -6472,6 +6576,7 @@ public class Main extends Activity {
         speedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--");
         if (carGauge != null) carGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (cyberDash != null && !(Obd.connected && Obd.speed >= 0)) cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
+        if (videoCard != null) videoCard.setSpeed(ok ? kmh : 0, prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
         if (mapGauge != null) mapGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (topSpeedTv != null) topSpeedTv.setText((ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--") + " " + (useMph() ? "mph" : "km/h"));
         int gs = ok ? 0 : gpsState();
@@ -9027,6 +9132,19 @@ public class Main extends Activity {
     }
 
     private void catMusic(LinearLayout body) {
+        if (extrasOn()) {
+            LinearLayout vs = section(body, "Video en la tarjeta del mapa");
+            final String[] vm = {"audio", "pause"};
+            choice(vs, "Con el carro andando", "Por seguridad la imagen no se ve manejando",
+                new String[]{I18n.t("Solo sonido"), I18n.t("Pausar el video")}, "pause".equals(prefs.getString("video_moving", "audio")) ? 1 : 0,
+                new IntCb() { public void on(int i) { prefs.edit().putString("video_moving", vm[i]).apply(); showSettings(settingsCat); }});
+            final int[] lims = {5, 10, 15, 20, 30};
+            String[] ln = new String[lims.length];
+            int li = 2;
+            for (int i = 0; i < lims.length; i++) { ln[i] = lims[i] + " km/h"; if (lims[i] == prefs.getInt("video_limit", 15)) li = i; }
+            choice(vs, "Desde qué velocidad", null, ln, li, new IntCb() { public void on(int i) {
+                prefs.edit().putInt("video_limit", lims[i]).apply(); showSettings(settingsCat); }});
+        }
         LinearLayout ma = section(body, "App de música");
         row(ma, "App de música preferida", "Se abre al tocar el reproductor del inicio", autoLabel("music_app", MUSIC_PKGS, "Toca para elegir"),
             new Runnable() { public void run() { pickFor("music_app", "Música"); } });

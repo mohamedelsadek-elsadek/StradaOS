@@ -101,6 +101,11 @@ adb shell input swipe 760 260 560 330 600; shot 21-movido 1.5
 adb shell input tap 410 315; shot 21-volver-ubicacion 2.5
 adb shell am start -n $A --es prueba ajustes:2; shot 21-inicio-grande 4
 adb shell am start -n $A --es prueba inicio; sleep 2
+# 6) video dentro de la tarjeta del mapa (YouTube) y la tapa de seguridad andando
+adb shell am start -n $A --es prueba video-yt; shot 22-video-youtube 14
+adb shell am start -n $A --es prueba video-vel:60; shot 22-video-andando 2
+adb shell am start -n $A --es prueba video-vel:0; sleep 1
+adb shell am start -n $A --es prueba video-cerrar; sleep 2
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

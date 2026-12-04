@@ -1099,3 +1099,16 @@ Tablero cyber	Siber gösterge
 Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Mavi ve yeşil neon: büyük hız, devir, sıcaklık ve yakıt (OBD adaptöründen)
 Volver a la tarjeta normal	Normal karta dön
 Corregir la velocidad	Hızı düzelt
+Video	Video
+Videos de la memoria USB	USB bellekteki videolar
+Buscando videos…	Videolar aranıyor…
+No encontré videos. Pon la memoria USB con videos (.mp4, .mkv…)	Video bulunamadı. Videoların olduğu USB belleği takın (.mp4, .mkv…)
+Activa el mapa en la pantalla de inicio	Ana ekranda haritayı açın
+Solo sonido mientras manejas	Sürüş sırasında yalnızca ses 🔊
+El video se pausó mientras manejas	Sürüş sırasında video duraklatıldı ⏸
+Video en la tarjeta del mapa	Harita kartında video
+Con el carro andando	Araç hareket halindeyken
+Por seguridad la imagen no se ve manejando	Güvenlik için sürüş sırasında görüntü gizlenir
+Solo sonido	Yalnızca ses
+Pausar el video	Videoyu duraklat
+Desde qué velocidad	Hangi hızdan itibaren

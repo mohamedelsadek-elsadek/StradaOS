@@ -1231,3 +1231,16 @@ Tablero cyber	تابلوه سايبر
 Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	نيون أزرق وأخضر: سرعة كبيرة، ولفات الموتور والحرارة والبنزين (من قطعة الكشف OBD)
 Volver a la tarjeta normal	ارجع للكارت العادي
 Corregir la velocidad	ظبط السرعة
+Video	فيديو
+Videos de la memoria USB	فيديوهات من الفلاشة
+Buscando videos…	بيدوّر على الفيديوهات…
+No encontré videos. Pon la memoria USB con videos (.mp4, .mkv…)	مالقيتش فيديوهات. ركّب الفلاشة اللي عليها الفيديوهات (.mp4، .mkv…)
+Activa el mapa en la pantalla de inicio	شغّل الخريطة في الشاشة الرئيسية
+Solo sonido mientras manejas	صوت بس وانت سايق 🔊
+El video se pausó mientras manejas	الفيديو وقف وانت سايق ⏸
+Video en la tarjeta del mapa	الفيديو في كارت الخريطة
+Con el carro andando	والعربية ماشية
+Por seguridad la imagen no se ve manejando	عشان الأمان الصورة مبتبانش وانت سايق
+Solo sonido	صوت بس
+Pausar el video	وقّف الفيديو
+Desde qué velocidad	من سرعة كام

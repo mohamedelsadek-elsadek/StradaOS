@@ -1099,3 +1099,16 @@ Tablero cyber	Papan pemuka siber
 Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Neon biru dan hijau: kelajuan besar, RPM, suhu dan minyak (dari penyesuai OBD)
 Volver a la tarjeta normal	Kembali ke kad biasa
 Corregir la velocidad	Betulkan kelajuan
+Video	Video
+Videos de la memoria USB	Video dari pemacu USB
+Buscando videos…	Mencari video…
+No encontré videos. Pon la memoria USB con videos (.mp4, .mkv…)	Tiada video ditemui. Pasang pemacu USB yang ada video (.mp4, .mkv…)
+Activa el mapa en la pantalla de inicio	Hidupkan peta pada skrin utama
+Solo sonido mientras manejas	Bunyi sahaja semasa memandu 🔊
+El video se pausó mientras manejas	Video dijeda semasa memandu ⏸
+Video en la tarjeta del mapa	Video dalam kad peta
+Con el carro andando	Semasa kereta bergerak
+Por seguridad la imagen no se ve manejando	Demi keselamatan gambar disembunyikan semasa memandu
+Solo sonido	Bunyi sahaja
+Pausar el video	Jeda video
+Desde qué velocidad	Dari kelajuan berapa

@@ -1164,3 +1164,16 @@ Tablero cyber	Cyber dashboard
 Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Blue and green neon: big speed, RPM, temperature and fuel (from the OBD adapter)
 Volver a la tarjeta normal	Back to the normal card
 Corregir la velocidad	Correct the speed
+Video	Video
+Videos de la memoria USB	Videos from the USB stick
+Buscando videos…	Looking for videos…
+No encontré videos. Pon la memoria USB con videos (.mp4, .mkv…)	No videos found. Plug in the USB stick with videos (.mp4, .mkv…)
+Activa el mapa en la pantalla de inicio	Turn on the map on the home screen
+Solo sonido mientras manejas	Sound only while you drive 🔊
+El video se pausó mientras manejas	Video paused while you drive ⏸
+Video en la tarjeta del mapa	Video in the map card
+Con el carro andando	While the car is moving
+Por seguridad la imagen no se ve manejando	For safety the picture is hidden while driving
+Solo sonido	Sound only
+Pausar el video	Pause the video
+Desde qué velocidad	From what speed

@@ -1099,3 +1099,16 @@ Tablero cyber	Tableau de bord cyber
 Neón azul y verde: velocidad grande, rpm, temperatura y gasolina (de la pieza OBD)	Néon bleu et vert : grande vitesse, régime, température et carburant (de l'adaptateur OBD)
 Volver a la tarjeta normal	Revenir à la carte normale
 Corregir la velocidad	Corriger la vitesse
+Video	Vidéo
+Videos de la memoria USB	Vidéos de la clé USB
+Buscando videos…	Recherche des vidéos…
+No encontré videos. Pon la memoria USB con videos (.mp4, .mkv…)	Aucune vidéo trouvée. Branchez la clé USB avec des vidéos (.mp4, .mkv…)
+Activa el mapa en la pantalla de inicio	Activez la carte sur l'écran d'accueil
+Solo sonido mientras manejas	Son uniquement pendant la conduite 🔊
+El video se pausó mientras manejas	Vidéo en pause pendant la conduite ⏸
+Video en la tarjeta del mapa	Vidéo dans la carte du plan
+Con el carro andando	Voiture en mouvement
+Por seguridad la imagen no se ve manejando	Par sécurité, l'image est masquée pendant la conduite
+Solo sonido	Son uniquement
+Pausar el video	Mettre la vidéo en pause
+Desde qué velocidad	À partir de quelle vitesse
