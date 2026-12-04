@@ -795,6 +795,11 @@ public class Main extends Activity {
                     applyTheme(); applyAccent(); rebuild();
                 }
                 else if ("dividir-aviso".equals(v)) splitHint("com.android.chrome");
+                else if ("ruta-falla".equals(v)) {   // pruebas: ruta sin red ni mapa → aparece «Reintentar»
+                    Nav.Place pl = new Nav.Place(); pl.lat = wLat + 0.05; pl.lon = wLon + 0.05; pl.name = "Prueba";
+                    showRetry(new ArrayList<Nav.Place>(java.util.Collections.singletonList(pl)), pl, false);
+                    toast("No se pudo calcular la ruta");
+                }
                 else if ("alfiler".equals(v) && liveMap != null) {   // pruebas: alfiler 1/4 a la derecha y arriba del centro
                     liveMap.touchAt(liveMap.getWidth() * 0.72f, liveMap.getHeight() * 0.3f);
                     liveMap.pinAtTouch();
@@ -2874,6 +2879,25 @@ public class Main extends Activity {
         });
         if (!prefs.getBoolean("map_live", true) || (!extrasOn() && !"internal".equals(prefs.getString("nav_app", null)))) goBtn.setVisibility(View.GONE);
         navSearchBtn = goBtn;
+        // «Reintentar»: mismo lugar que «Elige tu destino», visible solo cuando la ruta falló
+        retryBtn = tv("↻ " + I18n.t("Reintentar"), 14, Color.WHITE, true);
+        retryBtn.setBackground(round(0xFFE8572A, 12));
+        retryBtn.setPadding((int) (14 * s), (int) (7 * s), (int) (14 * s), (int) (7 * s));
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-2, -2);
+        rlp.leftMargin = (int) (8 * s);
+        topRow.addView(retryBtn, rlp);
+        retryBtn.setVisibility(retryDest != null && extrasOn() ? View.VISIBLE : View.GONE);
+        if (retryDest != null && extrasOn()) goBtn.setVisibility(View.GONE);
+        retryBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+            if (retryDest == null) return;
+            List<Nav.Place> st = retryStops != null ? retryStops : new ArrayList<Nav.Place>();
+            Nav.Place d = retryDest;
+            boolean a = retryAlt;
+            showRetry(null, null, false);
+            startRouteWithStops(st, d, a);
+        }});
+        retryBtn.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
+            showRetry(null, null, false); return true; }});   // dejarlo presionado: olvidar ese destino
         mapTagBox = topRow;
         placeWrap(card, topRow, 16, 16);
 
@@ -4542,7 +4566,25 @@ public class Main extends Activity {
         startRouteWithStops(stops, dest, wantAlt);
     }
 
+    // ── «Reintentar» (Elsadek Car): si la ruta no se calculó, el botón «Elige tu destino» del mapa pasa a ser
+    // «Reintentar» con el mismo destino y paradas: no hace falta volver a elegirlo. ──
+    private TextView retryBtn;
+    private List<Nav.Place> retryStops;
+    private Nav.Place retryDest;
+    private boolean retryAlt;
+
+    private void showRetry(List<Nav.Place> stops, Nav.Place dest, boolean alt) {
+        retryStops = stops == null ? null : new ArrayList<Nav.Place>(stops);
+        retryDest = dest;
+        retryAlt = alt;
+        boolean on = dest != null && extrasOn();
+        if (retryBtn != null) retryBtn.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (navSearchBtn != null && on) navSearchBtn.setVisibility(View.GONE);
+        else if (!on) refreshStates();
+    }
+
     private void startRouteWithStops(final List<Nav.Place> stops, final Nav.Place dest, boolean wantAlt) {
+        final boolean wantAlt0 = wantAlt;
         if (Double.isNaN(wLat) || Double.isNaN(wLon)) seedLastLocation();
         if (Double.isNaN(wLat) || Double.isNaN(wLon)) {
             toast("Esperando señal GPS para calcular la ruta");
@@ -4557,8 +4599,10 @@ public class Main extends Activity {
                 if (routes == null || routes.isEmpty()) {
                     android.util.Log.w("StradaNav", "sin ruta: " + error);
                     toast(error != null ? error : "No se pudo calcular la ruta");
+                    showRetry(stops, dest, wantAlt0);
                     return;
                 }
+                showRetry(null, null, false);
                 pendingStops.clear();
                 if (routes.size() == 1) activateChosenRoute(routes.get(0));
                 else showRouteChooser(routes);
@@ -9657,7 +9701,8 @@ public class Main extends Activity {
 
     private void refreshStates() {
         if (navSearchBtn != null) {
-            boolean showGo = prefs.getBoolean("map_live", true) && (extrasOn() || "internal".equals(prefs.getString("nav_app", null)));
+            boolean showGo = prefs.getBoolean("map_live", true) && (extrasOn() || "internal".equals(prefs.getString("nav_app", null)))
+                && !(retryDest != null && extrasOn());
             navSearchBtn.setVisibility(showGo ? View.VISIBLE : View.GONE);
         }
         if (aaBtnTv == null && cpSubTv == null) return;

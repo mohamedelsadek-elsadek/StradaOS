@@ -1090,3 +1090,4 @@ Punto elegido en el mapa	Point choisi sur la carte
 Cambiar (buscar)	Changer (rechercher)
 Elegir en el mapa	Choisir sur la carte
 Deja presionado el mapa para elegir un punto	Appuyez longuement sur la carte pour choisir un point
+Reintentar	Réessayer

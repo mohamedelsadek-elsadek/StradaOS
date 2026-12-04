@@ -1090,3 +1090,4 @@ Punto elegido en el mapa	地图上选择的位置
 Cambiar (buscar)	更改（搜索）
 Elegir en el mapa	在地图上选择
 Deja presionado el mapa para elegir un punto	长按地图选择位置
+Reintentar	重试

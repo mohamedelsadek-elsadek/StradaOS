@@ -1223,3 +1223,4 @@ Punto elegido en el mapa	النقطة اللي اخترتها على الخري�
 Cambiar (buscar)	غيّره من البحث
 Elegir en el mapa	اختار من الخريطة
 Deja presionado el mapa para elegir un punto	دوس مطوّل على أي مكان في الخريطة عشان تختاره
+Reintentar	حاول تاني

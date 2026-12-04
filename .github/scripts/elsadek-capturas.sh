@@ -89,6 +89,9 @@ adb shell input swipe 760 260 600 330 600; shot 18-mover 1.5
 adb shell am start -n $A --es prueba alfiler; shot 18-alfiler 2
 adb shell am start -n $A --es prueba nav-buscar; shot 18-destino-3-formas 4
 adb shell input keyevent 4; sleep 1
+# 3) la ruta no se calculó → «Reintentar» en el mismo lugar
+adb shell am start -n $A --es prueba inicio; sleep 3
+adb shell am start -n $A --es prueba ruta-falla; shot 19-reintentar 2
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

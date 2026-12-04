@@ -1156,3 +1156,4 @@ Punto elegido en el mapa	Point picked on the map
 Cambiar (buscar)	Change (search)
 Elegir en el mapa	Pick on the map
 Deja presionado el mapa para elegir un punto	Press and hold the map to pick a point
+Reintentar	Try again

@@ -1090,3 +1090,4 @@ Punto elegido en el mapa	Titik dipilih pada peta
 Cambiar (buscar)	Tukar (cari)
 Elegir en el mapa	Pilih pada peta
 Deja presionado el mapa para elegir un punto	Tekan lama pada peta untuk memilih titik
+Reintentar	Cuba lagi
