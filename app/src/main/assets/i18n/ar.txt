@@ -1216,3 +1216,5 @@ Esta pantalla no tiene activadas las ventanas libres. Para dividirla: Ajustes de
 No hay apps de música o video instaladas	مفيش برامج أغاني أو فيديو متسطبة
 Elige primero la app de navegación	اختار برنامج الخريطة الأول
 Teléfono	التليفون
++ Añadir parada intermedia	+ زوّد وقفة في السكة
+Modo parada activo: elige una parada	اختار الوقفة اللي عايزها
