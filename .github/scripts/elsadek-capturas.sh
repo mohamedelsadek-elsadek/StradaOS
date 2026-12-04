@@ -95,6 +95,12 @@ adb shell am start -n $A --es prueba ruta-falla; shot 19-reintentar 2
 # 4) tablero cyber (números de prueba como con la pieza OBD)
 adb shell am start -n $A --es prueba inicio; sleep 3
 adb shell am start -n $A --es prueba cyber-demo; shot 20-cyber 3
+# 5) botones 3D grandes: «Volver a tu ubicación» amarillo en el mapa y «Volver al inicio» en los ajustes
+adb shell am start -n $A --es prueba inicio; sleep 3
+adb shell input swipe 760 260 560 330 600; shot 21-movido 1.5
+adb shell input tap 410 315; shot 21-volver-ubicacion 2.5
+adb shell am start -n $A --es prueba ajustes:2; shot 21-inicio-grande 4
+adb shell am start -n $A --es prueba inicio; sleep 2
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20

@@ -3010,6 +3010,16 @@ public class Main extends Activity {
         final View navBtn = circleIcon("map", nb, nb / 2, (CARD & 0x00FFFFFF) | 0xEB000000);
         place(card, navBtn, nbLeft ? 12 + insL : mapW - 12 - nb - insR, panelY - 12 - nb, nb, nb);
         if (nbSize == 3) navBtn.setVisibility(View.GONE);
+        // Elsadek Car: «Volver a tu ubicación» — círculo amarillo 3D grande del otro lado del botón del navegador
+        View recBtn = null;
+        if (extrasOn() && liveMap != null) {
+            float rb = 64;
+            recBtn = big3dCircle("my_location", rb, 0xFFFFC21A, 0xFF3A2A00);
+            place(card, recBtn, nbLeft ? mapW - 12 - rb - insR : 12 + insL, panelY - 12 - rb, rb, rb);
+            recBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (liveMap != null) { liveMap.clearPin(); liveMap.recenter(); }
+            }});
+        }
         // 2.20 (Daniel): mini velocímetro sobre el mapa cuando la tarjeta del vehículo está oculta
         mapGauge = null;
         boolean gaugeTopLeft = false;
@@ -3105,7 +3115,9 @@ public class Main extends Activity {
         handle.addView(chev, clp);
         place(card, handle, 12 + insL + (panelW - 64) / 2, panelY - 28, 64, 24);
         final float shift = 96 * s;
-        final View[] moving = mapGaugeBox != null ? new View[]{panel, navBtn, handle, mapGaugeBox} : new View[]{panel, navBtn, handle};
+        View[] mv0 = mapGaugeBox != null ? new View[]{panel, navBtn, handle, mapGaugeBox} : new View[]{panel, navBtn, handle};
+        if (recBtn != null) { mv0 = java.util.Arrays.copyOf(mv0, mv0.length + 1); mv0[mv0.length - 1] = recBtn; }
+        final View[] moving = mv0;
         if (!hasPanel) handle.setVisibility(View.GONE);
         final boolean open0 = prefs.getBoolean("aa_panel_open", true);
         for (View v : moving) v.setTranslationY(open0 ? 0 : shift);
@@ -4965,6 +4977,27 @@ public class Main extends Activity {
     /** Barra «Colores» (Elsadek Car): un color por botón, íconos blancos. */
     static final int[] DOCK_COLORS = {0xFF3FA34D, 0xFF8E44AD, 0xFFE8572A, 0xFF1FA2B8, 0xFF2D7FF9, 0xFF7CB342, 0xFF1E88E5,
         0xFFF2A61D, 0xFFD81B60, 0xFF5C6BC0};
+
+    /** Botón redondo 3D grande (Elsadek Car): brillo arriba, sombra abajo, borde claro y el ícono en un color. */
+    private FrameLayout big3dCircle(String icon, float d, int color, int iconColor) {
+        FrameLayout f = new FrameLayout(this);
+        GradientDrawable g = new GradientDrawable();
+        g.setShape(GradientDrawable.OVAL);
+        g.setColors(new int[]{shade(color, 0.45f), color, shade(color, -0.35f)});
+        g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        g.setGradientCenter(0.36f, 0.26f);
+        g.setGradientRadius(d * s * 0.9f);
+        g.setStroke(Math.max(2, (int) (2.5f * s)), 0xE6FFFFFF);
+        f.setBackground(g);
+        if (android.os.Build.VERSION.SDK_INT >= 21) f.setElevation(12 * s);
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(asset("ic/" + icon + ".png"));
+        iv.setColorFilter(iconColor);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams((int) (d * 0.5f * s), (int) (d * 0.5f * s));
+        lp.gravity = Gravity.CENTER;
+        f.addView(iv, lp);
+        return f;
+    }
 
     private FrameLayout circleIcon(String name, float d, float ic, int color) {
         FrameLayout f = new FrameLayout(this);
@@ -7859,14 +7892,23 @@ public class Main extends Activity {
             it.setGravity(Gravity.CENTER_VERTICAL);
             it.setPadding((int) (12 * s), 0, (int) (8 * s), 0);
             if (sel) it.setBackground(round(RED_DARK, 12));
-            ImageView ic = icon(CAT_ICONS[i], 20);
+            boolean bigHome = i == 0 && extrasOn();   // Elsadek Car: «Volver al inicio» grande y 3D, de un toque
+            ImageView ic = icon(bigHome ? "home" : CAT_ICONS[i], bigHome ? 26 : 20);
             if (sel) ic.setColorFilter(RED);
             else if (ICON == 0xFFFFFFFF) ic.setAlpha(0.7f);
-            it.addView(ic, new LinearLayout.LayoutParams((int) (20 * s), (int) (20 * s)));
-            TextView lt = tv(CAT_NAMES[i], 14, sel ? RED : SOFT, sel);
+            if (bigHome) { ic.setColorFilter(Color.WHITE); ic.setAlpha(1f); }
+            it.addView(ic, new LinearLayout.LayoutParams((int) ((bigHome ? 26 : 20) * s), (int) ((bigHome ? 26 : 20) * s)));
+            TextView lt = tv(CAT_NAMES[i], bigHome ? 17 : 14, bigHome ? Color.WHITE : sel ? RED : SOFT, sel || bigHome);
             lt.setPadding((int) (12 * s), 0, 0, 0);
             it.addView(lt);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, (int) (40 * s));
+            if (bigHome) {
+                GradientDrawable hg = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{shade(RED, 0.25f), RED, shade(RED, -0.3f)});
+                hg.setCornerRadius(16 * s);
+                hg.setStroke(Math.max(1, (int) (1.5f * s)), shade(RED, 0.45f));
+                it.setBackground(hg);
+                if (android.os.Build.VERSION.SDK_INT >= 21) it.setElevation(6 * s);
+            }
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-1, (int) ((bigHome ? 58 : 40) * s));
             ilp.bottomMargin = (int) (3 * s);
             side.addView(it, ilp);
             if (i == 0) {
