@@ -1557,6 +1557,17 @@ public class Main extends Activity {
         dateTv = tv("", 14, MUTED, false);
         dateTv.setPadding((int) (12 * s), 0, 0, 0);
         row.addView(timeTv);
+        if (extrasOn() && !vertical) {   // hora grande con brillo y fecha en su caja (dos renglones: fecha y hijri)
+            timeTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 34 * s);
+            timeTv.setShadowLayer(8 * s, 0, 0, (RED & 0x00FFFFFF) | 0x99000000);
+            chipText(dateTv, "calendar_month", TOP_DATE);
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
+            dlp.leftMargin = (int) (12 * s);
+            dlp.gravity = Gravity.CENTER_VERTICAL;
+            row.setBaselineAligned(false);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(dateTv, dlp);
+        } else
         row.addView(dateTv);
         topSpeedTv = null;
         if (!showCar && carSpeed && !prefs.getBoolean("map_gauge", false)) {
@@ -1581,14 +1592,14 @@ public class Main extends Activity {
         }
         tripTv = null;
         if (extrasOn() && !vertical) {
-            tripTv = topPill("location_on");
+            tripTv = topPill("location_on", TOP_TRIP);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
             tlp.leftMargin = (int) (14 * s);
             row.addView(tripTv, tlp);
         }
         obdTv = null;
         if (extrasOn() && !vertical && prefs.getBoolean("obd_on", true) && prefs.getString("obd_mac", "").length() > 0) {
-            obdTv = topPill("battery_charging_full");
+            obdTv = topPill("battery_charging_full", TOP_OBD);
             obdTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { obdTest(); } });
             LinearLayout.LayoutParams olp2 = new LinearLayout.LayoutParams(-2, -2);
             olp2.leftMargin = (int) (10 * s);
@@ -1597,8 +1608,13 @@ public class Main extends Activity {
         }
         LinearLayout pill = new LinearLayout(this);
         pill.setGravity(Gravity.CENTER_VERTICAL);
-        pill.setBackground(round(CIRCLE, 14));
-        pill.setPadding((int) (8 * s), (int) (4 * s), (int) (11 * s), (int) (4 * s));
+        if (extrasOn() && !vertical) {
+            pill.setBackground(chip3d(RED, 12 * s));
+            pill.setPadding((int) (8 * s), (int) (5 * s), (int) (12 * s), (int) (10 * s));
+        } else {
+            pill.setBackground(round(CIRCLE, 14));
+            pill.setPadding((int) (8 * s), (int) (4 * s), (int) (11 * s), (int) (4 * s));
+        }
         FrameLayout pIcBox = new FrameLayout(this);
         pIcBox.setBackground(round(RED, 8));
         topNavIc = new Nav.ManeuverView(this);
@@ -1637,6 +1653,19 @@ public class Main extends Activity {
             weatherCityTv.setVisibility(View.GONE);
             if (!showCar) dateTv.setVisibility(View.GONE);
         }
+        if (extrasOn() && !vertical) {   // el clima también en su caja 3D, con letra más grande
+            weatherBox.setBackground(chip3d(TOP_WEATHER, 12 * s));
+            weatherBox.setPadding((int) (10 * s), (int) (5 * s), (int) (4 * s), (int) (10 * s));
+            weatherTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * s);
+            weatherTv.setShadowLayer(3 * s, 0, 1.2f * s, 0xAA000000);
+            weatherCityTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 13.5f * s);
+            weatherCityTv.setTextColor(0xFFCFDCFF);
+            weatherCityTv.setTypeface(Typeface.DEFAULT_BOLD);
+            weatherIc.setColorFilter(TOP_WEATHER);
+            ViewGroup.LayoutParams wl = weatherIc.getLayoutParams();
+            wl.width = wl.height = (int) (24 * s);
+            sep.setVisibility(View.GONE);
+        }
         weatherBox.setVisibility(View.GONE);
         weatherBox.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showWeatherDetail(); } });
         updIcon = null;
@@ -1670,13 +1699,19 @@ public class Main extends Activity {
         if (extrasOn()) {
             TextView mic = tv("🎤", 15, TEXT, false);
             mic.setGravity(Gravity.CENTER);
-            mic.setBackground(round(RED, 14));
-            mic.setPadding((int) (10 * s), (int) (3 * s), (int) (10 * s), (int) (3 * s));
+            if (!vertical) {
+                mic.setBackground(chip3d(RED, 14 * s));
+                mic.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * s);
+                mic.setPadding((int) (12 * s), (int) (4 * s), (int) (12 * s), (int) (9 * s));
+            } else {
+                mic.setBackground(round(RED, 14));
+                mic.setPadding((int) (10 * s), (int) (3 * s), (int) (10 * s), (int) (3 * s));
+            }
             mic.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { listenCommand(); } });
             LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, -2);
             mlp.rightMargin = (int) (10 * s);
             right.addView(mic, mlp);
-            prayerTv = topPill("nights_stay");
+            prayerTv = topPill("nights_stay", TOP_PRAY);
             LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-2, -2);
             qlp.rightMargin = (int) (12 * s);
             right.addView(prayerTv, qlp);
@@ -1687,7 +1722,8 @@ public class Main extends Activity {
         right.addView(greetTv);
         // sin la tarjeta del vehículo, la velocidad y el aceite ocupan la barra de arriba: el saludo se oculta
         if (!showCar || vertical || prayerTv != null) greetTv.setVisibility(View.GONE);
-        place(board, right, ox + 400 + ex - (noDock ? 50 : 0), 14, 552, 32);
+        if (extrasOn() && !vertical) place(board, right, ox + 380 + ex - (noDock ? 50 : 0), 6, 572, 54);
+        else place(board, right, ox + 400 + ex - (noDock ? 50 : 0), 14, 552, 32);
         if (noDock) {
             View appsBtn = circleIcon("apps", 40, 22, CIRCLE);
             place(board, appsBtn, ox + 914 + ex, 12, 40, 40);
@@ -5596,7 +5632,9 @@ public class Main extends Activity {
         timeTv.setText(I18n.sdf(h24 ? "HH:mm" : "h:mm a").format(now));
         String d = I18n.sdf(vertical ? "EEE d MMM" : I18n.datePattern()).format(now);
         String hj = extrasOn() && !vertical ? hijri(now.getTime()) : "";
-        dateTv.setText(d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1) + (hj.length() > 0 ? " · " + hj : ""));
+        String d1 = d.substring(0, 1).toUpperCase(I18n.loc) + d.substring(1);
+        if (extrasOn() && !vertical) dateTv.setText(twoLines(d1, hj));
+        else dateTv.setText(d1 + (hj.length() > 0 ? " · " + hj : ""));
         int hr = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
         String saludo = I18n.t(hr >= 5 && hr < 12 ? "Buenos días" : (hr >= 12 && hr < 19 ? "Buenas tardes" : "Buenas noches"));
         String nombre = prefs.getString("user_name", "").trim();
@@ -6854,6 +6892,68 @@ public class Main extends Activity {
         return prefs.getBoolean("extras_on", getResources().getBoolean(R.bool.extras_on));
     }
 
+    // ── Elsadek Car: la barra de arriba en cajas 3D (como las de rpm y aceite, pero más bajitas y largas) ──
+    static final int TOP_DATE = 0xFF8E6BFF, TOP_TRIP = 0xFF39D98A, TOP_PRAY = 0xFFFFC23D, TOP_WEATHER = 0xFF2FC8FF, TOP_OBD = 0xFFFF8A3D;
+
+    /** Caja en relieve con un color: sombra, canto, cara azul marino teñida del color, brillo arriba y borde de color. */
+    private Drawable chip3d(int accent, float rad) {
+        GradientDrawable shadow = new GradientDrawable();
+        shadow.setColor(0x99000000);
+        shadow.setCornerRadius(rad);
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(CyberDash.mixc(0xFF050A1A, accent, 0.25f));
+        edge.setCornerRadius(rad);
+        GradientDrawable body = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{CyberDash.mixc(0xFF1A2752, accent, 0.38f), CyberDash.mixc(0xFF0B1330, accent, 0.12f)});
+        body.setCornerRadius(rad);
+        body.setStroke(Math.max(1, (int) (1.4f * s)), (accent & 0x00FFFFFF) | 0xC8000000);
+        GradientDrawable gloss = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x40FFFFFF, 0x00FFFFFF});
+        gloss.setCornerRadius(rad * 0.8f);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{shadow, edge, body, gloss});
+        int d = (int) (3 * s), e = (int) (2 * s);
+        ld.setLayerInset(0, e, d + e, e, 0);
+        ld.setLayerInset(1, 0, d, 0, e);
+        ld.setLayerInset(2, 0, 0, 0, d + e);
+        ld.setLayerInset(3, (int) (3 * s), (int) (1.5f * s), (int) (3 * s), (int) ((d + e) * 2.6f));
+        return ld;
+    }
+
+    /** Texto de una caja de arriba: letra grande y blanca con sombrita, ícono del color de la caja. */
+    private void chipText(TextView t, String ic, int accent) {
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15.5f * s);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextColor(Color.WHITE);
+        t.setShadowLayer(3 * s, 0, 1.2f * s, 0xAA000000);
+        t.setLineSpacing(0, 0.92f);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setBackground(chip3d(accent, 12 * s));
+        t.setPadding((int) (10 * s), (int) (5 * s), (int) (14 * s), (int) (10 * s));
+        if (ic != null) {
+            android.graphics.drawable.BitmapDrawable di = new android.graphics.drawable.BitmapDrawable(getResources(), asset("ic/" + ic + ".png"));
+            di.setBounds(0, 0, (int) (21 * s), (int) (21 * s));
+            di.setColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_IN);
+            t.setCompoundDrawables(di, null, null, null);
+            t.setCompoundDrawablePadding((int) (8 * s));
+        }
+    }
+
+    /** Dos renglones en una caja: arriba grande, abajo más chico y claro. */
+    private CharSequence twoLines(String a, String b) {
+        if (b == null || b.length() == 0) return a;
+        android.text.SpannableString sp = new android.text.SpannableString(a + "\n" + b);
+        int st = a.length() + 1;
+        sp.setSpan(new android.text.style.RelativeSizeSpan(0.78f), st, sp.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(0xFFCFDCFF), st, sp.length(), 0);
+        sp.setSpan(new android.text.style.StyleSpan(Typeface.NORMAL), st, sp.length(), 0);
+        return sp;
+    }
+
+    private TextView topPill(String ic, int accent) {
+        TextView t = topPill(ic);
+        if (extrasOn()) chipText(t, "nights_stay".equals(ic) ? "mosque" : ic, accent);
+        return t;
+    }
+
     private TextView topPill(String ic) {
         TextView t = tv("", 13, TEXT, true);
         t.setBackground(round(CIRCLE, 12));
@@ -6899,7 +6999,9 @@ public class Main extends Activity {
             if (prayerTv != null) {
                 double[] sp = prayerSpot();
                 int[] n = Extras.nextPrayer(sp[0], sp[1], Calendar.getInstance());
-                prayerTv.setText(I18n.t(Extras.PRAYER[n[0]]) + " " + clockText(n[2])
+                if (extrasOn() && !vertical)
+                    prayerTv.setText(twoLines(I18n.t(Extras.PRAYER[n[0]]) + " " + clockText(n[2]), I18n.f("en %s", durText(n[1]))));
+                else prayerTv.setText(I18n.t(Extras.PRAYER[n[0]]) + " " + clockText(n[2])
                     + (vertical ? "" : " · " + I18n.f("en %s", durText(n[1]))));
             }
             updateOdoPanel();
