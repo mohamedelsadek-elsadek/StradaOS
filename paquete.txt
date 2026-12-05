@@ -1,0 +1,2 @@
+    versionName=2.23.0.0-prueba
+      firstInstallTime=2026-12-05 00:26:09

@@ -1,0 +1,19 @@
++ adb shell dumpsys accessibility
++ grep -iE 'FrameKeys|Bound services|Enabled services'
++ head -6
+     Bound services:{Service[label=مفاتيح الفريم والطارة, feedbackType[FEEDBACK_GENERIC], capabilities=8, eventTypes=TYPE_ANNOUNCEMENT, notificationTimeout=0, requestA11yBtn=false]}
+     Enabled services:{{com.elsadek.car.debug/com.stradaos.launcher.FrameKeys}}
++ adb logcat -d
++ grep -E ElsadekKeys
++ tail -12
+12-05 02:53:18.278  3399  3399 I ElsadekKeys: inicio 4 0
+12-05 02:53:18.279  3399  3399 I ElsadekKeys: inicio 4 1
+12-05 02:53:19.330  3399  3399 I ElsadekKeys: inicio 4 0
+12-05 02:53:19.331  3399  3399 I ElsadekKeys: inicio 4 1
+12-05 02:54:03.913  3399  3399 I ElsadekKeys: servicio conectado
+12-05 02:54:23.630  3399  3399 I ElsadekKeys: inicio 136 0
+12-05 02:54:23.632  3399  3399 I ElsadekKeys: inicio 136 1
++ adb shell dumpsys activity activities
++ grep -E 'topResumedActivity|mResumedActivity'
++ head -3
+    topResumedActivity=ActivityRecord{9d8a0a6 u0 com.elsadek.car.debug/com.stradaos.launcher.Main} t9}

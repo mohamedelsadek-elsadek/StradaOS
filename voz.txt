@@ -1,0 +1,16 @@
+12-05 02:26:11.463  3399  3399 I ElsadekVoz: arranque detectado: arranque
+12-05 02:26:34.220  3399  3399 I ElsadekVoz: مساء الخير يا محمد. الساعة 2 و26 دقيقة بالليل. النهارده السبت 5 ديسمبر، 25 جمادى الآخرة. الجو صافي مع شوية سحاب، ودرجة الحرارة دلوقتي 12، والعظمى النهارده 19. أذان الفجر الساعة 5 و4 دقايق، بعد ساعتين و38 دقيقة. الوقت متأخر، لو حسيت بنعاس اركن وريّح شوية. متنساش حزام الأمان.
+12-05 02:26:43.974  3399  3749 W ElsadekVoz: overpass https://overpass-api.de/api/interpreter: java.net.SocketTimeoutException: timeout
+12-05 02:26:45.824  3399  3749 W ElsadekVoz: overpass: org.json.JSONException: Value <?xml of type java.lang.String cannot be converted to JSONObject
+12-05 02:26:51.857  3399  3399 I ElsadekVoz: مساء الخير يا محمد. الساعة 2 و26 دقيقة بالليل. النهارده السبت 5 ديسمبر، 25 جمادى الآخرة. الجو صافي مع شوية سحاب، ودرجة الحرارة دلوقتي 12، والعظمى النهارده 19. أذان الفجر الساعة 5 و4 دقايق، بعد ساعتين و38 دقيقة. الوقت متأخر، لو حسيت بنعاس اركن وريّح شوية. متنساش حزام الأمان.
+12-05 02:27:00.152  3399  3399 I ElsadekVoz: velocidad 130 limite 120 via -1
+12-05 02:27:04.262  3399  3399 I ElsadekVoz: mantenimiento ["تيل الفرامل عدّى معاده، بقالك 31000 كيلو من آخر مرة.","البطارية عدّى معاده، بقالك 31 شهور من آخر مرة."]
+12-05 02:27:27.381  3399  3399 I ElsadekVoz: via 0 vias, aqui=-1, lejos=-1
+12-05 02:48:30.750  3399  3399 I ElsadekVoz: arranque detectado: despertar
+12-05 02:48:36.798  3399  3399 I ElsadekVoz: مساء الخير يا محمد. الساعة 2 و48 دقيقة بالليل. الجو صافي مع شوية سحاب، ودرجة الحرارة دلوقتي 12، والعظمى النهارده 19. أذان الفجر الساعة 5 و4 دقايق، بعد ساعتين و16 دقيقة. الوقت متأخر، لو حسيت بنعاس اركن وريّح شوية. متنساش حزام الأمان.
+12-05 02:49:11.047  3399  3399 I ElsadekVoz: comando: الساعة كام
+12-05 02:49:17.078  3399  3399 I ElsadekVoz: comando: شغل إذاعة القرآن الكريم
+12-05 02:49:42.155  3399  3399 I ElsadekVoz: comando: وقف الراديو
+12-05 02:49:46.218  3399  3399 I ElsadekVoz: comando: افتح Chrome
+12-05 02:49:58.025  3399  7340 I ElsadekVoz: radio lista 57, primera: إذاعة القرآن الكريم من القاهرة http://n12.radiojar.com/8s5u5tpdtwzuv?listening-from-radio-garden=1620219571863&rj-tok=AAABeTyl2zYARSWbLVnrEOlqGw&rj-ttl=5
+12-05 02:50:21.837  3399  3399 I ElsadekVoz: radio estado 2 error 
