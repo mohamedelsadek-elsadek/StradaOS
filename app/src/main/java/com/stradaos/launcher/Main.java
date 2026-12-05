@@ -6924,6 +6924,9 @@ public class Main extends Activity {
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextColor(Color.WHITE);
         t.setShadowLayer(3 * s, 0, 1.2f * s, 0xAA000000);
+        t.setSingleLine(false);   // fecha + hijri y oración + cuánto falta van en dos renglones
+        t.setMaxLines(2);
+        t.setEllipsize(null);
         t.setLineSpacing(0, 0.92f);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setBackground(chip3d(accent, 12 * s));
