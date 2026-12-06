@@ -621,9 +621,10 @@ public class LiveMapView extends View {
                 c.restore();
                 float[] q = toScreen(px, py); px = q[0]; py = q[1];
                 // neblina en el horizonte: lo lejano se funde con el cielo
-                fog.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.42f,
-                        Main.LIGHT ? new int[]{0xFFDCE4F0, 0xCCDCE4F0, 0x00DCE4F0} : new int[]{0xFF0A1230, 0xCC0A1230, 0x000A1230}, new float[]{0f, 0.45f, 1f}, android.graphics.Shader.TileMode.CLAMP));
-                c.drawRect(0, 0, w, h * 0.42f, fog);
+                float fogH = h * (Main.LIGHT ? 0.30f : 0.42f);   // de día menos neblina: el mapa se lavaba al sol
+                fog.setShader(new android.graphics.LinearGradient(0, 0, 0, fogH,
+                        Main.LIGHT ? new int[]{0xEEC9D3E2, 0x88C9D3E2, 0x00C9D3E2} : new int[]{0xFF0A1230, 0xCC0A1230, 0x000A1230}, new float[]{0f, 0.45f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                c.drawRect(0, 0, w, fogH, fog);
             }
             carSX = px; carSY = py;
             lastFx = fx; lastFy = fy; lastCx = cx; lastCy = cy; lastTs = ts; lastN = n; lastRot = rotDeg;
@@ -729,7 +730,8 @@ public class LiveMapView extends View {
         tri.reset();
         tri.moveTo(x + 2 * k, y - 12 * k); tri.lineTo(x + 12 * k, y + 14 * k); tri.lineTo(x + 2 * k, y + 8 * k); tri.lineTo(x - 8 * k, y + 14 * k); tri.close();
         c.drawPath(tri, arrow);
-        // cara izquierda (con luz)
+        // cara izquierda (con luz) — color opaco: el alfa de la sombra se arrastraba al degradado y la flecha salía gris
+        arrow.setColor(0xFFFFFFFF);
         tri.reset();
         tri.moveTo(x, y - 16 * k); tri.lineTo(x, y + 5 * k); tri.lineTo(x - 11 * k, y + 12 * k); tri.close();
         arrow.setShader(new android.graphics.LinearGradient(x - 11 * k, y, x, y, Main.shade(Main.RED, 0.45f), Main.shade(Main.RED, 0.15f), android.graphics.Shader.TileMode.CLAMP));

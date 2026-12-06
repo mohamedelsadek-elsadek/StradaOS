@@ -595,6 +595,15 @@ public class OfflineMap {
             p.minor = r[0];
             return p;
         }
+        if (light && NEON) {
+            // Elsadek Car de día: fondo gris azulado (no blanco) para que las calles y edificios resalten al sol
+            p.land = 0xFFDCE2EA; p.sea = 0xFF7FC4E8; p.urban = 0xFFCFD6E0; p.green = 0xFFB9DDB0; p.forest = 0xFF9ACB8E;
+            p.building = 0xFFB8C2D4; p.rail = 0xFF7A7F8C; p.text = 0xFF161A22; p.halo = 0xF2FFFFFF; p.casing = 0xFF7D8798;
+            p.road = new int[]{0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF,
+                    0xFFFFFFFF, 0xFFFFE27A, 0xFFFFC15C, 0xFFFF9B4A, 0xFFF2685A};
+            p.minor = 0xFFF7F9FC;
+            return p;
+        }
         if (light) {
             p.land = 0xFFF2EFE9; p.sea = 0xFFAAD3DF; p.urban = 0xFFE9E5DF; p.green = 0xFFCDEBC0; p.forest = 0xFFB5D9A4;
             p.building = 0xFFDCD3CC; p.rail = 0xFF9A9A9A; p.text = 0xFF2B2E34; p.halo = 0xF0FFFFFF; p.casing = 0xFFC4BCB2;
@@ -652,17 +661,17 @@ public class OfflineMap {
             for (W w : d.ways) {
                 if (w.kind != kind) continue;
                 boolean area = kind <= WATER || kind == BUILDING;
-                if (area && kind == BUILDING && NEON && !light && z >= 15) {
+                if (area && kind == BUILDING && NEON && z >= 15) {
                     // edificio en 3D: sombra, paredes (copias corridas hacia abajo) y techo más claro con borde de luz
                     float ho = Math.min(6f * k, 2.2f * k * zf);
                     path.reset();
                     path.setFillType(Path.FillType.EVEN_ODD);
                     for (float[] p : w.pts) addPoly(path, p, true);
-                    fill.setColor(0xFF050916);
+                    fill.setColor(light ? 0xFF9AA3B3 : 0xFF050916);
                     path.offset(ho * 0.6f, ho * 0.9f);
                     c.drawPath(path, fill);
                     path.offset(-ho * 0.6f, -ho * 0.9f);
-                    fill.setColor(0xFF141E48);
+                    fill.setColor(light ? 0xFF8C97AD : 0xFF141E48);
                     int steps = Math.max(1, Math.round(ho / Math.max(1f, k)));
                     for (int st = 0; st < steps; st++) {
                         path.offset(0, -ho / steps);
@@ -670,7 +679,7 @@ public class OfflineMap {
                     }
                     fill.setColor(pal.building);
                     c.drawPath(path, fill);
-                    line.setColor(0xFF4F67B8);
+                    line.setColor(light ? 0xFFFFFFFF : 0xFF4F67B8);
                     line.setStrokeWidth(Math.max(1f, 0.8f * k));
                     c.drawPath(path, line);
                     continue;
