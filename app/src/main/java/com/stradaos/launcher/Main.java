@@ -8226,7 +8226,7 @@ public class Main extends Activity {
                 // Elsadek Car de día (al sol): más contraste — letra casi negra y gris más oscuro
                 BG = 0xFFD9E0EB; INNER = 0xFFEDF1F7; TEXT = 0xFF05070C; MUTED = 0xFF3B4352; SOFT = 0xFF1C222D; ICON = 0xFF111722;
                 int[] dg = dayBg();
-                if (dg != null) BG = dg[0];
+                if (dg != null) { BG = dg[0]; DOCK = 0x4DFFFFFF; }   // الشريط اللي تحت شفاف عشان اللون يبان
             }
         } else {
             BG = 0xFF15171C; CARD = 0xFF1E2128; INNER = 0xFF262A33; BTN = 0xFF2A2E37; DOCK = 0xFF0D0E11;
