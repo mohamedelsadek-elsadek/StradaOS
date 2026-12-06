@@ -8225,6 +8225,8 @@ public class Main extends Activity {
             if (getResources().getBoolean(R.bool.extras_on)) {
                 // Elsadek Car de día (al sol): más contraste — letra casi negra y gris más oscuro
                 BG = 0xFFD9E0EB; INNER = 0xFFEDF1F7; TEXT = 0xFF05070C; MUTED = 0xFF3B4352; SOFT = 0xFF1C222D; ICON = 0xFF111722;
+                int[] dg = dayBg();
+                if (dg != null) BG = dg[0];
             }
         } else {
             BG = 0xFF15171C; CARD = 0xFF1E2128; INNER = 0xFF262A33; BTN = 0xFF2A2E37; DOCK = 0xFF0D0E11;
@@ -8246,8 +8248,32 @@ public class Main extends Activity {
     private String wpKey;
     private Bitmap wpBmp;
 
+    // Elsadek Car: لون خفيف لخلفية النهار (تدرّج هادي بين لونين)
+    static final String[] DAY_BG_KEYS = {"sky", "mint", "lav", "peach", "grey"};
+    static final String[] DAY_BG_NAMES = {"سماوي", "نعناعي", "بنفسجي فاتح", "خوخي", "رمادي"};
+    static final int[][] DAY_BG = {{0xFFD6E8FA, 0xFFE6E0F7}, {0xFFD4F0E4, 0xFFDDEBF8}, {0xFFE4DCF7, 0xFFF4DEEA}, {0xFFFBE3D2, 0xFFF5DDE6}, null};
+
+    private int[] dayBg() {
+        if (!extrasOn()) return null;
+        int i = java.util.Arrays.asList(DAY_BG_KEYS).indexOf(prefs.getString("day_bg", "sky"));
+        return i < 0 ? DAY_BG[0] : DAY_BG[i];
+    }
+
     private Bitmap wallpaperBmp(int w, int h) {
-        if (LIGHT || !wallpaperOn()) return null;
+        if (LIGHT) {
+            int[] dg = dayBg();
+            if (dg == null) return null;
+            String key = "day" + dg[0] + w + "x" + h;
+            if (key.equals(wpKey)) return wpBmp;
+            Bitmap b = Bitmap.createBitmap(Math.max(1, w / 4), Math.max(1, h / 4), Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(b);
+            android.graphics.Paint gp = new android.graphics.Paint();
+            gp.setShader(new android.graphics.LinearGradient(0, 0, b.getWidth(), b.getHeight(), dg[0], dg[1], android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRect(0, 0, b.getWidth(), b.getHeight(), gp);
+            wpBmp = b; wpKey = key;
+            return b;
+        }
+        if (!wallpaperOn()) return null;
         String kind = prefs.getString("wallpaper", "none");
         String key = kind + w + "x" + h + "/" + prefs.getLong("wallpaper_t", 0);
         if (key.equals(wpKey)) return wpBmp;
@@ -8982,6 +9008,11 @@ public class Main extends Activity {
             prefs.edit().putBoolean("look3d", i == 1).apply(); applyTheme(); rebuild(); }});
         if (extrasOn()) {
             LinearLayout wps = section(body, "الخلفية");
+            choice(wps, "لون خلفية النهار", "لون خفيف ورا الكروت في الوضع الفاتح",
+                DAY_BG_NAMES, Math.max(0, java.util.Arrays.asList(DAY_BG_KEYS).indexOf(prefs.getString("day_bg", "sky"))), new IntCb() { public void on(int i) {
+                    prefs.edit().putString("day_bg", DAY_BG_KEYS[i]).apply();
+                    applyTheme(); applyAccent(); rebuild(); showSettings(settingsCat);
+                }});
             String wk = prefs.getString("wallpaper", "none");
             choice(wps, "خلفية الشاشة الرئيسية", LIGHT ? "بتبان في الوضع الداكن بس" : "بتبان ورا الكروت والأزرار",
                 Wallpaper.NAMES, Math.max(0, java.util.Arrays.asList(Wallpaper.KEYS).indexOf(wk)), new IntCb() { public void on(int i) {
