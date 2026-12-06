@@ -90,7 +90,7 @@ public class LiveMapView extends View {
     private final File dir;
     private final Handler ui = new Handler(Looper.getMainLooper());
     // compartida entre vistas: al reconstruir el inicio (cambiar un ajuste) no se vuelve a dibujar todo
-    private static final LruCache<Long, Bitmap> mem = new LruCache<Long, Bitmap>(20 * 1024 * 1024) {   // ~20 MB
+    private static final LruCache<Long, Bitmap> mem = new LruCache<Long, Bitmap>((int) Math.max(20L << 20, Math.min(48L << 20, Runtime.getRuntime().maxMemory() / 5))) {   // 20–48 MB
         @Override protected int sizeOf(Long k, Bitmap b) { return b.getRowBytes() * b.getHeight(); }
     };
     private final HashSet<Long> pending = new HashSet<Long>();
@@ -529,7 +529,6 @@ public class LiveMapView extends View {
             boolean rot = rotWanted;
             float rotDeg = rot ? dBr * rf : 0;
             tiltOn = tilt > 0.5f;
-            float tiltR = 0;
             if (tiltOn) {
                 cam3d.save();
                 cam3d.setLocation(0, 0, -8);
@@ -540,10 +539,13 @@ public class LiveMapView extends View {
                 tiltM.postTranslate(cx, cy);
                 tiltM.invert(tiltInv);
                 // qué parte del suelo se ve: las cuatro esquinas de la pantalla, llevadas al plano del mapa
-                tp[0] = 0; tp[1] = 0; tp[2] = w; tp[3] = 0; tp[4] = 0; tp[5] = h; tp[6] = w; tp[7] = h;
+                // (el borde de arriba lo tapa la neblina: basta desde el 12 % de la altura)
+                float yTop = h * 0.12f;
+                tp[0] = 0; tp[1] = yTop; tp[2] = w; tp[3] = yTop; tp[4] = 0; tp[5] = h; tp[6] = w; tp[7] = h;
                 tiltInv.mapPoints(tp);
-                for (int q = 0; q < 8; q += 2) tiltR = Math.max(tiltR, (float) Math.hypot(tp[q] - cx, tp[q + 1] - cy));
-                tiltR = Math.min(tiltR, 7 * ts);   // tope: el horizonte lo tapa la neblina
+                // si el borde de arriba quedó más allá del horizonte la proyección sale invertida: lejos, hacia adelante
+                for (int q = 0; q < 4; q += 2)
+                    if (tp[q + 1] > cy) { tp[q] = q == 0 ? -1e6f : 1e6f; tp[q + 1] = -1e6f; }
             }
             int tx0 = (int) Math.floor(fx - cx / ts) - 1, tx1 = (int) Math.floor(fx + (w - cx) / ts) + 1;
             int ty0 = (int) Math.floor(fy - cy / ts) - 1, ty1 = (int) Math.floor(fy + (h - cy) / ts) + 1;
@@ -551,10 +553,27 @@ public class LiveMapView extends View {
                 c.save();
                 c.concat(tiltM);
             }
-            if (rot || tiltOn) {
+            if (tiltOn) {
+                // inclinado: solo las teselas del trapecio que se ve (girado al rumbo), con tope de distancia,
+                // para que el mapa sin conexión no tenga que dibujar cientos de teselas y nunca termine
+                double ar = Math.toRadians(rotDeg);
+                float ca = (float) Math.cos(ar), sa = (float) Math.sin(ar);
+                float lim = 5f * ts;
+                float mnx = 0, mxx = 0, mny = 0, mxy = 0;
+                for (int q = 0; q < 8; q += 2) {
+                    float dx = tp[q] - cx, dy = tp[q + 1] - cy;
+                    float mx = dx * ca - dy * sa, my = dx * sa + dy * ca;
+                    mx = Math.max(-lim, Math.min(lim, mx)); my = Math.max(-lim, Math.min(lim, my));
+                    if (q == 0) { mnx = mxx = mx; mny = mxy = my; }
+                    else { mnx = Math.min(mnx, mx); mxx = Math.max(mxx, mx); mny = Math.min(mny, my); mxy = Math.max(mxy, my); }
+                }
+                tx0 = (int) Math.floor(fx + mnx / ts); tx1 = (int) Math.floor(fx + mxx / ts);
+                ty0 = (int) Math.floor(fy + mny / ts); ty1 = (int) Math.floor(fy + mxy / ts);
+                c.save();
+                c.rotate(-rotDeg, cx, cy);
+            } else if (rot) {
                 // al girar hacen falta teselas en un círculo alrededor de la posición (hasta la esquina más lejana)
                 float rr = (float) Math.sqrt(Math.max(cx, w - cx) * Math.max(cx, w - cx) + Math.max(cy, h - cy) * Math.max(cy, h - cy)) / ts;
-                if (tiltOn) rr = Math.max(rr, tiltR / ts);
                 tx0 = (int) Math.floor(fx - rr); tx1 = (int) Math.floor(fx + rr);
                 ty0 = (int) Math.floor(fy - rr); ty1 = (int) Math.floor(fy + rr);
                 c.save();
@@ -881,6 +900,8 @@ public class LiveMapView extends View {
             if (!pending.contains(k) && !failed.contains(k)) {
                 pending.add(k);
                 queue.addFirst(k);
+                // la cola es LIFO: lo pedido hace rato (ya fuera de vista) se descarta para no atrasar lo que se ve
+                while (queue.size() > 40) pending.remove(queue.removeLast());
                 if (workers < 2) { workers++; new Thread(worker).start(); }
             }
         }
