@@ -27,6 +27,12 @@ public class CyberDash extends View {
         DIM = 0xFF7F94C2, WARN = 0xFFFFB13B, HOT = 0xFFFF4D5E;
     private static final int[] ARC = {GREEN, CYAN, BLUE, PURPLE, PINK, ORANGE, ORANGE};
     private static final float[] ARC_POS = {0f, 0.14f, 0.29f, 0.43f, 0.56f, 0.667f, 1f};
+    // de día (tema claro, pantalla al sol): fondo claro, letra casi negra y colores más fuertes para que se lean
+    private static final int[] ARC_DAY = {0xFF00A35F, 0xFF008FC2, 0xFF2D55E0, 0xFF8128D8, 0xFFCC1F78, 0xFFE05A00, 0xFFE05A00};
+    private boolean day;
+    private int dc(int night, int dayc) { return day ? dayc : night; }
+    /** El color de acento: de noche el neón; de día más oscuro para que contraste con lo claro. */
+    private int ac(int c) { return day ? mix(c, 0xFF000000, 0.32f) : c; }
 
     private final float k;
     private float target, val, max = 200;
@@ -93,11 +99,12 @@ public class CyberDash extends View {
     private static int alpha(int c, int a) { return (c & 0x00FFFFFF) | (a << 24); }
 
     /** Color del arco en la fracción f (0..1 del recorrido de 240°). */
-    private static int arcColor(float f) {
+    private int arcColor(float f) {
+        int[] A = day ? ARC_DAY : ARC;
         float pos = f * 0.667f;
         for (int i = 1; i < ARC_POS.length; i++)
-            if (pos <= ARC_POS[i]) return mix(ARC[i - 1], ARC[i], (pos - ARC_POS[i - 1]) / (ARC_POS[i] - ARC_POS[i - 1]));
-        return ORANGE;
+            if (pos <= ARC_POS[i]) return mix(A[i - 1], A[i], (pos - ARC_POS[i - 1]) / (ARC_POS[i] - ARC_POS[i - 1]));
+        return A[A.length - 1];
     }
 
     /** Achica la letra hasta que el texto quepa en el ancho. */
@@ -110,11 +117,12 @@ public class CyberDash extends View {
     /** Caja en relieve: sombra abajo, cara con degradado del color, brillo arriba y borde de color. */
     private void box3d(float x0, float y0, float x1, float y1, int accent, float rad) {
         r.set(x0, y0 + 3 * k, x1, y1 + 3 * k);
-        p.setShader(null); p.setStyle(Paint.Style.FILL); p.setColor(0x99000000);
+        p.setShader(null); p.setStyle(Paint.Style.FILL); p.setColor(dc(0x99000000, 0x33000000));
         c.drawRoundRect(r, rad, rad, p);
         r.set(x0, y0, x1, y1);
         p.setColor(0xFFFFFFFF);   // con shader, el alfa del color también cuenta: si quedaba el de la sombra, se veía lo de atrás
-        p.setShader(new LinearGradient(0, y0, 0, y1, mix(NAVY2, accent, 0.34f), mix(NAVY, accent, 0.06f), Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, y0, 0, y1, day ? mix(0xFFFFFFFF, accent, 0.22f) : mix(NAVY2, accent, 0.34f),
+            day ? mix(0xFFE6EBF3, accent, 0.10f) : mix(NAVY, accent, 0.06f), Shader.TileMode.CLAMP));
         c.drawRoundRect(r, rad, rad, p);
         // brillo de arriba (mitad superior más clara)
         p.setShader(new LinearGradient(0, y0, 0, y0 + (y1 - y0) * 0.55f, 0x38FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
@@ -122,7 +130,7 @@ public class CyberDash extends View {
         c.drawRoundRect(r, rad - 1.5f * k, rad - 1.5f * k, p);
         p.setShader(null);
         r.set(x0, y0, x1, y1);
-        stroke.setShader(null); stroke.setStrokeWidth(1.3f * k); stroke.setColor(alpha(accent, 170));
+        stroke.setShader(null); stroke.setStrokeWidth((day ? 1.8f : 1.3f) * k); stroke.setColor(alpha(ac(accent), day ? 230 : 170));
         c.drawRoundRect(r, rad, rad, stroke);
     }
 
@@ -131,6 +139,7 @@ public class CyberDash extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         c = canvas;
+        day = Main.LIGHT;
         long now = SystemClock.uptimeMillis();
         if (last != 0) {
             float dt = Math.min(0.1f, Math.max(0f, (now - last) / 1000f));
@@ -144,14 +153,14 @@ public class CyberDash extends View {
         r.set(0, 0, w, h);
         p.setStyle(Paint.Style.FILL);
         p.setColor(0xFFFFFFFF);
-        p.setShader(new LinearGradient(0, 0, w, h, new int[]{0xFF101E46, NAVY, 0xFF170A33}, null, Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0, 0, w, h, day ? new int[]{0xFFFFFFFF, 0xFFE9EEF6, 0xFFF1ECFA} : new int[]{0xFF101E46, NAVY, 0xFF170A33}, null, Shader.TileMode.CLAMP));
         c.drawRoundRect(r, 16 * k, 16 * k, p);
         p.setShader(null);
         r.inset(1.5f * k, 1.5f * k);
         stroke.setColor(0xFFFFFFFF);
-        stroke.setStrokeWidth(5 * k); stroke.setShader(new LinearGradient(0, 0, w, h, alpha(CYAN, 50), alpha(PURPLE, 50), Shader.TileMode.CLAMP));
+        stroke.setStrokeWidth(5 * k); stroke.setShader(new LinearGradient(0, 0, w, h, alpha(ac(CYAN), 50), alpha(ac(PURPLE), 50), Shader.TileMode.CLAMP));
         c.drawRoundRect(r, 15 * k, 15 * k, stroke);
-        stroke.setStrokeWidth(1.4f * k); stroke.setShader(new LinearGradient(0, 0, w, h, CYAN, PURPLE, Shader.TileMode.CLAMP));
+        stroke.setStrokeWidth(1.4f * k); stroke.setShader(new LinearGradient(0, 0, w, h, ac(CYAN), ac(PURPLE), Shader.TileMode.CLAMP));
         c.drawRoundRect(r, 15 * k, 15 * k, stroke);
         stroke.setShader(null);
 
@@ -164,12 +173,12 @@ public class CyberDash extends View {
             float x0 = pad + i * (cw + gap);
             box3d(x0, cy0, x0 + cw, cy0 + chipH, chipCol[i], 11 * k);
             float mx = x0 + cw / 2;
-            txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setTextSize(9.5f * k); txt.setColor(LABEL);
+            txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setTextSize(9.5f * k); txt.setColor(dc(LABEL, 0xFF263044));
             c.drawText((i == 0 ? "⏱ " : "") + chipLbl[i], mx, cy0 + 13.5f * k, txt);
             txt.setTypeface(bold);
             fit(chipVal[i], 22 * k, cw - 12 * k);
-            txt.setColor(tripOn ? Color3.WHITE : DIM);
-            if (tripOn) txt.setShadowLayer(6 * k, 0, 0, chipCol[i]);
+            txt.setColor(tripOn ? dc(Color3.WHITE, 0xFF05070C) : dc(DIM, 0xFF8A93A6));
+            if (tripOn && !day) txt.setShadowLayer(6 * k, 0, 0, chipCol[i]);
             c.drawText(chipVal[i], mx, cy0 + chipH - 9 * k, txt);
             txt.clearShadowLayer();
         }
@@ -184,7 +193,7 @@ public class CyberDash extends View {
         float cx = w / 2, cy = gTop + rad + 12 * k;
         // cara: disco con luz arriba
         p.setColor(0xFFFFFFFF);
-        p.setShader(new RadialGradient(cx, cy - rad * 0.35f, rad * 1.1f, new int[]{0xFF1C3168, 0xFF0B1636, 0x00060B1C},
+        p.setShader(new RadialGradient(cx, cy - rad * 0.35f, rad * 1.1f, day ? new int[]{0xFFFFFFFF, 0xFFE7ECF4, 0x00E7ECF4} : new int[]{0xFF1C3168, 0xFF0B1636, 0x00060B1C},
             new float[]{0f, 0.7f, 1f}, Shader.TileMode.CLAMP));
         c.drawCircle(cx, cy, rad * 0.98f, p);
         p.setShader(null);
@@ -193,7 +202,7 @@ public class CyberDash extends View {
         stroke.setStrokeCap(Paint.Cap.BUTT);
         stroke.setStrokeWidth(22 * k);
         stroke.setColor(0xFFFFFFFF);
-        stroke.setShader(new LinearGradient(0, cy - rad, 0, cy + rad * 0.5f, 0xFF5A6E9E, 0xFF0A1226, Shader.TileMode.CLAMP));
+        stroke.setShader(new LinearGradient(0, cy - rad, 0, cy + rad * 0.5f, dc(0xFF5A6E9E, 0xFFFDFEFF), dc(0xFF0A1226, 0xFF8E9AB2), Shader.TileMode.CLAMP));
         c.drawArc(r, 146, 248, false, stroke);
         stroke.setShader(null);
         stroke.setStrokeWidth(1.2f * k); stroke.setColor(0x66FFFFFF);
@@ -201,12 +210,12 @@ public class CyberDash extends View {
         c.drawArc(ro, 200, 140, false, stroke);   // reflejo arriba del bisel
         // canal oscuro
         stroke.setStrokeCap(Paint.Cap.ROUND);
-        stroke.setStrokeWidth(12 * k); stroke.setColor(0xFF071022);
+        stroke.setStrokeWidth(12 * k); stroke.setColor(dc(0xFF071022, 0xFFD3DAE6));
         c.drawArc(r, 150, 240, false, stroke);
         float f = Math.max(0, Math.min(1, val / max));
         if (f > 0.002f) {
             stroke.setColor(0xFFFFFFFF);
-            SweepGradient sg = new SweepGradient(cx, cy, ARC, ARC_POS);
+            SweepGradient sg = new SweepGradient(cx, cy, day ? ARC_DAY : ARC, ARC_POS);
             Matrix m = new Matrix();
             m.setRotate(150, cx, cy);
             sg.setLocalMatrix(m);
@@ -234,10 +243,10 @@ public class CyberDash extends View {
             float fi = (float) i / steps;
             float r1 = rad - 15 * k, r2 = rad - (i % 2 == 0 ? 24 : 20) * k;
             stroke.setStrokeWidth((i % 2 == 0 ? 2.2f : 1.3f) * k);
-            stroke.setColor(ok && fi <= f + 0.001f ? arcColor(fi) : DIM);
+            stroke.setColor(ok && fi <= f + 0.001f ? arcColor(fi) : dc(DIM, 0xFF8A93A6));
             c.drawLine(cx + (float) Math.cos(a) * r1, cy + (float) Math.sin(a) * r1, cx + (float) Math.cos(a) * r2, cy + (float) Math.sin(a) * r2, stroke);
             if (i % 2 == 0 && rad > 60 * k) {
-                txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setTextSize(9.5f * k); txt.setColor(0xFFAFC0E6);
+                txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setTextSize(9.5f * k); txt.setColor(dc(0xFFAFC0E6, 0xFF2E3748));
                 float r3 = rad - 33 * k;
                 c.drawText(String.valueOf(Math.round(max * i / steps)), cx + (float) Math.cos(a) * r3, cy + (float) Math.sin(a) * r3 + 3.5f * k, txt);
             }
@@ -247,15 +256,15 @@ public class CyberDash extends View {
         txt.setTextSize(Math.min(56 * k, rad * 0.66f));
         String num = ok ? String.valueOf(Math.round(val)) : "--";
         float ny = cy + txt.getTextSize() * 0.3f;
-        txt.setColor(0xCC000000);
+        txt.setColor(dc(0xCC000000, 0x40000000));
         c.drawText(num, cx + 2 * k, ny + 3 * k, txt);                        // sombra
         txt.setColor(0xFFFFFFFF);
-        txt.setShader(new LinearGradient(0, ny - txt.getTextSize() * 0.75f, 0, ny, 0xFFFFFFFF, 0xFFA8EEFF, Shader.TileMode.CLAMP));
-        txt.setShadowLayer(10 * k, 0, 0, ok && f > 0.002f ? arcColor(f) : CYAN);
+        txt.setShader(new LinearGradient(0, ny - txt.getTextSize() * 0.75f, 0, ny, dc(0xFFFFFFFF, 0xFF0A0F1E), dc(0xFFA8EEFF, 0xFF26386A), Shader.TileMode.CLAMP));
+        if (!day) txt.setShadowLayer(10 * k, 0, 0, ok && f > 0.002f ? arcColor(f) : CYAN);
         c.drawText(num, cx, ny, txt);
         txt.clearShadowLayer();
         txt.setShader(null);
-        txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setTextSize(11.5f * k); txt.setColor(CYAN);
+        txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setTextSize(11.5f * k); txt.setColor(ac(CYAN));
         c.drawText(mph ? "mph" : "km/h", cx, cy + rad * 0.5f, txt);
 
         // ── abajo: cuatro cajas (rpm, temperatura, gasolina, aceite) ──
@@ -278,16 +287,17 @@ public class CyberDash extends View {
             if (none) fr = 0;
             float tx = pad + i * (tw + tg), mx = tx + tw / 2;
             box3d(tx, ty, tx + tw, ty + tilesH - 4 * k, none ? BLUE : col, 10 * k);
-            txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setColor(LABEL);
+            col = ac(col);
+            txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setColor(dc(LABEL, 0xFF263044));
             fit(lbl, 10 * k, tw - 8 * k);
             c.drawText(lbl, mx, ty + 14 * k, txt);
-            txt.setTypeface(bold); txt.setColor(none ? DIM : Color3.WHITE);
+            txt.setTypeface(bold); txt.setColor(none ? dc(DIM, 0xFF8A93A6) : dc(Color3.WHITE, 0xFF05070C));
             fit(v, 18 * k, tw - 8 * k);
-            if (!none) txt.setShadowLayer(5 * k, 0, 0, col);
+            if (!none && !day) txt.setShadowLayer(5 * k, 0, 0, col);
             c.drawText(v, mx, ty + 36 * k, txt);
             txt.clearShadowLayer();
             float bx0 = tx + 8 * k, bx1 = tx + tw - 8 * k, by = ty + tilesH - 14 * k;
-            stroke.setStrokeWidth(4.5f * k); stroke.setColor(0xFF1A2C52);
+            stroke.setStrokeWidth(4.5f * k); stroke.setColor(dc(0xFF1A2C52, 0xFFD3DAE6));
             c.drawLine(bx0, by, bx1, by, stroke);
             if (fr > 0.01f) {
                 float bx = bx0 + (bx1 - bx0) * Math.min(1, fr);

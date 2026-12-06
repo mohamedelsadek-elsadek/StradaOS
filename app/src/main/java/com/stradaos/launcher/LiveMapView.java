@@ -603,7 +603,7 @@ public class LiveMapView extends View {
                 float[] q = toScreen(px, py); px = q[0]; py = q[1];
                 // neblina en el horizonte: lo lejano se funde con el cielo
                 fog.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.42f,
-                        new int[]{0xFF0A1230, 0xCC0A1230, 0x000A1230}, new float[]{0f, 0.45f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+                        Main.LIGHT ? new int[]{0xFFDCE4F0, 0xCCDCE4F0, 0x00DCE4F0} : new int[]{0xFF0A1230, 0xCC0A1230, 0x000A1230}, new float[]{0f, 0.45f, 1f}, android.graphics.Shader.TileMode.CLAMP));
                 c.drawRect(0, 0, w, h * 0.42f, fog);
             }
             carSX = px; carSY = py;

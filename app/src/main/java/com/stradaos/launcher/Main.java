@@ -221,6 +221,12 @@ public class Main extends Activity {
             if (!prefs.contains("car_brand")) e.putString("car_brand", "NISSAN");
             e.apply();
         }
+        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init4", false)) {
+            // 2.25: de día (del amanecer al atardecer, calculado con el GPS) tema claro que se lee al sol; de noche, el neón
+            SharedPreferences.Editor e = prefs.edit().putBoolean("elsadek_init4", true);
+            if ("dark".equals(prefs.getString("theme", "dark"))) e.putString("theme", "auto").putBoolean("auto_sun", true);
+            e.apply();
+        }
         I18n.init(this, prefs);
         Updates.init(this);
         try { Extras.apiKey = getString(R.string.sync_key); } catch (Throwable ignored) { }
@@ -1657,11 +1663,12 @@ public class Main extends Activity {
             weatherBox.setBackground(chip3d(TOP_WEATHER, 12 * s));
             weatherBox.setPadding((int) (10 * s), (int) (5 * s), (int) (4 * s), (int) (10 * s));
             weatherTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 18 * s);
-            weatherTv.setShadowLayer(3 * s, 0, 1.2f * s, 0xAA000000);
+            if (!LIGHT) weatherTv.setShadowLayer(3 * s, 0, 1.2f * s, 0xAA000000);
+            weatherTv.setTextColor(LIGHT ? 0xFF05070C : Color.WHITE);
             weatherCityTv.setTextSize(TypedValue.COMPLEX_UNIT_PX, 13.5f * s);
-            weatherCityTv.setTextColor(0xFFCFDCFF);
+            weatherCityTv.setTextColor(LIGHT ? 0xFF2E3748 : 0xFFCFDCFF);
             weatherCityTv.setTypeface(Typeface.DEFAULT_BOLD);
-            weatherIc.setColorFilter(TOP_WEATHER);
+            weatherIc.setColorFilter(LIGHT ? CyberDash.mixc(TOP_WEATHER, 0xFF000000, 0.35f) : TOP_WEATHER);
             ViewGroup.LayoutParams wl = weatherIc.getLayoutParams();
             wl.width = wl.height = (int) (24 * s);
             sep.setVisibility(View.GONE);
@@ -6897,6 +6904,7 @@ public class Main extends Activity {
 
     /** Caja en relieve con un color: sombra, canto, cara azul marino teñida del color, brillo arriba y borde de color. */
     private Drawable chip3d(int accent, float rad) {
+        if (LIGHT) return chip3dDay(accent, rad);
         GradientDrawable shadow = new GradientDrawable();
         shadow.setColor(0x99000000);
         shadow.setCornerRadius(rad);
@@ -6918,12 +6926,36 @@ public class Main extends Activity {
         return ld;
     }
 
+    /** De día: caja clara (blanco con un toque del color), canto y borde del color más oscuro, para leerse al sol. */
+    private Drawable chip3dDay(int accent, float rad) {
+        int dark = CyberDash.mixc(accent, 0xFF000000, 0.35f);
+        GradientDrawable shadow = new GradientDrawable();
+        shadow.setColor(0x40000000);
+        shadow.setCornerRadius(rad);
+        GradientDrawable edge = new GradientDrawable();
+        edge.setColor(CyberDash.mixc(0xFFB8C2D4, dark, 0.45f));
+        edge.setCornerRadius(rad);
+        GradientDrawable body = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{CyberDash.mixc(0xFFFFFFFF, accent, 0.16f), CyberDash.mixc(0xFFE9EEF5, accent, 0.10f)});
+        body.setCornerRadius(rad);
+        body.setStroke(Math.max(1, (int) (1.8f * s)), dark);
+        GradientDrawable gloss = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x99FFFFFF, 0x00FFFFFF});
+        gloss.setCornerRadius(rad * 0.8f);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new Drawable[]{shadow, edge, body, gloss});
+        int d = (int) (3 * s), e = (int) (2 * s);
+        ld.setLayerInset(0, e, d + e, e, 0);
+        ld.setLayerInset(1, 0, d, 0, e);
+        ld.setLayerInset(2, 0, 0, 0, d + e);
+        ld.setLayerInset(3, (int) (3 * s), (int) (1.5f * s), (int) (3 * s), (int) ((d + e) * 2.6f));
+        return ld;
+    }
+
     /** Texto de una caja de arriba: letra grande y blanca con sombrita, ícono del color de la caja. */
     private void chipText(TextView t, String ic, int accent) {
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15.5f * s);
         t.setTypeface(Typeface.DEFAULT_BOLD);
-        t.setTextColor(Color.WHITE);
-        t.setShadowLayer(3 * s, 0, 1.2f * s, 0xAA000000);
+        t.setTextColor(LIGHT ? 0xFF05070C : Color.WHITE);
+        if (LIGHT) t.setShadowLayer(0, 0, 0, 0); else t.setShadowLayer(3 * s, 0, 1.2f * s, 0xAA000000);
         t.setSingleLine(false);   // fecha + hijri y oración + cuánto falta van en dos renglones
         t.setMaxLines(2);
         t.setEllipsize(null);
@@ -6934,7 +6966,7 @@ public class Main extends Activity {
         if (ic != null) {
             android.graphics.drawable.BitmapDrawable di = new android.graphics.drawable.BitmapDrawable(getResources(), asset("ic/" + ic + ".png"));
             di.setBounds(0, 0, (int) (21 * s), (int) (21 * s));
-            di.setColorFilter(accent, android.graphics.PorterDuff.Mode.SRC_IN);
+            di.setColorFilter(LIGHT ? CyberDash.mixc(accent, 0xFF000000, 0.35f) : accent, android.graphics.PorterDuff.Mode.SRC_IN);
             t.setCompoundDrawables(di, null, null, null);
             t.setCompoundDrawablePadding((int) (8 * s));
         }
@@ -6946,7 +6978,7 @@ public class Main extends Activity {
         android.text.SpannableString sp = new android.text.SpannableString(a + "\n" + b);
         int st = a.length() + 1;
         sp.setSpan(new android.text.style.RelativeSizeSpan(0.78f), st, sp.length(), 0);
-        sp.setSpan(new android.text.style.ForegroundColorSpan(0xFFCFDCFF), st, sp.length(), 0);
+        sp.setSpan(new android.text.style.ForegroundColorSpan(LIGHT ? 0xFF2E3748 : 0xFFCFDCFF), st, sp.length(), 0);
         sp.setSpan(new android.text.style.StyleSpan(Typeface.NORMAL), st, sp.length(), 0);
         return sp;
     }
@@ -8190,6 +8222,10 @@ public class Main extends Activity {
         if (LIGHT) {
             BG = 0xFFE9ECF1; CARD = 0xFFFFFFFF; INNER = 0xFFF1F3F7; BTN = 0xFFE2E6EC; DOCK = 0xFFDDE1E8;
             TEXT = 0xFF14161B; MUTED = 0xFF6B7280; SOFT = 0xFF3A404C; CIRCLE = 0xFFFFFFFF; ICON = 0xFF2B303A;
+            if (getResources().getBoolean(R.bool.extras_on)) {
+                // Elsadek Car de día (al sol): más contraste — letra casi negra y gris más oscuro
+                BG = 0xFFD9E0EB; INNER = 0xFFEDF1F7; TEXT = 0xFF05070C; MUTED = 0xFF3B4352; SOFT = 0xFF1C222D; ICON = 0xFF111722;
+            }
         } else {
             BG = 0xFF15171C; CARD = 0xFF1E2128; INNER = 0xFF262A33; BTN = 0xFF2A2E37; DOCK = 0xFF0D0E11;
             TEXT = 0xFFF2F3F5; MUTED = 0xFF8B9099; SOFT = 0xFFC5C8CE; CIRCLE = 0xFF23262E; ICON = 0xFFFFFFFF;

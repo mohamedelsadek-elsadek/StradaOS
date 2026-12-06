@@ -122,6 +122,10 @@ adb shell input keyevent 4; sleep 1
 # 11) inicio limpio (sin ventanas encima): barra de arriba, tablero, mapa, música y botones
 adb shell input keyevent 4; sleep 1; adb shell input keyevent 4; sleep 1
 adb shell am start -n $A --es prueba inicio; shot 27-inicio-3d 5
+# 12) modo de día (al sol): tema claro de alto contraste con el tablero y las cajas de arriba claras
+adb shell am start -n $A --es prueba tema:claro; sleep 4
+adb shell am start -n $A --es prueba cyber-demo; shot 28-dia 4
+adb shell am start -n $A --es prueba tema:oscuro; sleep 3
 adb logcat -d | grep -E "ElsadekVoz|voz:" | tail -30 > capturas/voz.txt
 # viaje terminado → se sincroniza con Firebase (car_log_test en la versión de prueba)
 adb shell am start -n $A --es prueba viaje-cerrar; sleep 20
