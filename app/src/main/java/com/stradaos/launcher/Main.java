@@ -4200,9 +4200,22 @@ public class Main extends Activity {
                 if (extrasOn()) glassBtn(f, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : 0xFF2B3A66, false);
             } else {
                 String id = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
-                FrameLayout ci = circleIcon(dockFn(id)[2], cs, cs * 0.44f, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : CIRCLE);
+                // Azulejo 3D (Elsadek Car): si existe ic/t_<id>.png se dibuja entero, sin filtro de color y sin cristal encima.
+                boolean tile = hasTile(id);
+                FrameLayout ci;
+                if (tile) {
+                    ci = new FrameLayout(this);
+                    ImageView iv = new ImageView(this);
+                    iv.setImageBitmap(asset("ic/t_" + id + ".png"));
+                    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    FrameLayout.LayoutParams tlp = new FrameLayout.LayoutParams((int) (cs * s), (int) (cs * s));
+                    tlp.gravity = Gravity.CENTER;
+                    ci.addView(iv, tlp);
+                } else {
+                    ci = circleIcon(dockFn(id)[2], cs, cs * 0.44f, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : CIRCLE);
+                }
                 b.addView(ci, new LinearLayout.LayoutParams((int) (cs * s), (int) (cs * s)));
-                if (extrasOn()) glassBtn(ci, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : 0xFF2B3A66);
+                if (extrasOn() && !tile) glassBtn(ci, colorStyle ? DOCK_COLORS[i % DOCK_COLORS.length] : 0xFF2B3A66);
             }
             if (extrasOn()) pressFx(b);
             if (dockLabels) {
@@ -5608,6 +5621,17 @@ public class Main extends Activity {
         else for (int c : DOCK_COLORS) if (c == color) { iv.clearColorFilter(); break; }
         f.addView(iv, lp);
         return f;
+    }
+
+    /** ¿Existe el azulejo 3D de este botón del dock? (assets/ic/t_<id>.png) */
+    private boolean hasTile(String id) {
+        try {
+            java.io.InputStream in = getAssets().open("ic/t_" + id + ".png");
+            in.close();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private Bitmap asset(String path) {
