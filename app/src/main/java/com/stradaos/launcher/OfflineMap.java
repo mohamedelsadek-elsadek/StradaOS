@@ -633,6 +633,29 @@ public class OfflineMap {
         return (c & 0xff000000) | (r << 16) | (g << 8) | b;
     }
 
+    /** Altura estable por edificio (0..1) sacada de su primera esquina: siempre la misma. */
+    private static float buildingHeight01(W w) {
+        int h = Float.floatToIntBits(w.pts[0][0]) * 73856093 ^ Float.floatToIntBits(w.pts[0][1]) * 19349663;
+        h ^= (h >>> 13);
+        h *= 0x5bd1e995;
+        h ^= (h >>> 15);
+        float f = (h & 0xFFFFFF) / 16777215f;
+        return f < 0f ? -f : f;
+    }
+
+    /** Color de la pared a la altura t (0 = abajo, 1 = arriba). */
+    private static int wallTone(boolean light, float t) {
+        if (light) return tone(0xFF8B96AA, 0xFFB9C4D6, t);
+        return tone(0xFF0A0F2A, 0xFF26346B, t);
+    }
+
+    private static int tone(int a, int b, float t) {
+        int ar = (a >> 16) & 0xff, ag = (a >> 8) & 0xff, ab = a & 0xff;
+        int br = (b >> 16) & 0xff, bg = (b >> 8) & 0xff, bb = b & 0xff;
+        int r = ar + (int) ((br - ar) * t), g = ag + (int) ((bg - ag) * t), bl = ab + (int) ((bb - ab) * t);
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
     // ancho de cada clase de vía a zoom 16 (px en tesela de 256)
     private static final float[] ROAD_W = {1.4f, 2.6f, 3.6f, 4.4f, 4.4f, 4.4f, 5.4f, 6.2f, 7.2f, 8.2f, 9.0f};
 
@@ -662,25 +685,28 @@ public class OfflineMap {
                 if (w.kind != kind) continue;
                 boolean area = kind <= WATER || kind == BUILDING;
                 if (area && kind == BUILDING && NEON && z >= 15) {
-                    // edificio en 3D: sombra, paredes (copias corridas hacia abajo) y techo más claro con borde de luz
-                    float ho = Math.min(6f * k, 2.2f * k * zf);
+                    // Elsadek Car: edificio en 3D de verdad. Cada uno con su propia altura (estable),
+                    // la pared sube con degradado (oscura abajo, clara arriba), techo claro con borde
+                    // de luz y sombra proyectada en el suelo hacia el lado contrario a la luz.
+                    float hv = buildingHeight01(w);
+                    float ho = Math.min(10f * k, (2.2f + 3.6f * hv) * k * Math.max(0.7f, zf * 0.55f));
                     path.reset();
                     path.setFillType(Path.FillType.EVEN_ODD);
                     for (float[] p : w.pts) addPoly(path, p, true);
-                    fill.setColor(light ? 0xFF9AA3B3 : 0xFF050916);
-                    path.offset(ho * 0.6f, ho * 0.9f);
+                    fill.setColor(light ? 0x2E1B2A44 : 0x7A020817);
+                    path.offset(ho * 0.5f, ho * 0.7f);
                     c.drawPath(path, fill);
-                    path.offset(-ho * 0.6f, -ho * 0.9f);
-                    fill.setColor(light ? 0xFF8C97AD : 0xFF141E48);
-                    int steps = Math.max(1, Math.round(ho / Math.max(1f, k)));
-                    for (int st = 0; st < steps; st++) {
+                    path.offset(-ho * 0.5f, -ho * 0.7f);
+                    int steps = Math.max(2, Math.min(7, Math.round(ho / Math.max(1f, k))));
+                    for (int st = 1; st <= steps; st++) {
                         path.offset(0, -ho / steps);
+                        fill.setColor(wallTone(light, st / (float) steps));
                         c.drawPath(path, fill);
                     }
-                    fill.setColor(pal.building);
+                    fill.setColor(light ? 0xFFD7DEEA : 0xFF33447F);
                     c.drawPath(path, fill);
-                    line.setColor(light ? 0xFFFFFFFF : 0xFF4F67B8);
-                    line.setStrokeWidth(Math.max(1f, 0.8f * k));
+                    line.setColor(light ? 0xFFFFFFFF : 0xFF7C97E8);
+                    line.setStrokeWidth(Math.max(1f, 0.7f * k));
                     c.drawPath(path, line);
                     continue;
                 }
