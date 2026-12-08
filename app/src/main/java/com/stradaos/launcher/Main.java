@@ -766,6 +766,13 @@ public class Main extends Activity {
                 else if ("velocidad".equals(v)) {   // aviso de velocidad simulado (3 lecturas a 130 km/h)
                     for (int k = 0; k < 3; k++) { Location f = new Location("gps"); f.setSpeed(130 / 3.6f); safetyStep(f); }
                 }
+                else if (v.startsWith("velocidad:")) {   // aviso de velocidad simulado: velocidad:85 (ciudad) o velocidad:125 (vía rápida)
+                    float kmhF = Float.parseFloat(v.substring(10));
+                    roadForce = kmhF > 100 ? 1 : 0;
+                    overCount = 3; speedWarnAt = 0;
+                    for (int k = 0; k < 3; k++) { Location f = new Location("gps"); f.setSpeed(kmhF / 3.6f); safetyStep(f); }
+                    roadForce = -2;
+                }
                 else if ("viaje-cerrar".equals(v)) {   // termina el viaje de ejemplo y lo sincroniza (en car_log_test)
                     prefs.edit().putLong("trip_t", System.currentTimeMillis() - Extras.TRIP_GAP - 1000)
                         .putLong("trip_start", System.currentTimeMillis() - Extras.TRIP_GAP - 601000).apply();
@@ -6886,6 +6893,13 @@ public class Main extends Activity {
 
     private int overCount;
     private long speedWarnAt, fatigueWarnAt;
+    private View speedWarnView;   // aviso de velocidad ligero (Elsadek Car)
+    private int roadForce = -2;   // pruebas: -2 sin forzar, 0 ciudad, 1 vía rápida
+    private final Runnable speedWarnHide = new Runnable() { public void run() {
+        try { if (speedWarnView != null && speedWarnView.getParent() instanceof ViewGroup) ((ViewGroup) speedWarnView.getParent()).removeView(speedWarnView); }
+        catch (Throwable ignored) { }
+        speedWarnView = null;
+    } };
 
     /**
      * Aviso de velocidad: límite de ciudad o de vía rápida (motorway/trunk de OpenStreetMap; su maxspeed si lo tiene).
@@ -6895,20 +6909,21 @@ public class Main extends Activity {
     private long roadLastAt = -3600000L;
 
     private void safetyStep(Location l) {
-        int hwLim = prefs.getInt("speed_limit", 120), cityLim = prefs.getInt("speed_city", 60);
+        int hwLim = prefs.getInt("speed_limit", 120), cityLim = prefs.getInt("speed_city", extrasOn() ? 80 : 60);
         float kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
         long now = SystemClock.elapsedRealtime();
         int road = (hwLim > 0 || cityLim > 0) && (l.getLatitude() != 0 || l.getLongitude() != 0) ? Roads.at(l.getLatitude(), l.getLongitude()) : -1;
         // من غير نت أو الخدمة واقعة: آخر نوع طريق اتعرف في آخر 10 دقايق، وإلا حد الطريق السريع
         if (road >= 0) { roadLast = road; roadLastAt = now; } else if (now - roadLastAt < 10 * 60000L) road = roadLast;
+        if (roadForce >= -1) road = roadForce;   // pruebas: fuerza ciudad (0) o vía rápida (1)
         int lim = road < 0 ? hwLim : road == 0 ? cityLim : road > 1 ? road : hwLim;
         if (lim > 0 && kmh > lim) {
-            if (++overCount >= 3 && now - speedWarnAt > 60000) {
+            if (++overCount >= 3 && now - speedWarnAt > 20000) {
                 speedWarnAt = now;
-                Voice.init(this);
-                Voice.say("انتبه، السرعة " + Math.round(kmh) + ". هدّي شوية، الحد هنا " + lim + ".");
-                android.util.Log.i("ElsadekVoz", "velocidad " + Math.round(kmh) + " limite " + lim + " via " + road);
-                Extras.diag(prefs, "تنبيه سرعة " + Math.round(kmh) + " (الحد " + lim + (road < 0 ? "، نوع الطريق مش معروف" : road == 0 ? "، جوه البلد" : "") + ")");
+                final int k = Math.round(kmh), lm = lim;
+                runOnUiThread(new Runnable() { public void run() { speedWarn(k, lm); } });
+                android.util.Log.i("ElsadekVoz", "velocidad " + k + " limite " + lm + " via " + road);
+                Extras.diag(prefs, "تنبيه سرعة " + k + " (الحد " + lm + (road < 0 ? "، نوع الطريق مش معروف" : road == 0 ? "، جوه البلد" : "") + ")");
             }
         } else if (lim == 0 || kmh < lim - 5) overCount = 0;
         if (prefs.getBoolean("fatigue_on", true) && Extras.tripMin(prefs) >= 120 && now - fatigueWarnAt > 60 * 60000L && kmh > 20) {
@@ -6916,6 +6931,51 @@ public class Main extends Activity {
             Voice.init(this);
             Voice.say("بقالك " + Voice.durWords((int) Extras.tripMin(prefs)) + " سايق من غير راحة. ياريت تقف في أقرب استراحة وتريّح عشر دقايق.");
         }
+    }
+
+    /**
+     * Aviso de velocidad ligero: solo el número y el límite, nada de voz ni diálogos.
+     * Se dibuja encima de la pantalla y se quita solo a los 3,5 s; no toca el resto de la vista.
+     */
+    private void speedWarn(int kmh, int lim) {
+        try {
+            ViewGroup root = (ViewGroup) findViewById(android.R.id.content);
+            if (root == null) return;
+            if (speedWarnView != null) root.removeView(speedWarnView);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.HORIZONTAL);
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(16 * s);
+            g.setColor(LIGHT ? 0xF2FFFFFF : 0xE60B1330);
+            g.setStroke(Math.max(2, (int) (2 * s)), 0xFFFF3B30);
+            card.setBackground(g);
+            card.setPadding((int) (18 * s), (int) (6 * s), (int) (14 * s), (int) (10 * s));
+            TextView sp = tv(String.valueOf(kmh), 34, LIGHT ? 0xFF05070C : 0xFFFFFFFF, true);
+            sp.setGravity(Gravity.CENTER);
+            card.addView(sp);
+            // el límite, en un círculo rojo como el de las señales
+            TextView lm = tv(String.valueOf(lim), 17, 0xFFFFFFFF, true);
+            lm.setGravity(Gravity.CENTER);
+            GradientDrawable ring = new GradientDrawable();
+            ring.setShape(GradientDrawable.OVAL);
+            ring.setColor(0xFFFF3B30);
+            ring.setStroke(Math.max(2, (int) (2.5f * s)), 0xFFFFFFFF);
+            lm.setBackground(ring);
+            int d = (int) (40 * s);
+            LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(d, d);
+            lp2.leftMargin = (int) (12 * s);
+            card.addView(lm, lp2);
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+            lp.topMargin = (int) (56 * s);
+            root.addView(card, lp);
+            if (android.os.Build.VERSION.SDK_INT >= 21) card.setElevation(10 * s);
+            speedWarnView = card;
+            root.removeCallbacks(speedWarnHide);
+            root.postDelayed(speedWarnHide, 3600);
+        } catch (Throwable ignored) { }
     }
 
     /** Horario de oración y viaje: encendidos por defecto en Elsadek Car (R.bool.extras_on), apagados en StradaOS. */
@@ -9284,7 +9344,7 @@ public class Main extends Activity {
                 prefs.edit().putString("dua_mode", i == 0 ? "off" : i == 2 ? "always" : "daily").apply(); showSettings(settingsCat); }});
             toggle(va, "Dua del viaje completo", "Al empezar una ruta de más de 50 km con la navegación de StradaOS", prefs.getBoolean("dua_safar", true), new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("dua_safar", i == 1).apply(); showSettings(settingsCat); }});
-            int cl = prefs.getInt("speed_city", 60);
+            int cl = prefs.getInt("speed_city", extrasOn() ? 80 : 60);
             segmented(va, "Velocidad máxima en la ciudad", "Aviso con voz. Sabe si vas por autopista con OpenStreetMap (usa internet; envía tu posición aproximada)",
                 new String[]{"No", "60", "80", "100"}, cl == 0 ? 0 : cl == 80 ? 2 : cl == 100 ? 3 : 1, new IntCb() { public void on(int i) {
                 prefs.edit().putInt("speed_city", i == 0 ? 0 : i == 2 ? 80 : i == 3 ? 100 : 60).apply(); showSettings(settingsCat); }});

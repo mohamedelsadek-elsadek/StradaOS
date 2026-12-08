@@ -27,6 +27,9 @@ adb shell am start -n $A --es prueba ajustes:1; shot 4-ajustes 6
 # asistente de voz: saludo y aviso de velocidad (el texto queda en el registro como ElsadekVoz)
 adb shell am start -n $A --es prueba saludo; sleep 8
 adb shell am start -n $A --es prueba velocidad; sleep 4
+# aviso de velocidad ligero: en ciudad (85 > 80) y en vía rápida (125 > 120)
+adb shell am start -n $A --es prueba velocidad:85; sleep 1; adb exec-out screencap -p > capturas/5-aviso-80.png
+adb shell am start -n $A --es prueba velocidad:125; sleep 1; adb exec-out screencap -p > capturas/5-aviso-120.png
 adb shell am start -n $A --es prueba mant-demo; sleep 3
 adb shell am start -n $A --es prueba via; sleep 25
 Q='[out:json][timeout:20];way(around:1500,29.9890,31.2110)[highway~"^(motorway|trunk|motorway_link|trunk_link)$"];out tags geom;'
