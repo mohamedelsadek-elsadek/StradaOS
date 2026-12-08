@@ -922,7 +922,8 @@ public class Main extends Activity {
                 else if ("diag-mapa".equals(v)) showMapDiag();
                 else if ("clima".equals(v)) showWeatherDetail();
                 else if ("clima-ya".equals(v)) refreshWeatherNow();   // capturas: reintenta el clima ahora mismo
-                else if ("camara-diag".equals(v)) camDiag();          // capturas: pantalla de fحص الكاميرا
+                else if ("camara-diag".equals(v)) camDiag();          // capturas: pantalla de فحص الكاميرا
+                else if (v.startsWith("dock-color:")) { prefs.edit().putInt("dock_color", Integer.parseInt(v.substring(11))).apply(); rebuild(); }   // capturas: nivel de color de los azulejos
                 else if (v.startsWith("vel:")) { float kv = Float.parseFloat(v.substring(4)); setGps(true, kv); }
                 else if (v.startsWith("pack:")) { prefs.edit().putString("icon_pack", v.substring(5)).putString("dock_style", "apps").apply(); rebuild(); }
                 else if ("demo-aceite".equals(v)) {
@@ -4295,6 +4296,50 @@ public class Main extends Activity {
         }
     }
 
+    /** ألوان الأزرار: اللون الغالب في أيقونة كل زر، محسوب مرة واحدة ومتخزّن. */
+    private final java.util.Map<String, Integer> tileAccents = new java.util.HashMap<String, Integer>();
+
+    private int tileAccent(String id) {
+        Integer c = tileAccents.get(id);
+        if (c != null) return c;
+        int col = 0xFF4FA3FF;
+        try {
+            android.graphics.Bitmap bm = asset("ic/t_" + id + ".png");
+            if (bm != null) col = dominantColor(bm);
+        } catch (Throwable ignored) { }
+        tileAccents.put(id, col);
+        return col;
+    }
+
+    /** متوسط البكسلات الملوّنة (مش الغامقة ولا البيضا) في نص الأيقونة، مرفوع الإضاءة عشان يبان. */
+    private static int dominantColor(android.graphics.Bitmap bm) {
+        int w = bm.getWidth(), h = bm.getHeight();
+        long r = 0, g = 0, b = 0;
+        int n = 0;
+        int stepX = Math.max(1, w / 48), stepY = Math.max(1, h / 48);
+        for (int y = h / 5; y < h * 4 / 5; y += stepY) {
+            for (int x = w / 5; x < w * 4 / 5; x += stepX) {
+                int px = bm.getPixel(x, y);
+                if (((px >>> 24) & 255) < 200) continue;
+                int rr = (px >> 16) & 255, gg = (px >> 8) & 255, bb = px & 255;
+                int mx = Math.max(rr, Math.max(gg, bb)), mn = Math.min(rr, Math.min(gg, bb));
+                if (mx < 70) continue;                                   // غامق
+                if (mx == 0 || (mx - mn) / (float) mx < 0.22f) continue;  // رمادي أو أبيض
+                r += rr; g += gg; b += bb; n++;
+            }
+        }
+        if (n == 0) return 0xFF4FA3FF;
+        int cr = (int) (r / n), cg = (int) (g / n), cb = (int) (b / n);
+        int mx = Math.max(cr, Math.max(cg, cb));
+        if (mx < 150 && mx > 0) {
+            float k = 150f / mx;
+            cr = Math.min(255, (int) (cr * k)); cg = Math.min(255, (int) (cg * k)); cb = Math.min(255, (int) (cb * k));
+        }
+        return 0xFF000000 | (cr << 16) | (cg << 8) | cb;
+    }
+
+    private static int withAlpha(int color, int a) { return ((a & 255) << 24) | (color & 0x00FFFFFF); }
+
     /** Elsadek Car: زرار عريض ملوّن (أيقونة واسم) بدل الدايرة. */
     private void dockBar(final int i, String t, int n) {
         float bw = (948 + ex) / (float) n, w = bw - 8, hgt = compactDock ? boardH - dockTop - 16 : 78;
@@ -4311,6 +4356,25 @@ public class Main extends Activity {
             iv.setImageBitmap(asset("ic/t_" + fnId + ".png"));
             iv.setScaleType(ImageView.ScaleType.FIT_XY);
             fb.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            // «روح» الزر: لون مستخرج من الأيقونة نفسها — خلفية داخلية شفافة وحافة، والقاعدة الغامقة زي ما هي
+            final int lvl = prefs.getInt("dock_color", 1);
+            if (lvl > 0) {
+                int accent = tileAccent(fnId);
+                float rad = bh * 0.24f * s;
+                View inner = new View(this);
+                GradientDrawable gi = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                        new int[]{withAlpha(accent, lvl >= 2 ? 0x5E : 0x30), 0x00000000});
+                gi.setCornerRadius(rad);
+                inner.setBackground(gi);
+                fb.addView(inner, new FrameLayout.LayoutParams(-1, -1));
+                View rim = new View(this);
+                GradientDrawable gr = new GradientDrawable();
+                gr.setCornerRadius(rad);
+                gr.setColor(0x00000000);
+                gr.setStroke(Math.max(1, (int) (1.6f * s)), withAlpha(accent, lvl >= 2 ? 0xB0 : 0x5A));
+                rim.setBackground(gr);
+                fb.addView(rim, new FrameLayout.LayoutParams(-1, -1));
+            }
             TextView l = tv(dockName(i), 13f, Color.WHITE, true);
             l.setShadowLayer(3.5f * s, 0, 1.5f * s, 0xF0000000);
             l.setSingleLine(true);
@@ -9457,6 +9521,10 @@ public class Main extends Activity {
         String curPack = prefs.getString("icon_pack", "");
         String curLabel = I18n.t("Ninguno");
         for (String[] pk : packs) if (pk[0].equals(curPack)) curLabel = pk[1];
+        segmented(ic, "لون الأزرار", "لون خفيف من كل أيقونة على شكل توهّج وحافة، والقاعدة الغامقة زي ما هي",
+                new String[]{"بدون", "هادية", "أقوى"}, Math.max(0, Math.min(2, prefs.getInt("dock_color", 1))), new IntCb() { public void on(int i) {
+            prefs.edit().putInt("dock_color", i).apply(); rebuild(); showSettings(settingsCat);
+        }});
         row(ic, "Pack de íconos", packs.isEmpty() ? "Instala uno (los de Nova o ADW sirven) y elígelo aquí" : "Cambia los íconos de la barra y del cajón de apps",
             curLabel, new Runnable() { public void run() {
                 if (packs.isEmpty()) { toast("No hay packs de íconos instalados"); return; }
