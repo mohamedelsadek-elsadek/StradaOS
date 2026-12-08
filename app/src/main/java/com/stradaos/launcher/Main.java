@@ -4249,7 +4249,7 @@ public class Main extends Activity {
 
     /** Elsadek Car: زرار عريض ملوّن (أيقونة واسم) بدل الدايرة. */
     private void dockBar(final int i, String t, int n) {
-        float bw = (948 + ex) / (float) n, w = bw - 10, hgt = compactDock ? boardH - dockTop - 16 : 78;
+        float bw = (948 + ex) / (float) n, w = bw - 8, hgt = compactDock ? boardH - dockTop - 16 : 78;
         float y = compactDock ? dockTop + 8 : dockTop + (boardH - dockTop - hgt) / 2;
         boolean wide = w >= 150;
         final String fnId = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
@@ -4263,14 +4263,14 @@ public class Main extends Activity {
             iv.setImageBitmap(asset("ic/t_" + fnId + ".png"));
             iv.setScaleType(ImageView.ScaleType.FIT_XY);
             fb.addView(iv, new FrameLayout.LayoutParams(-1, -1));
-            TextView l = tv(dockName(i), 12.5f, Color.WHITE, true);
-            l.setShadowLayer(3 * s, 0, 1.5f * s, 0xDD000000);
+            TextView l = tv(dockName(i), 13f, Color.WHITE, true);
+            l.setShadowLayer(3.5f * s, 0, 1.5f * s, 0xF0000000);
             l.setSingleLine(true);
             l.setEllipsize(android.text.TextUtils.TruncateAt.END);
             l.setGravity(Gravity.CENTER);
             FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(-1, -2);
             llp.gravity = Gravity.BOTTOM;
-            llp.bottomMargin = (int) (3 * s);
+            llp.bottomMargin = (int) (13 * s);
             fb.addView(l, llp);
             if (extrasOn()) pressFx(fb);
             b = fb;
@@ -4314,7 +4314,7 @@ public class Main extends Activity {
             lb.addView(l, llp);
             b = lb;
         }
-        place(board, b, 38 + bw * i + 5, y - (bh - hgt) / 2f, w, bh);
+        place(board, b, 38 + bw * i + 4, y - (bh - hgt) / 2f, w, bh);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { runDock(i); }
         });
