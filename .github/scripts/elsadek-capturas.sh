@@ -7,6 +7,7 @@ A=$P/com.stradaos.launcher.Main
 adb wait-for-device
 # como en Egipto: hora de El Cairo y ubicación en El Cairo
 adb root; sleep 3; adb wait-for-device
+adb shell settings put global hide_error_dialogs 1
 adb shell sysctl -w net.ipv6.conf.all.disable_ipv6=1 >/dev/null 2>&1   # la máquina de GitHub no tiene salida IPv6
 adb shell sysctl -w net.ipv6.conf.default.disable_ipv6=1 >/dev/null 2>&1
 adb shell settings put global auto_time_zone 0
@@ -20,6 +21,9 @@ shot() { sleep "$2"; adb exec-out screencap -p > "capturas/$1.png"; }
 adb shell am start -n $A --es prueba saltar; sleep 8
 adb shell am start -n $A --es prueba odo-demo; sleep 2
 adb emu geo fix 31.2358 30.0445; shot 1-inicio 8
+# aviso de velocidad ligero: en ciudad (85 > 80) y en via rapida (125 > 120), antes de abrir dialogos
+adb shell am start -n $A --es prueba velocidad:85; sleep 2; adb exec-out screencap -p > capturas/5-aviso-80.png; sleep 3
+adb shell am start -n $A --es prueba velocidad:125; sleep 2; adb exec-out screencap -p > capturas/5-aviso-120.png; sleep 3
 adb shell am start -n $A --es prueba viaje-demo; shot 2-viaje 5
 adb shell am start -n $A --es prueba oracion; shot 3-oracion 5
 adb shell input keyevent KEYCODE_BACK
@@ -27,9 +31,6 @@ adb shell am start -n $A --es prueba ajustes:1; shot 4-ajustes 6
 # asistente de voz: saludo y aviso de velocidad (el texto queda en el registro como ElsadekVoz)
 adb shell am start -n $A --es prueba saludo; sleep 8
 adb shell am start -n $A --es prueba velocidad; sleep 4
-# aviso de velocidad ligero: en ciudad (85 > 80) y en vía rápida (125 > 120)
-adb shell am start -n $A --es prueba velocidad:85; sleep 2; adb exec-out screencap -p > capturas/5-aviso-80.png; sleep 4
-adb shell am start -n $A --es prueba velocidad:125; sleep 2; adb exec-out screencap -p > capturas/5-aviso-120.png; sleep 1; adb exec-out screencap -p > capturas/5-aviso-120b.png
 adb shell am start -n $A --es prueba mant-demo; sleep 3
 adb shell am start -n $A --es prueba via; sleep 25
 Q='[out:json][timeout:20];way(around:1500,29.9890,31.2110)[highway~"^(motorway|trunk|motorway_link|trunk_link)$"];out tags geom;'
