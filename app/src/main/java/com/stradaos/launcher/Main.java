@@ -4384,7 +4384,7 @@ public class Main extends Activity {
             iv.setScaleType(ImageView.ScaleType.FIT_XY);
             fb.addView(iv, new FrameLayout.LayoutParams(-1, -1));
             // «روح» الزر: لون مستخرج من الأيقونة نفسها — خلفية داخلية شفافة وحافة، والقاعدة الغامقة زي ما هي
-            final int lvl = prefs.getInt("dock_color", 1);
+            final int lvl = prefs.getInt("dock_color", 2);
             if (lvl > 0) {
                 int accent = tileAccent(fnId);
                 float rad = bh * 0.24f * s;
@@ -9549,7 +9549,7 @@ public class Main extends Activity {
         String curLabel = I18n.t("Ninguno");
         for (String[] pk : packs) if (pk[0].equals(curPack)) curLabel = pk[1];
         segmented(ic, "لون الأزرار", "لون خفيف من كل أيقونة على شكل توهّج وحافة، والقاعدة الغامقة زي ما هي",
-                new String[]{"بدون", "هادية", "أقوى"}, Math.max(0, Math.min(2, prefs.getInt("dock_color", 1))), new IntCb() { public void on(int i) {
+                new String[]{"بدون", "هادية", "أقوى"}, Math.max(0, Math.min(2, prefs.getInt("dock_color", 2))), new IntCb() { public void on(int i) {
             prefs.edit().putInt("dock_color", i).apply(); rebuild(); showSettings(settingsCat);
         }});
         row(ic, "Pack de íconos", packs.isEmpty() ? "Instala uno (los de Nova o ADW sirven) y elígelo aquí" : "Cambia los íconos de la barra y del cajón de apps",
