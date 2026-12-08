@@ -108,6 +108,7 @@ adb shell input tap 410 315; shot 21-volver-ubicacion 2.5
 adb shell am start -n $A --es prueba ajustes:2; shot 21-inicio-grande 4
 # pantalla de فحص الكاميرا (diagnóstico de la cámara de reversa)
 adb shell am start -n $A --es prueba camara-diag; shot 25-camara-diag 4
+adb shell input keyevent KEYCODE_BACK; sleep 2   # cerrar el diálogo antes de las fotos del dock
 # color de los azulejos: dos niveles (suave y fuerte) para elegir
 adb shell am start -n $A --es prueba dock-color:1; sleep 4; adb exec-out screencap -p > capturas/26-dock-color-suave.png
 adb shell am start -n $A --es prueba dock-color:2; sleep 4; adb exec-out screencap -p > capturas/26-dock-color-fuerte.png
