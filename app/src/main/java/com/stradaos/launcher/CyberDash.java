@@ -302,6 +302,10 @@ public class CyberDash extends View {
                 lbl = I18n.t("Gasolina"); v = obd && fuel >= 0 ? fuel + "%" : na; fr = fuel / 100f;
                 col = fuel >= 0 && fuel < 15 ? HOT : GREEN;
                 showRange = obd && fuel >= 0 && rangeKm > 0;
+                if (showRange) {   // la autonomía va en el rótulo: «وقود · ≈412 كم», sin apretar el número ni la barra
+                    float rk = mph ? rangeKm * 0.621371f : rangeKm;
+                    lbl = lbl + " · ≈" + I18n.integer(Math.round(rk)) + " " + distUnit;
+                }
             } else {
                 lbl = oilLabel; v = oilText; fr = oilFrac; col = oilColor;
             }
@@ -314,17 +318,10 @@ public class CyberDash extends View {
             fit(lbl, 10 * k, tw - 8 * k);
             c.drawText(lbl, mx, ty + 14 * k, txt);
             txt.setTypeface(bold); txt.setColor(none ? dc(DIM, 0xFF8A93A6) : dc(Color3.WHITE, 0xFF05070C));
-            fit(v, (showRange ? 14.5f : 18) * k, tw - 8 * k);
+            fit(v, 18 * k, tw - 8 * k);
             if (!none && !day) txt.setShadowLayer(5 * k, 0, 0, col);
-            c.drawText(v, mx, ty + (showRange ? 31.5f : 36) * k, txt);
+            c.drawText(v, mx, ty + 36 * k, txt);
             txt.clearShadowLayer();
-            if (showRange) {   // debajo del %: los kilómetros que quedan, calculados con el consumo real del carro
-                float rk = mph ? rangeKm * 0.621371f : rangeKm;
-                txt.setTypeface(Typeface.DEFAULT_BOLD);
-                txt.setColor(dc(0xFFB9F3C9, 0xFF1E6B3A));
-                fit("≈" + I18n.integer(Math.round(rk)) + " " + distUnit, 8.5f * k, tw - 12 * k);
-                c.drawText("≈" + I18n.integer(Math.round(rk)) + " " + distUnit, mx, ty + 43.5f * k, txt);
-            }
             float bx0 = tx + 8 * k, bx1 = tx + tw - 8 * k, by = ty + tilesH - 14 * k;
             stroke.setStrokeWidth(4.5f * k); stroke.setColor(dc(0xFF1A2C52, 0xFFD3DAE6));
             c.drawLine(bx0, by, bx1, by, stroke);
