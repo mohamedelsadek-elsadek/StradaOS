@@ -2094,6 +2094,14 @@ public class Main extends Activity {
                 fr >= 1 ? CyberDash.HOT : fr >= 0.9f ? CyberDash.WARN : CyberDash.GOLD);
         } else cyberDash.setOil(-1, "", "", 0);
         cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
+        cyberDash.setObdMsg(obdMsgText());
+    }
+
+    /** Estado corto de la pieza para las cajas del tablero: vacío = hay datos (o la edición no lleva extras). */
+    private String obdMsgText() {
+        if (!extrasOn() || !prefs.getBoolean("obd_on", true)) return "";
+        if (prefs.getString("obd_mac", "").length() == 0) return I18n.t("Sin conectar");
+        return Obd.connected ? "" : I18n.t("Conectando…");
     }
 
     private TextView oilValTv, oilLblTv;
@@ -6053,6 +6061,7 @@ public class Main extends Activity {
             // con la pieza conectada, la velocidad del tablero cyber es la de la computadora del carro
             if (Obd.connected && Obd.speed >= 0) cyberDash.setSpeed(useMph() ? Obd.speed * 0.621371f : Obd.speed, true);
             cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
+            cyberDash.setObdMsg(obdMsgText());
         }
         if (obdTv == null) return;
         String t;
@@ -6937,6 +6946,8 @@ public class Main extends Activity {
     private void safetyStep(Location l) {
         int hwLim = prefs.getInt("speed_limit", 120), cityLim = prefs.getInt("speed_city", extrasOn() ? 80 : 60);
         float kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0;
+        // con la pieza conectada manda la velocidad de la computadora del carro: es la que marca el tablero
+        if (Obd.connected && Obd.speed >= 0) kmh = Obd.speed;
         long now = SystemClock.elapsedRealtime();
         int road = (hwLim > 0 || cityLim > 0) && (l.getLatitude() != 0 || l.getLongitude() != 0) ? Roads.at(l.getLatitude(), l.getLongitude()) : -1;
         // من غير نت أو الخدمة واقعة: آخر نوع طريق اتعرف في آخر 10 دقايق، وإلا حد الطريق السريع

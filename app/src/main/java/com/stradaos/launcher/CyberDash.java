@@ -40,6 +40,7 @@ public class CyberDash extends View {
     private boolean ok, mph;
     private int rpm = -1, coolant = Integer.MIN_VALUE, fuel = -1;
     private boolean obd;
+    private String obdMsg = "";   // estado cuando la pieza no está conectada («مش متصلة»)
     private boolean tripOn;
     private String tripTime = "0:00", tripDist = "0.0", distUnit = "km";
     private String oilText = "", oilLabel = "";
@@ -73,6 +74,14 @@ public class CyberDash extends View {
     /** Lo que llega de la pieza OBD; connected=false muestra «—». */
     public void setObd(boolean connected, int rpm, int coolant, int fuel) {
         obd = connected; this.rpm = rpm; this.coolant = coolant; this.fuel = fuel;
+        invalidate();
+    }
+
+    /** Texto corto para las cajas cuando no hay datos (p. ej. «مش متصلة»); vacío = «—» de siempre. */
+    public void setObdMsg(String m) {
+        if (m == null) m = "";
+        if (m.equals(obdMsg)) return;
+        obdMsg = m;
         invalidate();
     }
 
@@ -268,22 +277,24 @@ public class CyberDash extends View {
         c.drawText(mph ? "mph" : "km/h", cx, cy + rad * 0.5f, txt);
 
         // ── abajo: cuatro cajas (rpm, temperatura, gasolina, aceite) ──
+        // sin la pieza no se deja «—» a secas: se dice el estado, para distinguir «no conectada» de «sin dato»
+        final String na = obdMsg.length() > 0 ? obdMsg : "—";
         for (int i = 0; i < nTiles; i++) {
             String lbl, v; float fr; int col;
             if (i == 0) {
-                lbl = I18n.t("Revoluciones"); v = obd && rpm >= 0 ? String.valueOf(rpm) : "—"; fr = rpm / 7000f;
+                lbl = I18n.t("Revoluciones"); v = obd && rpm >= 0 ? String.valueOf(rpm) : na; fr = rpm / 7000f;
                 col = rpm > 5500 ? HOT : ORANGE;
             } else if (i == 1) {
                 boolean has = obd && coolant != Integer.MIN_VALUE;
-                lbl = I18n.t("Temperatura"); v = has ? coolant + "°" : "—"; fr = (coolant - 40) / 90f;
+                lbl = I18n.t("Temperatura"); v = has ? coolant + "°" : na; fr = (coolant - 40) / 90f;
                 col = coolant >= 105 ? HOT : coolant >= 100 ? WARN : PINK;
             } else if (i == 2) {
-                lbl = I18n.t("Gasolina"); v = obd && fuel >= 0 ? fuel + "%" : "—"; fr = fuel / 100f;
+                lbl = I18n.t("Gasolina"); v = obd && fuel >= 0 ? fuel + "%" : na; fr = fuel / 100f;
                 col = fuel >= 0 && fuel < 15 ? HOT : GREEN;
             } else {
                 lbl = oilLabel; v = oilText; fr = oilFrac; col = oilColor;
             }
-            boolean none = "—".equals(v);
+            boolean none = !obd && i < 3 || "—".equals(v);
             if (none) fr = 0;
             float tx = pad + i * (tw + tg), mx = tx + tw / 2;
             box3d(tx, ty, tx + tw, ty + tilesH - 4 * k, none ? BLUE : col, 10 * k);
