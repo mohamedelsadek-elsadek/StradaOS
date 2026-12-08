@@ -813,6 +813,7 @@ public class Main extends Activity {
                 else if ("cyber-demo".equals(v) && cyberDash != null) {   // pruebas: números como con la pieza OBD
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;   // que el GPS y el reloj no lo borren
                     cyberDash.setObd(true, 2350, 89, 62);
+                    cyberDash.setRange(412);   // pruebas: autonomía ya aprendida, para ver cómo queda la caja del combustible
                     cyberDash.setSpeed(78, true);
                     cyberDash.setTrip(true, "1:16", "32.6");
                 }
@@ -2095,6 +2096,43 @@ public class Main extends Activity {
         } else cyberDash.setOil(-1, "", "", 0);
         cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
         cyberDash.setObdMsg(obdMsgText());
+        fuelLearn();
+        cyberDash.setRange(fuelRangeKm());
+    }
+
+    /**
+     * Aprende el consumo real de la gasolina: cuántos km hace el carro por cada punto que baja el depósito
+     * (PID 012F). No hace falta saber la capacidad del tanque: se cancela en la cuenta de la autonomía.
+     * Solo cuenta bajadas normales (ni recargas ni saltos raros).
+     */
+    private void fuelLearn() {
+        int f = Obd.fuel;
+        if (!Obd.connected || f < 0 || f > 100) return;
+        float km = odoKm();
+        if (km <= 0) return;
+        float lastKm = prefs.getFloat("fuel_last_km", -1);
+        int lastPct = prefs.getInt("fuel_last_pct", -1);
+        boolean moved = lastPct != f || lastKm < 0 || Math.abs(km - lastKm) > 0.02f;
+        if (!moved) return;
+        if (lastPct >= 0 && lastKm > 0 && km > lastKm) {
+            int d = lastPct - f;
+            float dkm = km - lastKm;
+            if (d > 0 && d <= 20 && dkm > 0.05f && dkm < 60) {   // bajada normal en un tramo corto
+                float lk = Math.min(8000, prefs.getFloat("fuel_learn_km", 0) + dkm);
+                float ld = Math.min(30, prefs.getFloat("fuel_learn_drop", 0) + d / 100f);
+                prefs.edit().putFloat("fuel_learn_km", lk).putFloat("fuel_learn_drop", ld).apply();
+            }
+        }
+        prefs.edit().putInt("fuel_last_pct", f).putFloat("fuel_last_km", km).apply();
+    }
+
+    /** Autonomía estimada en km con lo aprendido; negativo = todavía no hay datos suficientes para mostrarla. */
+    private float fuelRangeKm() {
+        int f = Obd.fuel;
+        if (!Obd.connected || f < 0) return -1;
+        float km = prefs.getFloat("fuel_learn_km", 0), drop = prefs.getFloat("fuel_learn_drop", 0);
+        if (drop < 0.03f || km < 20) return -1;   // menos de 3 puntos de depósito o menos de 20 km: mejor no enseñar nada
+        return (f / 100f) * km / drop;
     }
 
     /** Estado corto de la pieza para las cajas del tablero: vacío = hay datos (o la edición no lleva extras). */
@@ -6062,6 +6100,8 @@ public class Main extends Activity {
             if (Obd.connected && Obd.speed >= 0) cyberDash.setSpeed(useMph() ? Obd.speed * 0.621371f : Obd.speed, true);
             cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
             cyberDash.setObdMsg(obdMsgText());
+            fuelLearn();
+            cyberDash.setRange(fuelRangeKm());
         }
         if (obdTv == null) return;
         String t;

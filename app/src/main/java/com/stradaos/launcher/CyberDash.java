@@ -41,6 +41,7 @@ public class CyberDash extends View {
     private int rpm = -1, coolant = Integer.MIN_VALUE, fuel = -1;
     private boolean obd;
     private String obdMsg = "";   // estado cuando la pieza no está conectada («مش متصلة»)
+    private float rangeKm = -1;     // autonomía estimada (km); <0 = todavía no hay datos para calcularla
     private boolean tripOn;
     private String tripTime = "0:00", tripDist = "0.0", distUnit = "km";
     private String oilText = "", oilLabel = "";
@@ -74,6 +75,13 @@ public class CyberDash extends View {
     /** Lo que llega de la pieza OBD; connected=false muestra «—». */
     public void setObd(boolean connected, int rpm, int coolant, int fuel) {
         obd = connected; this.rpm = rpm; this.coolant = coolant; this.fuel = fuel;
+        invalidate();
+    }
+
+    /** Autonomía estimada de la gasolina, en km; negativo = no se muestra. */
+    public void setRange(float km) {
+        if (Math.abs(km - rangeKm) < 1) return;
+        rangeKm = km;
         invalidate();
     }
 
@@ -279,8 +287,10 @@ public class CyberDash extends View {
         // ── abajo: cuatro cajas (rpm, temperatura, gasolina, aceite) ──
         // sin la pieza no se deja «—» a secas: se dice el estado, para distinguir «no conectada» de «sin dato»
         final String na = obdMsg.length() > 0 ? obdMsg : "—";
+        boolean showRange = false;
         for (int i = 0; i < nTiles; i++) {
             String lbl, v; float fr; int col;
+            showRange = false;
             if (i == 0) {
                 lbl = I18n.t("Revoluciones"); v = obd && rpm >= 0 ? String.valueOf(rpm) : na; fr = rpm / 7000f;
                 col = rpm > 5500 ? HOT : ORANGE;
@@ -291,6 +301,7 @@ public class CyberDash extends View {
             } else if (i == 2) {
                 lbl = I18n.t("Gasolina"); v = obd && fuel >= 0 ? fuel + "%" : na; fr = fuel / 100f;
                 col = fuel >= 0 && fuel < 15 ? HOT : GREEN;
+                showRange = obd && fuel >= 0 && rangeKm > 0;
             } else {
                 lbl = oilLabel; v = oilText; fr = oilFrac; col = oilColor;
             }
@@ -303,10 +314,17 @@ public class CyberDash extends View {
             fit(lbl, 10 * k, tw - 8 * k);
             c.drawText(lbl, mx, ty + 14 * k, txt);
             txt.setTypeface(bold); txt.setColor(none ? dc(DIM, 0xFF8A93A6) : dc(Color3.WHITE, 0xFF05070C));
-            fit(v, 18 * k, tw - 8 * k);
+            fit(v, (showRange ? 15 : 18) * k, tw - 8 * k);
             if (!none && !day) txt.setShadowLayer(5 * k, 0, 0, col);
-            c.drawText(v, mx, ty + 36 * k, txt);
+            c.drawText(v, mx, ty + (showRange ? 33 : 36) * k, txt);
             txt.clearShadowLayer();
+            if (showRange) {   // debajo del %: los kilómetros que quedan, calculados con el consumo real del carro
+                float rk = mph ? rangeKm * 0.621371f : rangeKm;
+                txt.setTypeface(Typeface.DEFAULT_BOLD);
+                txt.setColor(dc(0xFFB9F3C9, 0xFF1E6B3A));
+                fit("≈" + I18n.integer(Math.round(rk)) + " " + distUnit, 8.5f * k, tw - 10 * k);
+                c.drawText("≈" + I18n.integer(Math.round(rk)) + " " + distUnit, mx, ty + 45 * k, txt);
+            }
             float bx0 = tx + 8 * k, bx1 = tx + tw - 8 * k, by = ty + tilesH - 14 * k;
             stroke.setStrokeWidth(4.5f * k); stroke.setColor(dc(0xFF1A2C52, 0xFFD3DAE6));
             c.drawLine(bx0, by, bx1, by, stroke);
