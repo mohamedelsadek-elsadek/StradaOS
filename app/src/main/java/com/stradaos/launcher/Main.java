@@ -4299,14 +4299,41 @@ public class Main extends Activity {
     /** ألوان الأزرار: اللون الغالب في أيقونة كل زر، محسوب مرة واحدة ومتخزّن. */
     private final java.util.Map<String, Integer> tileAccents = new java.util.HashMap<String, Integer>();
 
+    /** لون «روح» كل زر: لون الأيقونة نفسها (مختار بالعين لكل أيقونة، والافتراضي محسوب من الصورة). */
+    private static final java.util.Map<String, Integer> TILE_COLORS = new java.util.HashMap<String, Integer>();
+    static {
+        TILE_COLORS.put("radio", 0xFFFF9A3D);      // برتقالي
+        TILE_COLORS.put("netradio", 0xFFFF9A3D);
+        TILE_COLORS.put("bt", 0xFF4FA3FF);         // أزرق
+        TILE_COLORS.put("cam", 0xFF2FD6C8);        // تركواز
+        TILE_COLORS.put("music", 0xFFA855F7);      // بنفسجي (أنغامي)
+        TILE_COLORS.put("nav", 0xFFFF5B5B);        // أحمر (إبرة البوصلة)
+        TILE_COLORS.put("nav_home", 0xFF34D399);
+        TILE_COLORS.put("nav_work", 0xFF38BDF8);
+        TILE_COLORS.put("aa", 0xFF34D399);         // أخضر (أندرويد أوتو)
+        TILE_COLORS.put("carplay", 0xFF7DD3FC);
+        TILE_COLORS.put("web", 0xFF3B82F6);
+        TILE_COLORS.put("files", 0xFFFBBF24);      // كهرماني
+        TILE_COLORS.put("phone", 0xFF22C55E);      // أخضر
+        TILE_COLORS.put("split", 0xFF60A5FA);
+        TILE_COLORS.put("video", 0xFFEF4444);      // أحمر يوتيوب
+        TILE_COLORS.put("settings", 0xFF94A3B8);
+        TILE_COLORS.put("apps", 0xFFA78BFA);
+    }
+
     private int tileAccent(String id) {
         Integer c = tileAccents.get(id);
         if (c != null) return c;
-        int col = 0xFF4FA3FF;
-        try {
-            android.graphics.Bitmap bm = asset("ic/t_" + id + ".png");
-            if (bm != null) col = dominantColor(bm);
-        } catch (Throwable ignored) { }
+        Integer fixed = TILE_COLORS.get(id);
+        int col;
+        if (fixed != null) col = fixed;
+        else {
+            col = 0xFF4FA3FF;
+            try {
+                android.graphics.Bitmap bm = asset("ic/t_" + id + ".png");
+                if (bm != null) col = dominantColor(bm);
+            } catch (Throwable ignored) { }
+        }
         tileAccents.put(id, col);
         return col;
     }
@@ -4363,7 +4390,7 @@ public class Main extends Activity {
                 float rad = bh * 0.24f * s;
                 View inner = new View(this);
                 GradientDrawable gi = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                        new int[]{withAlpha(accent, lvl >= 2 ? 0x5E : 0x30), 0x00000000});
+                        new int[]{withAlpha(accent, lvl >= 2 ? 0x8A : 0x3C), 0x00000000});
                 gi.setCornerRadius(rad);
                 inner.setBackground(gi);
                 fb.addView(inner, new FrameLayout.LayoutParams(-1, -1));
@@ -4371,7 +4398,7 @@ public class Main extends Activity {
                 GradientDrawable gr = new GradientDrawable();
                 gr.setCornerRadius(rad);
                 gr.setColor(0x00000000);
-                gr.setStroke(Math.max(1, (int) (1.6f * s)), withAlpha(accent, lvl >= 2 ? 0xB0 : 0x5A));
+                gr.setStroke(Math.max(1, (int) ((lvl >= 2 ? 2.2f : 1.6f) * s)), withAlpha(accent, lvl >= 2 ? 0xD8 : 0x66));
                 rim.setBackground(gr);
                 fb.addView(rim, new FrameLayout.LayoutParams(-1, -1));
             }
