@@ -4252,43 +4252,63 @@ public class Main extends Activity {
         float bw = (948 + ex) / (float) n, w = bw - 10, hgt = compactDock ? boardH - dockTop - 16 : 78;
         float y = compactDock ? dockTop + 8 : dockTop + (boardH - dockTop - hgt) / 2;
         boolean wide = w >= 150;
+        final String fnId = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
+        boolean tile = !t.startsWith("app:") && hasTile(fnId);
         LinearLayout b = new LinearLayout(this);
-        b.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        b.setGravity(Gravity.CENTER);
-        int col = DOCK_COLORS[i % DOCK_COLORS.length];
-        int light = 0xFF000000 | (Math.min(255, ((col >> 16) & 255) + 40) << 16) | (Math.min(255, ((col >> 8) & 255) + 40) << 8) | Math.min(255, (col & 255) + 40);
-        if (extrasOn()) {
-            b.setBackground(bar3d(col, 16 * s));
-            b.setPadding((int) (6 * s), (int) (2 * s), (int) (6 * s), (int) (8 * s));
-            pressFx(b);
+        if (tile) {
+            // Azulejo 3D (Elsadek Car): manda la imagen, sin barra de color ni filtro; el nombre va debajo.
+            b.setOrientation(LinearLayout.VERTICAL);
+            b.setGravity(Gravity.CENTER);
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(asset("ic/t_" + fnId + ".png"));
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            int isz = (int) ((hgt - 20 * s) * 0.99f);
+            b.addView(iv, new LinearLayout.LayoutParams(isz, isz));
+            TextView l = tv(dockName(i), 12, Color.WHITE, true);
+            l.setShadowLayer(3 * s, 0, 1.5f * s, 0xCC000000);
+            l.setSingleLine(true);
+            l.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            l.setGravity(Gravity.CENTER);
+            b.addView(l, new LinearLayout.LayoutParams(-2, -2));
+            if (extrasOn()) pressFx(b);
         } else {
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{light, col});
-            g.setCornerRadius(16 * s);
-            g.setStroke(Math.max(1, (int) s), 0x33FFFFFF);
-            b.setBackground(g);
-            b.setPadding((int) (6 * s), (int) (4 * s), (int) (6 * s), (int) (4 * s));
+            b.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            b.setGravity(Gravity.CENTER);
+            int col = DOCK_COLORS[i % DOCK_COLORS.length];
+            int light = 0xFF000000 | (Math.min(255, ((col >> 16) & 255) + 40) << 16) | (Math.min(255, ((col >> 8) & 255) + 40) << 8) | Math.min(255, (col & 255) + 40);
+            if (extrasOn()) {
+                b.setBackground(bar3d(col, 16 * s));
+                b.setPadding((int) (6 * s), (int) (2 * s), (int) (6 * s), (int) (8 * s));
+                pressFx(b);
+            } else {
+                GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{light, col});
+                g.setCornerRadius(16 * s);
+                g.setStroke(Math.max(1, (int) s), 0x33FFFFFF);
+                b.setBackground(g);
+                b.setPadding((int) (6 * s), (int) (4 * s), (int) (6 * s), (int) (4 * s));
+            }
+            Drawable appIc = t.startsWith("app:") ? appIcon(t.substring(4)) : null;
+            ImageView iv = new ImageView(this);
+            if (appIc != null) iv.setImageDrawable(appIc);
+            else {
+                iv.setImageBitmap(asset("ic/" + dockFn(fnId)[2] + ".png"));
+                iv.setColorFilter(Color.WHITE);
+            }
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            int isz = (int) ((wide ? 28 : 30) * s);
+            b.addView(iv, new LinearLayout.LayoutParams(isz, isz));
+            TextView l = tv(dockName(i), wide ? 15 : 13, Color.WHITE, true);
+            if (extrasOn()) {   // letras e ícono con sombrita: se leen sobre cualquier color
+                l.setShadowLayer(3 * s, 0, 1.5f * s, 0x99000000);
+                if (android.os.Build.VERSION.SDK_INT >= 21) iv.setElevation(3 * s);
+            }
+            l.setSingleLine(true);
+            l.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            l.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
+            if (wide) llp.leftMargin = (int) (8 * s); else llp.topMargin = (int) (3 * s);
+            b.addView(l, llp);
         }
-        Drawable appIc = t.startsWith("app:") ? appIcon(t.substring(4)) : null;
-        ImageView iv = new ImageView(this);
-        if (appIc != null) iv.setImageDrawable(appIc);
-        else {
-            iv.setImageBitmap(asset("ic/" + dockFn(t.startsWith("fn:") ? t.substring(3) : dockDefault(i))[2] + ".png"));
-            iv.setColorFilter(Color.WHITE);
-        }
-        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        int isz = (int) ((wide ? 28 : 30) * s);
-        b.addView(iv, new LinearLayout.LayoutParams(isz, isz));
-        TextView l = tv(dockName(i), wide ? 15 : 13, Color.WHITE, true);
-        if (extrasOn()) {   // letras e ícono con sombrita: se leen sobre cualquier color
-            l.setShadowLayer(3 * s, 0, 1.5f * s, 0x99000000);
-            if (android.os.Build.VERSION.SDK_INT >= 21) iv.setElevation(3 * s);
-        }
-        l.setSingleLine(true);
-        l.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        l.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
-        if (wide) llp.leftMargin = (int) (8 * s); else llp.topMargin = (int) (3 * s);
-        b.addView(l, llp);
         place(board, b, 38 + bw * i + 5, y, w, hgt);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { runDock(i); }
