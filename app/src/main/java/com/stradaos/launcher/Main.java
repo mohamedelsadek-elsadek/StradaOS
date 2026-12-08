@@ -922,6 +922,7 @@ public class Main extends Activity {
                 else if ("diag-mapa".equals(v)) showMapDiag();
                 else if ("clima".equals(v)) showWeatherDetail();
                 else if ("clima-ya".equals(v)) refreshWeatherNow();   // capturas: reintenta el clima ahora mismo
+                else if ("camara-diag".equals(v)) camDiag();          // capturas: pantalla de fحص الكاميرا
                 else if (v.startsWith("vel:")) { float kv = Float.parseFloat(v.substring(4)); setGps(true, kv); }
                 else if (v.startsWith("pack:")) { prefs.edit().putString("icon_pack", v.substring(5)).putString("dock_style", "apps").apply(); rebuild(); }
                 else if ("demo-aceite".equals(v)) {
@@ -6145,6 +6146,180 @@ public class Main extends Activity {
         }
     }
 
+    // ───────────────────────── فحص الكاميرا الخلفية ─────────────────────────
+
+    private final java.util.List<String> camRxLog = new java.util.ArrayList<String>();
+    private BroadcastReceiver camRx;
+
+    private static String hora(long ms) {
+        return new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date(ms));
+    }
+
+    /**
+     * فحص الكاميرا الخلفية: حقائق من العربية نفسها بدل التخمين — هل أندرويد شايف كاميرا وبأي ID،
+     * إيه تطبيقات الكاميرا/الرجوع اللي في الشاشة، وإيه اللي بيطلع قدام وقت الرجوع.
+     */
+    private void camDiag() {
+        if (camRx == null) {
+            camRx = new BroadcastReceiver() {
+                public void onReceive(Context c, Intent i) {
+                    camRxLog.add(hora(System.currentTimeMillis()) + "  " + i.getAction());
+                    while (camRxLog.size() > 20) camRxLog.remove(0);
+                }
+            };
+            String[] acts = {"android.intent.action.REVERSE", "com.android.action.REVERSE", "com.microntek.reverse",
+                    "android.intent.action.BACKCAR", "com.mcu.reverse", "com.stradaos.REVERSE",
+                    "android.intent.action.REVERSING", "com.av.in.reverse", "android.intent.action.CAMERA_BUTTON"};
+            for (String a : acts) { try { registerReceiver(camRx, new IntentFilter(a)); } catch (Throwable ignored) { } }
+        }
+        final TextView t = tv("", 12, TEXT, false);
+        t.setSingleLine(false);
+        t.setEllipsize(null);
+        t.setTypeface(Typeface.MONOSPACE);
+        t.setPadding((int) (14 * s), (int) (10 * s), (int) (14 * s), (int) (10 * s));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(t);
+        final String[] last = {""};
+        final AlertDialog d = new TB(this, dlg()).setTitle("فحص الكاميرا").setView(sv)
+                .setPositiveButton("حفظ في ملف", new DialogInterface.OnClickListener() { public void onClick(DialogInterface dd, int w) {
+                    String path = saveCamReport(last[0]);
+                    toast(path == null ? "مش عارف أحفظ الملف" : "اتحفظ: " + path);
+                    if (path != null) { last[0] = last[0] + "\nالملف: " + path; t.setText(last[0]); }
+                }})
+                .setNeutralButton("إذن الكاميرا", new DialogInterface.OnClickListener() { public void onClick(DialogInterface dd, int w) {
+                    try {
+                        if (android.os.Build.VERSION.SDK_INT < 23) { toast("الشاشة دي مش محتاجة إذن"); return; }
+                        if (checkSelfPermission("android.permission.CAMERA") != PackageManager.PERMISSION_GRANTED)
+                            requestPermissions(new String[]{"android.permission.CAMERA"}, 77);
+                        else toast("الإذن ممنوح أصلاً");
+                    } catch (Throwable e) { toast("مش عارف يطلب الإذن"); }
+                }})
+                .setNegativeButton("Cerrar", null).create();
+        final Runnable tick = new Runnable() { public void run() {
+            if (!d.isShowing()) return;
+            last[0] = camReport();
+            t.setText(last[0]);
+            h.postDelayed(this, 1500);
+        }};
+        d.setOnDismissListener(new DialogInterface.OnDismissListener() { public void onDismiss(DialogInterface dd) {
+            try { if (camRx != null) unregisterReceiver(camRx); } catch (Throwable ignored) { }
+            camRx = null;
+        }});
+        d.show();
+        h.post(tick);
+    }
+
+    private String camReport() {
+        StringBuilder b = new StringBuilder();
+        b.append("الشاشة: ").append(android.os.Build.MANUFACTURER).append(" / ").append(android.os.Build.MODEL)
+                .append(" / ").append(android.os.Build.DEVICE).append('\n');
+        b.append("أندرويد: ").append(android.os.Build.VERSION.RELEASE).append(" (API ").append(android.os.Build.VERSION.SDK_INT).append(")\n\n");
+
+        b.append("١) كاميرات أندرويد:\n");
+        boolean camOk = android.os.Build.VERSION.SDK_INT < 23;   // قبل أندرويد 6 الإذن بيبقى وقت التثبيت
+        try { if (android.os.Build.VERSION.SDK_INT >= 23) camOk = checkSelfPermission("android.permission.CAMERA") == PackageManager.PERMISSION_GRANTED; } catch (Throwable ignored) { }
+        b.append("   إذن الكاميرا: ").append(camOk ? "ممنوح" : "مرفوض (اضغط «إذن الكاميرا» تحت)").append('\n');
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 21) throw new Exception("أندرويد أقدم من 5: مفيش Camera2، بنشوف التطبيقات بس");
+            android.hardware.camera2.CameraManager cm = (android.hardware.camera2.CameraManager) getSystemService(Context.CAMERA_SERVICE);
+            String[] ids = cm == null ? null : cm.getCameraIdList();
+            if (ids == null || ids.length == 0) b.append("   ما فيش ولا كاميرا شايفها أندرويد\n");
+            else for (String id : ids) {
+                StringBuilder s2 = new StringBuilder("   id=").append(id);
+                try {
+                    android.hardware.camera2.CameraCharacteristics ch = cm.getCameraCharacteristics(id);
+                    Integer f = ch.get(android.hardware.camera2.CameraCharacteristics.LENS_FACING);
+                    Integer lv = ch.get(android.hardware.camera2.CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL);
+                    s2.append("  اتجاه=").append(f == null ? "?" : f == 0 ? "خلفية" : f == 1 ? "أمامية" : f == 2 ? "خارجية (USB)" : String.valueOf(f));
+                    s2.append("  مستوى=").append(lv == null ? "?" : String.valueOf(lv));
+                    if (camOk) {
+                        try {
+                            cm.openCamera(id, new android.hardware.camera2.CameraDevice.StateCallback() {
+                                public void onOpened(android.hardware.camera2.CameraDevice cd) { try { cd.close(); } catch (Throwable ignored) { } }
+                                public void onDisconnected(android.hardware.camera2.CameraDevice cd) { try { cd.close(); } catch (Throwable ignored) { } }
+                                public void onError(android.hardware.camera2.CameraDevice cd, int err) { try { cd.close(); } catch (Throwable ignored) { } }
+                            }, h);
+                            s2.append("  بتفتح=جاري التجربة");
+                        } catch (Throwable e) { s2.append("  بتفتح=لأ (").append(e.getClass().getSimpleName()).append(")"); }
+                    }
+                } catch (Throwable e) { s2.append("  (خصائصها مش مقروءة: ").append(e.getClass().getSimpleName()).append(")"); }
+                b.append(s2).append('\n');
+            }
+        } catch (Throwable e) { b.append("   الخطأ: ").append(e).append('\n'); }
+        b.append('\n');
+
+        b.append("٢) تطبيقات الكاميرا/الرجوع في الشاشة:\n");
+        try {
+            PackageManager pm = getPackageManager();
+            int n = 0;
+            for (android.content.pm.ApplicationInfo ai : pm.getInstalledApplications(0)) {
+                String lab = String.valueOf(pm.getApplicationLabel(ai));
+                String key = (ai.packageName + " " + lab).toLowerCase(java.util.Locale.US);
+                if (!key.matches(".*(avin|camera|camara|dvr|backcar|reverse|reversa|recorder|dashcam|كاميرا|رجوع).*")) continue;
+                if (ai.packageName.equals(getPackageName())) continue;
+                n++;
+                b.append("   ").append(ai.packageName).append(" | ").append(lab)
+                        .append((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 ? " [نظام]" : " [مثبّت]");
+                Intent li = pm.getLaunchIntentForPackage(ai.packageName);
+                b.append(li == null || li.getComponent() == null ? " | مفيش واجهة" : " | " + li.getComponent().flattenToShortString()).append('\n');
+            }
+            if (n == 0) b.append("   ما فيش ولا واحد\n");
+        } catch (Throwable e) { b.append("   الخطأ: ").append(e).append('\n'); }
+        b.append('\n');
+
+        b.append("٣) آخر التطبيقات اللي طلعت قدام (5 دقايق):\n");
+        b.append(usageTail(5 * 60000L));
+        b.append("   اللي قدام دلوقتي: ").append(String.valueOf(topPackage())).append("\n\n");
+
+        b.append("٤) بثّات الرجوع اللي وصلت:\n");
+        if (camRxLog.isEmpty()) b.append("   مفيش — يعني الشاشة بتحوّل على الكاميرا من غير ما تقول لأندرويد\n");
+        else for (String x : camRxLog) b.append("   ").append(x).append('\n');
+        return b.toString();
+    }
+
+    /** آخر التطبيقات اللي طلعت قدام من سجل الاستخدام (محتاج إذن «الوصول للاستخدام»). */
+    private String usageTail(long ms) {
+        StringBuilder b = new StringBuilder();
+        try {
+            if (android.os.Build.VERSION.SDK_INT < 21) return "   الشاشة أقدم من أندرويد 5: مفيش سجل استخدام\n";
+            android.app.usage.UsageStatsManager us = (android.app.usage.UsageStatsManager) getSystemService("usagestats");
+            if (us == null) return "   مفيش خدمة استخدام في الشاشة دي\n";
+            long now = System.currentTimeMillis();
+            android.app.usage.UsageEvents ev = us.queryEvents(now - ms, now);
+            android.app.usage.UsageEvents.Event e = new android.app.usage.UsageEvents.Event();
+            java.util.List<String> lines = new java.util.ArrayList<String>();
+            String lastP = "";
+            while (ev != null && ev.hasNextEvent()) {
+                ev.getNextEvent(e);
+                int ty = e.getEventType();
+                boolean fg = ty == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND
+                        || (android.os.Build.VERSION.SDK_INT >= 29 && ty == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED);
+                if (!fg) continue;
+                String pn = e.getPackageName();
+                if (pn == null || pn.equals(lastP)) continue;
+                lastP = pn;
+                lines.add("   " + hora(e.getTimeStamp()) + "  " + pn);
+                if (lines.size() > 25) lines.remove(0);
+            }
+            if (lines.isEmpty()) b.append("   مفيش — غالبًا محتاج إذن «الوصول للاستخدام» (إعدادات أندرويد ← التطبيقات ← وصول خاص ← الوصول للاستخدام)\n");
+            for (String l : lines) b.append(l).append('\n');
+        } catch (Throwable e) { b.append("   الخطأ: ").append(e).append('\n'); }
+        return b.toString();
+    }
+
+    private String saveCamReport(String txt) {
+        try {
+            java.io.File dir = getExternalFilesDir(null);
+            if (dir == null) dir = getFilesDir();
+            java.io.File f = new java.io.File(dir, "camara.txt");
+            java.io.FileOutputStream o = new java.io.FileOutputStream(f);
+            o.write(txt.getBytes("UTF-8"));
+            o.close();
+            Extras.diag(prefs, "فحص الكاميرا اتحفظ: " + f.getAbsolutePath());
+            return f.getAbsolutePath();
+        } catch (Throwable e) { return null; }
+    }
+
     private void obdSay(String voice, String diag) {
         Voice.init(this);
         Voice.say(voice);
@@ -9321,6 +9496,9 @@ public class Main extends Activity {
                 row(ob, "اختبار القطعة", Obd.status, null, new Runnable() { public void run() { obdTest(); } });
                 row(ob, "افحص أعطال الموتور (Check Engine)", "بيقرا الأعطال المتسجلة في كمبيوتر العربية ويقولها بالعربي", null, new Runnable() { public void run() { obdDtc(); } });
             }
+            LinearLayout cm = section(body, "الكاميرا الخلفية");
+            row(cm, "فحص الكاميرا", "افتحه وارجع بالعربية مرة واحدة: بيقول إذا كانت الشاشة شايفة كاميرا، وإيه التطبيق اللي بيطلع قدام وقت الرجوع",
+                null, new Runnable() { public void run() { camDiag(); } });
             LinearLayout fk = section(body, "مفاتيح الفريم والطارة");
             row(fk, FrameKeys.running ? "خدمة المفاتيح شغالة ✓" : "شغّل خدمة المفاتيح",
                 FrameKeys.running ? "الزراير بتشتغل حتى والخرايط أو أنغامي قدام" : "مرة واحدة: إعدادات أندرويد ← إمكانية الوصول (Accessibility) ← «مفاتيح الفريم والطارة» ← تشغيل. من غيرها الزراير بتشتغل بس والشاشة الرئيسية قدام",

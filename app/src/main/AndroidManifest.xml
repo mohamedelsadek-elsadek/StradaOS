@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
     <uses-permission android:name="android.permission.BLUETOOTH"/>
+    <!-- فحص الكاميرا الخلفية: قائمة كاميرات أندرويد ومحاولة فتحها، وسجل التطبيقات اللي طلعت قدام -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <!-- 2.17: íconos de Wi-Fi y Bluetooth en la barra de arriba (ver el estado y encenderlos o apagarlos) -->
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>

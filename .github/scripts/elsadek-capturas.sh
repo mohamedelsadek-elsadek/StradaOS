@@ -106,6 +106,8 @@ adb shell am start -n $A --es prueba inicio; sleep 3
 adb shell input swipe 760 260 560 330 600; shot 21-movido 1.5
 adb shell input tap 410 315; shot 21-volver-ubicacion 2.5
 adb shell am start -n $A --es prueba ajustes:2; shot 21-inicio-grande 4
+# pantalla de فحص الكاميرا (diagnóstico de la cámara de reversa)
+adb shell am start -n $A --es prueba camara-diag; shot 25-camara-diag 4
 adb shell am start -n $A --es prueba inicio; sleep 2
 # 6) video dentro de la tarjeta del mapa (YouTube) y la tapa de seguridad andando
 adb shell am start -n $A --es prueba video-yt; shot 22-video-youtube 14
