@@ -4254,40 +4254,42 @@ public class Main extends Activity {
         boolean wide = w >= 150;
         final String fnId = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
         boolean tile = !t.startsWith("app:") && hasTile(fnId);
-        // el azulejo 3D necesita más alto que la barra de color: crece hacia arriba, sin mover la fila
-        float bh = tile ? (compactDock ? hgt : 100) : hgt;
-        LinearLayout b = new LinearLayout(this);
+        // Azulejo 3D (Elsadek Car): llena todo el hueco del botón, con el nombre encima del azulejo abajo.
+        float bh = tile ? Math.min(w, boardH - dockTop - 6) : hgt;
+        ViewGroup b;
         if (tile) {
-            // Azulejo 3D (Elsadek Car): manda la imagen, sin barra de color ni filtro; el nombre va debajo.
-            b.setOrientation(LinearLayout.VERTICAL);
-            b.setGravity(Gravity.CENTER);
+            FrameLayout fb = new FrameLayout(this);
             ImageView iv = new ImageView(this);
             iv.setImageBitmap(asset("ic/t_" + fnId + ".png"));
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            int isz = (int) ((bh - 18 * s) * 0.99f);
-            b.addView(iv, new LinearLayout.LayoutParams(isz, isz));
+            iv.setScaleType(ImageView.ScaleType.FIT_XY);
+            fb.addView(iv, new FrameLayout.LayoutParams(-1, -1));
             TextView l = tv(dockName(i), 12.5f, Color.WHITE, true);
-            l.setShadowLayer(3 * s, 0, 1.5f * s, 0xCC000000);
+            l.setShadowLayer(3 * s, 0, 1.5f * s, 0xDD000000);
             l.setSingleLine(true);
             l.setEllipsize(android.text.TextUtils.TruncateAt.END);
             l.setGravity(Gravity.CENTER);
-            b.addView(l, new LinearLayout.LayoutParams(-2, -2));
-            if (extrasOn()) pressFx(b);
+            FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(-1, -2);
+            llp.gravity = Gravity.BOTTOM;
+            llp.bottomMargin = (int) (3 * s);
+            fb.addView(l, llp);
+            if (extrasOn()) pressFx(fb);
+            b = fb;
         } else {
-            b.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-            b.setGravity(Gravity.CENTER);
+            LinearLayout lb = new LinearLayout(this);
+            lb.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            lb.setGravity(Gravity.CENTER);
             int col = DOCK_COLORS[i % DOCK_COLORS.length];
             int light = 0xFF000000 | (Math.min(255, ((col >> 16) & 255) + 40) << 16) | (Math.min(255, ((col >> 8) & 255) + 40) << 8) | Math.min(255, (col & 255) + 40);
             if (extrasOn()) {
-                b.setBackground(bar3d(col, 16 * s));
-                b.setPadding((int) (6 * s), (int) (2 * s), (int) (6 * s), (int) (8 * s));
-                pressFx(b);
+                lb.setBackground(bar3d(col, 16 * s));
+                lb.setPadding((int) (6 * s), (int) (2 * s), (int) (6 * s), (int) (8 * s));
+                pressFx(lb);
             } else {
                 GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{light, col});
                 g.setCornerRadius(16 * s);
                 g.setStroke(Math.max(1, (int) s), 0x33FFFFFF);
-                b.setBackground(g);
-                b.setPadding((int) (6 * s), (int) (4 * s), (int) (6 * s), (int) (4 * s));
+                lb.setBackground(g);
+                lb.setPadding((int) (6 * s), (int) (4 * s), (int) (6 * s), (int) (4 * s));
             }
             Drawable appIc = t.startsWith("app:") ? appIcon(t.substring(4)) : null;
             ImageView iv = new ImageView(this);
@@ -4298,7 +4300,7 @@ public class Main extends Activity {
             }
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             int isz = (int) ((wide ? 28 : 30) * s);
-            b.addView(iv, new LinearLayout.LayoutParams(isz, isz));
+            lb.addView(iv, new LinearLayout.LayoutParams(isz, isz));
             TextView l = tv(dockName(i), wide ? 15 : 13, Color.WHITE, true);
             if (extrasOn()) {   // letras e ícono con sombrita: se leen sobre cualquier color
                 l.setShadowLayer(3 * s, 0, 1.5f * s, 0x99000000);
@@ -4309,7 +4311,8 @@ public class Main extends Activity {
             l.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-2, -2);
             if (wide) llp.leftMargin = (int) (8 * s); else llp.topMargin = (int) (3 * s);
-            b.addView(l, llp);
+            lb.addView(l, llp);
+            b = lb;
         }
         place(board, b, 38 + bw * i + 5, y - (bh - hgt) / 2f, w, bh);
         b.setOnClickListener(new View.OnClickListener() {
