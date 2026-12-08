@@ -227,6 +227,10 @@ public class Main extends Activity {
             if ("dark".equals(prefs.getString("theme", "dark"))) e.putString("theme", "auto").putBoolean("auto_sun", true);
             e.apply();
         }
+        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init6", false)) {
+            // 2.23.0.82: la barra de azulejos es la que Mohamed tiene que ver; se activa una vez sin tocar sus apps del dock
+            prefs.edit().putBoolean("elsadek_init6", true).putString("dock_style", "bar").apply();
+        }
         if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init5", false)) {
             // 2.23.0.81: Mohamed eligió «fuerte»; lo aplicamos una vez también a quien tenía guardado el valor viejo (suave)
             prefs.edit().putBoolean("elsadek_init5", true).putInt("dock_color", 2).apply();
@@ -927,6 +931,27 @@ public class Main extends Activity {
                 else if ("clima".equals(v)) showWeatherDetail();
                 else if ("clima-ya".equals(v)) refreshWeatherNow();   // capturas: reintenta el clima ahora mismo
                 else if ("camara-diag".equals(v)) camDiag();          // capturas: pantalla de فحص الكاميرا
+                else if ("dock-mix".equals(v)) {   // capturas: barra como la de Mohamed, con accesos directos a apps mezclados
+                    String[] pk = {"com.google.android.youtube", "com.android.chrome", "com.google.android.apps.photos"};
+                    SharedPreferences.Editor e = prefs.edit().putString("dock_style", "bar").putInt("dock_count", 7);
+                    String[] base = {"fn:radio", "fn:netradio", null, null, null, "fn:settings", "fn:apps"};
+                    for (int k = 0; k < base.length; k++) {
+                        String val = base[k];
+                        if (val == null) {
+                            try {
+                                Intent li = getPackageManager().getLaunchIntentForPackage(pk[k - 2]);
+                                if (li != null && li.getComponent() != null) val = "app:" + li.getComponent().flattenToString();
+                            } catch (Throwable ignored) { }
+                        }
+                        if (val != null) e.putString("dock_" + k, val);
+                    }
+                    e.apply(); rebuild();
+                }
+                else if ("dock-mix-off".equals(v)) {
+                    SharedPreferences.Editor e = prefs.edit().putString("dock_style", "bar").remove("dock_count");
+                    for (int k = 0; k < 10; k++) e.remove("dock_" + k);
+                    e.apply(); rebuild();
+                }
                 else if (v.startsWith("dock-color:")) { prefs.edit().putInt("dock_color", Integer.parseInt(v.substring(11))).apply(); rebuild(); }   // capturas: nivel de color de los azulejos
                 else if (v.startsWith("vel:")) { float kv = Float.parseFloat(v.substring(4)); setGps(true, kv); }
                 else if (v.startsWith("pack:")) { prefs.edit().putString("icon_pack", v.substring(5)).putString("dock_style", "apps").apply(); rebuild(); }
@@ -4342,6 +4367,26 @@ public class Main extends Activity {
         return col;
     }
 
+    /** Color «alma» de un acceso directo: el dominante del icono real de la app. */
+    private int appAccent(String component) {
+        String key = "app:" + component;
+        Integer c = tileAccents.get(key);
+        if (c != null) return c;
+        int col = 0xFF7DD3FC;
+        try {
+            Drawable d = appIcon(component);
+            if (d != null) {
+                android.graphics.Bitmap bm = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888);
+                android.graphics.Canvas cv = new android.graphics.Canvas(bm);
+                d.setBounds(0, 0, 64, 64);
+                d.draw(cv);
+                col = dominantColor(bm);
+            }
+        } catch (Throwable ignored) { }
+        tileAccents.put(key, col);
+        return col;
+    }
+
     /** متوسط البكسلات الملوّنة (مش الغامقة ولا البيضا) في نص الأيقونة، مرفوع الإضاءة عشان يبان. */
     private static int dominantColor(android.graphics.Bitmap bm) {
         int w = bm.getWidth(), h = bm.getHeight();
@@ -4377,20 +4422,37 @@ public class Main extends Activity {
         float y = compactDock ? dockTop + 8 : dockTop + (boardH - dockTop - hgt) / 2;
         boolean wide = w >= 150;
         final String fnId = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
-        boolean tile = !t.startsWith("app:") && hasTile(fnId);
+        final boolean appShortcut = t.startsWith("app:");
+        boolean tile = !appShortcut && hasTile(fnId);
         // Azulejo 3D (Elsadek Car): llena todo el hueco del botón, con el nombre encima del azulejo abajo.
-        float bh = tile ? Math.min(w, boardH - dockTop - 6) : hgt;
+        // Los accesos directos a apps usan el mismo azulejo, con el icono real de la app dentro.
+        float bh = (tile || appShortcut) ? Math.min(w, boardH - dockTop - 6) : hgt;
         ViewGroup b;
-        if (tile) {
+        if (tile || appShortcut) {
             FrameLayout fb = new FrameLayout(this);
-            ImageView iv = new ImageView(this);
-            iv.setImageBitmap(asset("ic/t_" + fnId + ".png"));
-            iv.setScaleType(ImageView.ScaleType.FIT_XY);
-            fb.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            if (tile) {
+                ImageView iv = new ImageView(this);
+                iv.setImageBitmap(asset("ic/t_" + fnId + ".png"));
+                iv.setScaleType(ImageView.ScaleType.FIT_XY);
+                fb.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            } else {
+                GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2B3448, 0xFF0D1118});
+                base.setCornerRadius(bh * 0.24f * s);
+                base.setStroke(Math.max(1, (int) (1.2f * s)), 0x33FFFFFF);
+                fb.setBackground(base);
+                ImageView iv = new ImageView(this);
+                iv.setImageDrawable(appIcon(t.substring(4)));
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                int isz = (int) (bh * 0.46f);
+                FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(isz, isz);
+                ilp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+                ilp.topMargin = (int) (bh * 0.12f);
+                fb.addView(iv, ilp);
+            }
             // «روح» الزر: لون مستخرج من الأيقونة نفسها — خلفية داخلية شفافة وحافة، والقاعدة الغامقة زي ما هي
             final int lvl = prefs.getInt("dock_color", 2);
             if (lvl > 0) {
-                int accent = tileAccent(fnId);
+                int accent = tile ? tileAccent(fnId) : appAccent(t.substring(4));
                 float rad = bh * 0.24f * s;
                 View inner = new View(this);
                 GradientDrawable gi = lvl >= 2

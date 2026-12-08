@@ -113,6 +113,10 @@ adb shell input keyevent KEYCODE_BACK; sleep 2   # cerrar el diálogo antes de l
 adb shell am start -n $A --es prueba dock-color:1; sleep 4; adb exec-out screencap -p > capturas/26-dock-color-suave.png
 adb shell am start -n $A --es prueba dock-color:2; sleep 4; adb exec-out screencap -p > capturas/26-dock-color-fuerte.png
 adb shell am start -n $A --es prueba dock-color:0; sleep 3; adb exec-out screencap -p > capturas/26-dock-color-sin.png
+# barra como la de Mohamed: azulejos de funciones mezclados con accesos directos a apps
+adb shell am start -n $A --es prueba dock-mix; sleep 3
+adb shell am start -n $A --es prueba dock-color:2; sleep 4; adb exec-out screencap -p > capturas/29-dock-mix.png
+adb shell am start -n $A --es prueba dock-mix-off; sleep 2
 adb shell am start -n $A --es prueba inicio; sleep 2
 # 6) video dentro de la tarjeta del mapa (YouTube) y la tapa de seguridad andando
 adb shell am start -n $A --es prueba video-yt; shot 22-video-youtube 14
