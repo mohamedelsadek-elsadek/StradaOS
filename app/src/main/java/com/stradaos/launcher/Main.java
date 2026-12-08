@@ -227,6 +227,10 @@ public class Main extends Activity {
             if ("dark".equals(prefs.getString("theme", "dark"))) e.putString("theme", "auto").putBoolean("auto_sun", true);
             e.apply();
         }
+        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init5", false)) {
+            // 2.23.0.81: Mohamed eligió «fuerte»; lo aplicamos una vez también a quien tenía guardado el valor viejo (suave)
+            prefs.edit().putBoolean("elsadek_init5", true).putInt("dock_color", 2).apply();
+        }
         I18n.init(this, prefs);
         Updates.init(this);
         try { Extras.apiKey = getString(R.string.sync_key); } catch (Throwable ignored) { }
@@ -4389,8 +4393,11 @@ public class Main extends Activity {
                 int accent = tileAccent(fnId);
                 float rad = bh * 0.24f * s;
                 View inner = new View(this);
-                GradientDrawable gi = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                        new int[]{withAlpha(accent, lvl >= 2 ? 0x8A : 0x3C), 0x00000000});
+                GradientDrawable gi = lvl >= 2
+                        ? new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                            new int[]{withAlpha(accent, 0xA6), withAlpha(accent, 0x58), 0x00000000})
+                        : new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                            new int[]{withAlpha(accent, 0x3C), 0x00000000});
                 gi.setCornerRadius(rad);
                 inner.setBackground(gi);
                 fb.addView(inner, new FrameLayout.LayoutParams(-1, -1));
@@ -4398,7 +4405,7 @@ public class Main extends Activity {
                 GradientDrawable gr = new GradientDrawable();
                 gr.setCornerRadius(rad);
                 gr.setColor(0x00000000);
-                gr.setStroke(Math.max(1, (int) ((lvl >= 2 ? 2.2f : 1.6f) * s)), withAlpha(accent, lvl >= 2 ? 0xD8 : 0x66));
+                gr.setStroke(Math.max(1, (int) ((lvl >= 2 ? 2.6f : 1.6f) * s)), withAlpha(accent, lvl >= 2 ? 0xF2 : 0x66));
                 rim.setBackground(gr);
                 fb.addView(rim, new FrameLayout.LayoutParams(-1, -1));
             }
