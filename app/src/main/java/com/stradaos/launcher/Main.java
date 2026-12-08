@@ -6149,6 +6149,7 @@ public class Main extends Activity {
     // ───────────────────────── فحص الكاميرا الخلفية ─────────────────────────
 
     private final java.util.List<String> camRxLog = new java.util.ArrayList<String>();
+    private final java.util.Map<String, String> camOpenRes = new java.util.concurrent.ConcurrentHashMap<String, String>();
     private BroadcastReceiver camRx;
 
     private static String hora(long ms) {
@@ -6233,14 +6234,28 @@ public class Main extends Activity {
                     s2.append("  اتجاه=").append(f == null ? "?" : f == 0 ? "خلفية" : f == 1 ? "أمامية" : f == 2 ? "خارجية (USB)" : String.valueOf(f));
                     s2.append("  مستوى=").append(lv == null ? "?" : String.valueOf(lv));
                     if (camOk) {
-                        try {
-                            cm.openCamera(id, new android.hardware.camera2.CameraDevice.StateCallback() {
-                                public void onOpened(android.hardware.camera2.CameraDevice cd) { try { cd.close(); } catch (Throwable ignored) { } }
-                                public void onDisconnected(android.hardware.camera2.CameraDevice cd) { try { cd.close(); } catch (Throwable ignored) { } }
-                                public void onError(android.hardware.camera2.CameraDevice cd, int err) { try { cd.close(); } catch (Throwable ignored) { } }
-                            }, h);
-                            s2.append("  بتفتح=جاري التجربة");
-                        } catch (Throwable e) { s2.append("  بتفتح=لأ (").append(e.getClass().getSimpleName()).append(")"); }
+                        final String cid = id;
+                        String prev = camOpenRes.get(cid);
+                        if (prev == null) {
+                            try {
+                                camOpenRes.put(cid, "بتجرّب…");
+                                cm.openCamera(cid, new android.hardware.camera2.CameraDevice.StateCallback() {
+                                    public void onOpened(android.hardware.camera2.CameraDevice cd) {
+                                        camOpenRes.put(cid, "أيوه بتفتح ✓");
+                                        try { cd.close(); } catch (Throwable ignored) { }
+                                    }
+                                    public void onDisconnected(android.hardware.camera2.CameraDevice cd) {
+                                        camOpenRes.put(cid, "اتفصلت بعد ما فتحت");
+                                        try { cd.close(); } catch (Throwable ignored) { }
+                                    }
+                                    public void onError(android.hardware.camera2.CameraDevice cd, int err) {
+                                        camOpenRes.put(cid, "لأ، خطأ " + err);
+                                        try { cd.close(); } catch (Throwable ignored) { }
+                                    }
+                                }, h);
+                            } catch (Throwable e) { camOpenRes.put(cid, "لأ (" + e.getClass().getSimpleName() + ")"); }
+                        }
+                        s2.append("  بتفتح=").append(camOpenRes.get(cid));
                     }
                 } catch (Throwable e) { s2.append("  (خصائصها مش مقروءة: ").append(e.getClass().getSimpleName()).append(")"); }
                 b.append(s2).append('\n');
