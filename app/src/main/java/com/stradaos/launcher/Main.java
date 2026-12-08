@@ -4262,9 +4262,9 @@ public class Main extends Activity {
             ImageView iv = new ImageView(this);
             iv.setImageBitmap(asset("ic/t_" + fnId + ".png"));
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            int isz = (int) ((hgt - 20 * s) * 0.99f);
+            int isz = (int) ((hgt - 18 * s) * 0.99f);
             b.addView(iv, new LinearLayout.LayoutParams(isz, isz));
-            TextView l = tv(dockName(i), 12, Color.WHITE, true);
+            TextView l = tv(dockName(i), 12.5f, Color.WHITE, true);
             l.setShadowLayer(3 * s, 0, 1.5f * s, 0xCC000000);
             l.setSingleLine(true);
             l.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -4309,7 +4309,9 @@ public class Main extends Activity {
             if (wide) llp.leftMargin = (int) (8 * s); else llp.topMargin = (int) (3 * s);
             b.addView(l, llp);
         }
-        place(board, b, 38 + bw * i + 5, y, w, hgt);
+        // el azulejo 3D necesita más alto que la barra de color: crece hacia arriba, sin mover la fila
+        float bh = tile ? (compactDock ? hgt : 100) : hgt;
+        place(board, b, 38 + bw * i + 5, y - (bh - hgt) / 2f, w, bh);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { runDock(i); }
         });
