@@ -30,6 +30,7 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 
 import java.io.InputStream;
 
@@ -37,10 +38,12 @@ import java.io.InputStream;
  * Elsadek Car: شريط التحكم العائم.
  *
  * زراير الشاشة اللي تحت (HOME / PHONE / NAVI / RADIO) ميتة في عربيته، فبدالها شريط صغير بيفضل فوق أي تطبيق
- * مفتوح: صوت أعلى، وقف/تشغيل اللي شغال (فيديو أو صوت)، وصوت أوطى. الصوت بيغيّر ستريم الميديا نفسه،
- * والوقف/التشغيل بيبعت KEYCODE_MEDIA_PLAY_PAUSE عشان يوقف أي حاجة شغالة (يوتيوب، أنغامي، الراديو…).
+ * مفتوح. الصف الكبير: رجوع، صوت أوطى، وقف/تشغيل اللي شغال، صوت أعلى، وزرار صغير يفتح الصف التاني.
+ * الصف التاني: اللي قبله، اللي بعده، سطوع أوطى، سطوع أعلى، وشاشة سودا (أول لمسة ترجّعها).
  *
- * الشريط بيتسحب بالإصبع وبيفضل في مكانه، وبيتعلى لوحده فوق شريط التطبيقات في شاشة العربية عشان ميتغطّاش.
+ * الصوت بيغيّر ستريم الميديا نفسه، والوقف/اللي بعده/اللي قبله بيتبعتوا كأزرار ميديا (KEYCODE_MEDIA_*)
+ * عشان يوقفوا أي حاجة شغالة (يوتيوب، أنغامي، الراديو…). الرجوع محتاج خدمة المفاتيح (FrameKeys) شغالة.
+ * الشريط بيتسحب بالإصبع وبيفضل في مكانه، وبيتعلى لوحده فوق شريط التطبيقات وهو في شاشة العربية.
  */
 public class QuickBar extends Service {
     static final String P = "launcher";
@@ -53,18 +56,23 @@ public class QuickBar extends Service {
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private WindowManager wm;
-    private LinearLayout bar;
+    private LinearLayout bar, rowMain, rowMore;
     private ImageView playIc;
     private WindowManager.LayoutParams lp;
-    private float d = 1f;                // densidad
-    private int baseX = -1, baseY = -1;  // مكان الشريط اللي اختاره هو (بالبكسل)
+    private View black;                                   // الشاشة السودا
+    private WindowManager.LayoutParams blackLp;
+    private float d = 1f;                                 // densidad
+    private int baseX = -1, baseY = -1;                   // مكان الشريط اللي اختاره هو (بالبكسل)
     private boolean dragging;
     private float downRawX, downRawY;
     private int dragX, dragY;
     private Runnable repeat;
     private boolean didRepeat;
     private boolean showing;
-    private int padPx, gapPx, btnW, btnH, iconPx, barW;   // medidas del شريط (بالبكسل، نسبة من عرض الشاشة)
+    private boolean more;                                 // الصف التاني ظاهر؟
+    private boolean backAsked;                            // فتحنا إعدادات الوصول مرة واحدة
+    private boolean destroyed;
+    private int padPx, gapPx, unit, bigH, medW, medH, iconBig, iconMed, barW;
 
     // ───────────────────────── تشغيل وإيقاف ─────────────────────────
 
@@ -82,6 +90,12 @@ public class QuickBar extends Service {
         try { return Settings.canDrawOverlays(c); } catch (Throwable e) { return false; }
     }
 
+    /** صلاحية «تعديل إعدادات النظام» (زراير السطوع) */
+    static boolean canWrite(Context c) {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        try { return Settings.System.canWrite(c); } catch (Throwable e) { return false; }
+    }
+
     static void refresh(Context c) {
         try {
             if (enabled(c) && allowed(c)) start(c); else stop(c);
@@ -93,6 +107,12 @@ public class QuickBar extends Service {
             Intent i = new Intent(c, QuickBar.class);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
         } catch (Throwable e) { Guard.log("barra arranque: " + e); }
+    }
+
+    /** الشاشة السودا من بره (اختبارات/اختصارات) */
+    static void blackNow() {
+        final QuickBar q = inst;
+        if (q != null) q.h.post(new Runnable() { public void run() { q.blackout(); } });
     }
 
     static void stop(Context c) {
@@ -125,7 +145,7 @@ public class QuickBar extends Service {
             Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(this, CH) : new Notification.Builder(this);
             b.setSmallIcon(android.R.drawable.ic_media_play)
                 .setContentTitle(getString(R.string.brand))
-                .setContentText("شريط التحكم: صوت ووقف فوق أي تطبيق")
+                .setContentText("شريط التحكم: صوت، رجوع ووقف فوق أي تطبيق")
                 .setContentIntent(open).setOngoing(true);
             if (Build.VERSION.SDK_INT >= 16) b.setPriority(Notification.PRIORITY_MIN);
             startForeground(NOTIF_ID, b.build());
@@ -138,6 +158,8 @@ public class QuickBar extends Service {
 
     @Override
     public void onDestroy() {
+        destroyed = true;
+        hideBlack();
         hide();
         if (inst == this) inst = null;
         super.onDestroy();
@@ -168,8 +190,7 @@ public class QuickBar extends Service {
     private void hide() {
         showing = false;
         h.removeCallbacks(tick);
-        h.removeCallbacks(repeat);
-        repeat = null;
+        cancelRepeat();
         if (bar != null && wm != null) { try { wm.removeView(bar); } catch (Throwable ignored) { } }
         bar = null;
     }
@@ -193,12 +214,26 @@ public class QuickBar extends Service {
         try { return prefs(this).getInt("accent", 0xFFFE3211); } catch (Throwable e) { return 0xFFFE3211; }
     }
 
+    /** medidas: نسبة من عرض الشاشة، عشان تبقى كبيرة وواضحة على أي مقاس */
+    private void medir() {
+        int sw = getResources().getDisplayMetrics().widthPixels;
+        barW = Math.max((int) (320 * d), Math.min((int) (560 * d), (int) (sw * 0.34f)));
+        padPx = Math.max((int) (5 * d), (int) (barW * 0.022f));
+        gapPx = Math.max((int) (4 * d), (int) (barW * 0.018f));
+        int inner = barW - padPx * 2 - gapPx * 4;
+        unit = (int) (inner / 4.54f);
+        bigH = (int) (unit * 0.82f);
+        medW = (int) ((barW - padPx * 2 - gapPx * 4) / 5f);
+        medH = (int) (bigH * 0.62f);
+        iconBig = (int) (unit * 0.50f);
+        iconMed = (int) (medW * 0.46f);
+    }
+
     private void build() {
         if (bar != null && wm != null) { try { wm.removeView(bar); } catch (Throwable ignored) { } }
         medir();
         bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(24 * d);
         bg.setColor(0xE61A1D22);                      // أسود شفاف شوية: تشوف اللي وراه
@@ -207,12 +242,36 @@ public class QuickBar extends Service {
         bar.setPadding(padPx, padPx, padPx, padPx);
         if (Build.VERSION.SDK_INT >= 21) bar.setElevation(8 * d);
 
-        // من الشمال لليمين: أوطى، وقف/تشغيل، أعلى — في الاتجاه العربي الأعلى على اليمين (أول حاجة العين)
-        bar.addView(button("ic/volume_down.png", 0x26FFFFFF, new Runnable() { public void run() { volume(false); } }, true));
-        bar.addView(gap());
-        bar.addView(playButton());
-        bar.addView(gap());
-        bar.addView(button("ic/volume_up.png", 0x26FFFFFF, new Runnable() { public void run() { volume(true); } }, true));
+        // الصف التاني (يتفتح بالزرار الصغير): اللي قبله، اللي بعده، سطوع أوطى، سطوع أعلى، شاشة سودا
+        rowMore = new LinearLayout(this);
+        rowMore.setOrientation(LinearLayout.HORIZONTAL);
+        rowMore.addView(small("ic/skip_previous.png", new Runnable() { public void run() { mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS); } }));
+        rowMore.addView(gap());
+        rowMore.addView(small("ic/skip_next.png", new Runnable() { public void run() { mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT); } }));
+        rowMore.addView(gap());
+        rowMore.addView(small("ic/brightness_down.png", new Runnable() { public void run() { brightness(-25); } }));
+        rowMore.addView(gap());
+        rowMore.addView(small("ic/brightness_up.png", new Runnable() { public void run() { brightness(25); } }));
+        rowMore.addView(gap());
+        rowMore.addView(small("ic/dark_mode.png", new Runnable() { public void run() { blackout(); } }));
+        rowMore.setVisibility(more ? View.VISIBLE : View.GONE);
+        bar.addView(rowMore, new LinearLayout.LayoutParams(-1, -2));
+
+        // الصف الكبير: رجوع، صوت أوطى، وقف/تشغيل، صوت أعلى، وزرار الصف التاني
+        rowMain = new LinearLayout(this);
+        rowMain.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        mp.topMargin = more ? gapPx : 0;
+        rowMain.addView(big("ic/arrow_back.png", 0x26FFFFFF, new Runnable() { public void run() { back(); } }, false, 1.00f));
+        rowMain.addView(gap());
+        rowMain.addView(big("ic/volume_down.png", 0x26FFFFFF, new Runnable() { public void run() { volume(false); } }, true, 1.00f));
+        rowMain.addView(gap());
+        rowMain.addView(playButton());
+        rowMain.addView(gap());
+        rowMain.addView(big("ic/volume_up.png", 0x26FFFFFF, new Runnable() { public void run() { volume(true); } }, true, 1.00f));
+        rowMain.addView(gap());
+        rowMain.addView(big(more ? "ic/expand_more.png" : "ic/expand_less.png", 0x14FFFFFF, new Runnable() { public void run() { toggleMore(); } }, false, 0.42f));
+        bar.addView(rowMain, mp);
 
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
@@ -224,37 +283,29 @@ public class QuickBar extends Service {
         lp.x = baseX;
         lp.y = baseY;
         try { wm.addView(bar, lp); } catch (Throwable e) { Guard.log("barra: añadir " + e); showing = false; return; }
-        bar.post(new Runnable() { public void run() { if (bar != null && baseX < 0) { baseX = lp.x; baseY = lp.y; place(); } } });
-    }
-
-    /** medidas del شريط: نسبة من عرض الشاشة، عشان تبقى كبيرة وواضحة على أي مقاس شاشة */
-    private void medir() {
-        int sw = getResources().getDisplayMetrics().widthPixels;
-        barW = Math.max((int) (250 * d), Math.min((int) (360 * d), (int) (sw * 0.30f)));
-        padPx = Math.max((int) (6 * d), (int) (barW * 0.035f));
-        gapPx = Math.max((int) (5 * d), (int) (barW * 0.028f));
-        btnW = (barW - padPx * 2 - gapPx * 2) / 3;
-        btnH = (int) (btnW * 0.80f);
-        iconPx = (int) (btnW * 0.50f);
+        bar.post(new Runnable() { public void run() {
+            if (bar == null) return;
+            if (baseX < 0) { baseX = lp.x; baseY = lp.y; }
+            place();   // بعد ما الشريط ياخد مقاسه الحقيقي (فوق شريط التطبيقات في شاشة العربية)
+        }});
     }
 
     private View gap() {
         View v = new View(this);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(gapPx, 1);
-        v.setLayoutParams(p);
+        v.setLayoutParams(new LinearLayout.LayoutParams(gapPx, 1));
         return v;
     }
 
-    private View button(String icon, int color, final Runnable action, final boolean hold) {
+    private View big(String icon, int color, final Runnable action, final boolean hold, float peso) {
         FrameLayout f = new FrameLayout(this);
         f.setBackground(bg(color));
         ImageView iv = new ImageView(this);
         iv.setImageBitmap(asset(icon));
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconPx, iconPx);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconBig, iconBig);
         ilp.gravity = Gravity.CENTER;
         f.addView(iv, ilp);
-        f.setLayoutParams(new LinearLayout.LayoutParams(btnW, btnH));
+        f.setLayoutParams(new LinearLayout.LayoutParams((int) (unit * peso), bigH));
         drag(f, action, hold);
         return f;
     }
@@ -265,11 +316,25 @@ public class QuickBar extends Service {
         playIc = new ImageView(this);
         playIc.setImageBitmap(asset("ic/pause.png"));
         playIc.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconPx, iconPx);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconBig, iconBig);
         ilp.gravity = Gravity.CENTER;
         f.addView(playIc, ilp);
-        f.setLayoutParams(new LinearLayout.LayoutParams(btnW, btnH));
+        f.setLayoutParams(new LinearLayout.LayoutParams((int) (unit * 1.12f), bigH));
         drag(f, new Runnable() { public void run() { playPause(); } }, false);
+        return f;
+    }
+
+    private View small(String icon, final Runnable action) {
+        FrameLayout f = new FrameLayout(this);
+        f.setBackground(bg(0x1AFFFFFF));
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(asset(icon));
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconMed, iconMed);
+        ilp.gravity = Gravity.CENTER;
+        f.addView(iv, ilp);
+        f.setLayoutParams(new LinearLayout.LayoutParams(medW, medH));
+        drag(f, action, false);
         return f;
     }
 
@@ -301,6 +366,22 @@ public class QuickBar extends Service {
             if (b != null) return b;
         } catch (Throwable ignored) { }
         return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
+    }
+
+    /** الصف التاني: يفتح ويقفل، والشريط بيكبر لفوق عشان ما ينزلش عن الشاشة. */
+    private void toggleMore() {
+        final int oldH = bar != null ? bar.getHeight() : 0;
+        more = !more;
+        prefs(this).edit().putBoolean("qbar_more", more).apply();
+        build();
+        bar.post(new Runnable() { public void run() {
+            if (bar == null) return;
+            int newH = bar.getHeight();
+            if (oldH > 0 && newH > oldH) baseY -= (newH - oldH);
+            if (baseY < 0) baseY = 0;
+            savePos();
+            place();
+        }});
     }
 
     // ───────────────────────── سحب الشريط ─────────────────────────
@@ -378,8 +459,8 @@ public class QuickBar extends Service {
         SharedPreferences p = prefs(this);
         int w = getResources().getDisplayMetrics().widthPixels;
         int hh = getResources().getDisplayMetrics().heightPixels;
-        medir();
-        int barH = btnH + padPx * 2;
+        more = p.getBoolean("qbar_more", false);
+        int barH = bigH + padPx * 2 + (more ? medH + gapPx : 0);
         baseX = p.getInt("qbar_x", -1);
         baseY = p.getInt("qbar_y", -1);
         if (baseX < 0) baseX = Math.max(0, (w - barW) / 2);
@@ -393,7 +474,7 @@ public class QuickBar extends Service {
     /** يحدّد المكان النهائي: مكانه المختار، ومتى تكون شاشة العربية قدام بيتعلى فوق شريط التطبيقات. */
     private void place() {
         if (bar == null || lp == null) return;
-        int barH = bar.getHeight() > 0 ? bar.getHeight() : btnH + padPx * 2;
+        int barH = bar.getHeight() > 0 ? bar.getHeight() : bigH + padPx * 2;
         int y = baseY;
         if (homeFront && homeDockPx > 0) {
             int maxY = homeDockPx - barH - (int) (8 * d);
@@ -410,7 +491,7 @@ public class QuickBar extends Service {
         int w = getResources().getDisplayMetrics().widthPixels;
         int hh = getResources().getDisplayMetrics().heightPixels;
         int barW = bar.getWidth() > 0 ? bar.getWidth() : this.barW;
-        int barH = bar.getHeight() > 0 ? bar.getHeight() : btnH + padPx * 2;
+        int barH = bar.getHeight() > 0 ? bar.getHeight() : bigH + padPx * 2;
         if (baseX < 0) baseX = 0;
         if (baseY < 0) baseY = 0;
         if (baseX + barW > w) baseX = Math.max(0, w - barW);
@@ -418,7 +499,7 @@ public class QuickBar extends Service {
         place();
     }
 
-    // ───────────────────────── الصوت والوقف ─────────────────────────
+    // ───────────────────────── الأزرار ─────────────────────────
 
     private void volume(boolean up) {
         try {
@@ -428,11 +509,11 @@ public class QuickBar extends Service {
         } catch (Throwable e) { Guard.log("barra: volumen " + e); }
     }
 
-    /** وقف/تشغيل اللي شغال: نفس مفتاح الميديا، فيوقف يوتيوب أو أنغامي أو الراديو. */
-    private void playPause() {
+    /** وقف/تشغيل، اللي بعده، اللي قبله: أزرار ميديا زي ما بتبعت من السماعة. */
+    private void mediaKey(int code) {
         long t = SystemClock.uptimeMillis();
-        KeyEvent down = new KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0);
-        KeyEvent up = new KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 0);
+        KeyEvent down = new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0);
+        KeyEvent up = new KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0);
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             java.lang.reflect.Method m = AudioManager.class.getMethod("dispatchMediaKeyEvent", KeyEvent.class);
@@ -446,8 +527,69 @@ public class QuickBar extends Service {
                 Intent i2 = new Intent(Intent.ACTION_MEDIA_BUTTON);
                 i2.putExtra(Intent.EXTRA_KEY_EVENT, up);
                 sendOrderedBroadcast(i2, null);
-            } catch (Throwable e2) { Guard.log("barra: play " + e2); }
+            } catch (Throwable e2) { Guard.log("barra: media " + e2); }
         }
         h.postDelayed(new Runnable() { public void run() { updatePlayIcon(); } }, 600);
+    }
+
+    private void playPause() { mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); }
+
+    /** رجوع: عن طريق خدمة المفاتيح (FrameKeys) لأن أندرويد مش بيسمح لأي تطبيق يبعت زر رجوع لوحده. */
+    private void back() {
+        if (FrameKeys.globalBack()) return;
+        Toast.makeText(this, "الرجوع محتاج خدمة المفاتيح: الإعدادات ← مفاتيح الفريم والطارة ← تشغيل", Toast.LENGTH_LONG).show();
+        if (backAsked) return;
+        backAsked = true;
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Throwable ignored) { }
+    }
+
+    private void brightness(int delta) {
+        if (!canWrite(this)) {
+            Toast.makeText(this, "السطوع محتاج إذن «تعديل إعدادات النظام»: الإعدادات ← شريط التحكم", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            int cur = Settings.System.getInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, 120);
+            int v = Math.max(5, Math.min(255, cur + delta));
+            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL);
+            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_BRIGHTNESS, v);
+        } catch (Throwable e) { Guard.log("barra: brillo " + e); }
+    }
+
+    // ───────────────────────── الشاشة السودا ─────────────────────────
+
+    /** شاشة سودا بضغطة: طبقة سودا فوق كل حاجة وإضاءة الشاشة صفر. أول لمسة ترجّعها. */
+    private void blackout() {
+        if (black != null || wm == null) return;
+        try {
+            black = new View(this);
+            black.setBackgroundColor(Color.BLACK);
+            int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    : WindowManager.LayoutParams.TYPE_PHONE;
+            blackLp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.OPAQUE);
+            blackLp.gravity = Gravity.TOP | Gravity.LEFT;
+            blackLp.screenBrightness = 0f;
+            black.setOnTouchListener(new View.OnTouchListener() {
+                public boolean onTouch(View v, MotionEvent e) {
+                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { hideBlack(); return true; }
+                    return true;
+                }
+            });
+            hide();                          // الشريط بيختفي وهو سودا
+            wm.addView(black, blackLp);
+        } catch (Throwable e) {
+            Guard.log("barra: negro " + e);
+            hideBlack();
+        }
+    }
+
+    private void hideBlack() {
+        if (black != null && wm != null) { try { wm.removeView(black); } catch (Throwable ignored) { } }
+        black = null;
+        if (!destroyed && enabled(this) && allowed(this)) h.postDelayed(new Runnable() { public void run() { show(); } }, 150);
     }
 }

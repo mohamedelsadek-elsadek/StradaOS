@@ -169,26 +169,48 @@ adb shell input keyevent 136; sleep 3
 adb exec-out screencap -p > capturas/13-tecla-prueba.png
 adb shell input keyevent KEYCODE_BACK; sleep 1
 { adb shell dumpsys accessibility | grep -iE "FrameKeys|Bound services|Enabled services" | head -6; adb logcat -d | grep -E "ElsadekKeys" | tail -12; adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -3; } > capturas/teclas.txt 2>&1
-# ── شريط التحكم العائم: صوت أعلى/أوطى ووقف فوق أي تطبيق (زراير الشاشة اللي تحت ميتة) ──
+# ── شريط التحكم العائم: رجوع، صوت، وقف، اللي بعده، سطوع وشاشة سودا — فوق أي تطبيق ──
 adb shell appops set $P SYSTEM_ALERT_WINDOW allow
-adb shell am start -n $A --es prueba barra; sleep 3
+adb shell appops set $P WRITE_SETTINGS allow
+adb shell settings put secure enabled_accessibility_services $P/com.stradaos.launcher.FrameKeys
+adb shell settings put secure accessibility_enabled 1
+adb shell am start -n $A --es prueba barra; sleep 4
 adb shell am start -n $A --es prueba inicio; sleep 4
 adb exec-out screencap -p > capturas/30-barra-inicio.png
 adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main; sleep 8
 adb exec-out screencap -p > capturas/31-barra-chrome.png
-adb shell am start -n com.android.settings/.Settings; sleep 5
-adb exec-out screencap -p > capturas/32-barra-sistema.png
-adb shell input keyevent KEYCODE_BACK; sleep 2
-# شاشة الإذن (مرة واحدة) والإعداد اللي بتفتحه
+# الصف التاني (اللي قبله/بعده، السطوع، الشاشة السودا)
+adb shell am start -n $A --es prueba barra-mas; sleep 4
+adb exec-out screencap -p > capturas/31b-barra-mas.png
+# الشاشة السودا: لازم الجهاز يفضل صاحي والصوت شغال
+adb shell dumpsys media_session | grep -E "ElsadekRadio|state=PlaybackState" | head -4 > capturas/barra-media-antes.txt
+adb shell am start -n $A --es prueba barra-negro; sleep 3
+adb exec-out screencap -p > capturas/32-barra-negro.png
+adb shell dumpsys media_session | grep -E "ElsadekRadio|state=PlaybackState" | head -4 > capturas/barra-media-negro.txt
+{ adb shell dumpsys power | grep -E "mWakefulness=|Display Power" | head -3; adb shell dumpsys window | grep -E "mCurrentFocus" | head -2; } > capturas/barra-power.txt
+# أول لمسة ترجّع الشاشة والشريط
+adb shell input tap 640 400; sleep 3
+adb exec-out screencap -p > capturas/32b-barra-vuelta.png
+# شاشة الإذنين والإعدادين اللي بيفتحوهم
 adb shell am start -n $A --es prueba barra-permiso; sleep 3
 adb exec-out screencap -p > capturas/33-barra-permiso.png
 adb shell input keyevent KEYCODE_BACK; sleep 1
 adb shell am start -n $A --es prueba barra-ajustes; sleep 4
 adb exec-out screencap -p > capturas/33b-barra-ajustes.png
 adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell am start -n $A --es prueba barra-sol-ajustes; sleep 4
+adb exec-out screencap -p > capturas/33c-barra-ajustes-sol.png
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# زرار الرجوع من الشريط فوق تطبيق تاني (خدمة المفاتيح شغالة) — الشريط في مكانه الافتراضي تحت في النص
+adb shell am start -n $A --es prueba barra-menos; sleep 3
+adb shell am start -n com.android.settings/.Settings; sleep 6
+adb shell dumpsys activity activities | grep -E "topResumedActivity" | head -1 > capturas/barra-atras-antes.txt
+adb shell input tap 473 653; sleep 4
+adb shell dumpsys activity activities | grep -E "topResumedActivity" | head -1 > capturas/barra-atras-despues.txt
+adb exec-out screencap -p > capturas/35-barra-atras.png
 # سحب الشريط بعيد عن الزاوية (يتسحب بالإصبع ويفضل في مكانه)
 adb shell am start -n $A --es prueba inicio; sleep 3
-adb shell input swipe 640 470 330 300 700; sleep 2
+adb shell input swipe 640 490 320 320 700; sleep 2
 adb exec-out screencap -p > capturas/34-barra-movida.png
 adb shell am start -n $A --es prueba barra-off; sleep 2
 adb shell am start -n $A --es prueba inicio; sleep 2

@@ -13,12 +13,20 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class FrameKeys extends AccessibilityService {
     static volatile boolean running;
+    static volatile FrameKeys inst;
     /** La prueba de teclas de Ajustes: recibe cada tecla que llega. */
     static volatile KeyCb onTest;
     interface KeyCb { void key(int code); }
 
-    @Override protected void onServiceConnected() { running = true; android.util.Log.i("ElsadekKeys", "servicio conectado"); }
-    @Override public boolean onUnbind(Intent intent) { running = false; return super.onUnbind(intent); }
+    @Override protected void onServiceConnected() { running = true; inst = this; android.util.Log.i("ElsadekKeys", "servicio conectado"); }
+    @Override public boolean onUnbind(Intent intent) { running = false; inst = null; return super.onUnbind(intent); }
+
+    /** زرار الرجوع من شريط التحكم العائم: أندرويد مش بيسمح لأي تطبيق يبعت BACK لوحده، فبينبع من هنا. */
+    static boolean globalBack() {
+        FrameKeys f = inst;
+        if (f == null) return false;
+        try { return f.performGlobalAction(GLOBAL_ACTION_BACK); } catch (Throwable e) { return false; }
+    }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
     @Override public void onInterrupt() { }
 

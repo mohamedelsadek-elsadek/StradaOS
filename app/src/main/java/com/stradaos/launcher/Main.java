@@ -743,6 +743,10 @@ public class Main extends Activity {
                 }
                 else if ("barra-permiso".equals(v)) showQuickBarPermission();
                 else if ("barra-ajustes".equals(v)) openOverlaySettings();
+                else if ("barra-sol-ajustes".equals(v)) openWriteSettings();
+                else if ("barra-mas".equals(v)) { prefs.edit().putBoolean("qbar_more", true).apply(); QuickBar.stop(Main.this); QuickBar.start(Main.this); }
+                else if ("barra-menos".equals(v)) { prefs.edit().putBoolean("qbar_more", false).apply(); QuickBar.stop(Main.this); QuickBar.start(Main.this); }
+                else if ("barra-negro".equals(v)) QuickBar.blackNow();
                 else if ("barra-off".equals(v)) { prefs.edit().putBoolean("qbar_on", false).apply(); QuickBar.stop(Main.this); }
                 else if ("saludo".equals(v)) greet(true);
                 else if ("radio".equals(v)) showRadio();
@@ -10369,14 +10373,27 @@ public class Main extends Activity {
      * جملة واحدة بالمصري وبزرار واحد يوديه لإعداد أندرويد.
      */
     private void showQuickBarPermission() {
+        boolean ov = QuickBar.allowed(this), bw = QuickBar.canWrite(this);
         new TB(this, dlg())
-            .setTitle("إذن واحد بس")
-            .setMessage("عشان الشريط يبان فوق يوتيوب والخريطة وأي تطبيق، أندرويد محتاج إذن «العرض فوق التطبيقات». دوس الزرار، وبعدين فعّل «السماح»، وارجع هنا.")
-            .setPositiveButton("افتح الإعداد", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+            .setTitle("إذنين صغيرين")
+            .setMessage("عشان الشريط يبان فوق يوتيوب والخريطة: «العرض فوق التطبيقات». وعشان زراير السطوع: «تعديل إعدادات النظام». دوس على اللي ناقص، فعّل «السماح»، وارجع هنا.")
+            .setPositiveButton(ov ? "العرض فوق التطبيقات ✓" : "العرض فوق التطبيقات", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                 openOverlaySettings();
+            }})
+            .setNeutralButton(bw ? "السطوع ✓" : "السطوع", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                openWriteSettings();
             }})
             .setNegativeButton("بعدين", null)
             .show();
+    }
+
+    private void openWriteSettings() {
+        if (SDK < 23) return;
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + getPackageName())));
+        } catch (Throwable e) {
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS)); } catch (Throwable ignored) { }
+        }
     }
 
     private void openOverlaySettings() {
@@ -10392,7 +10409,7 @@ public class Main extends Activity {
         // شريط التحكم العائم (2.25): زراير الشاشة اللي تحت ميتة، فالصوت والوقف من هنا فوق أي تطبيق
         LinearLayout qb = section(body, "شريط التحكم");
         final boolean qbOn = QuickBar.enabled(this);
-        toggle(qb, "الشريط العائم", "صوت أعلى وأوطى ووقف اللي شغال، فوق يوتيوب والخريطة وأي تطبيق", qbOn, new IntCb() { public void on(int i) {
+        toggle(qb, "الشريط العائم", "رجوع، صوت أعلى وأوطى، وقف/تشغيل، اللي بعده، سطوع وشاشة سودا — فوق يوتيوب والخريطة وأي تطبيق", qbOn, new IntCb() { public void on(int i) {
             prefs.edit().putBoolean("qbar_on", i == 1).apply();
             if (i == 1 && !QuickBar.allowed(Main.this)) { showQuickBarPermission(); return; }
             QuickBar.refresh(Main.this);
@@ -10400,6 +10417,12 @@ public class Main extends Activity {
         }});
         row(qb, "صلاحية العرض فوق التطبيقات", QuickBar.allowed(this) ? "مفعّلة ✓" : "مش مفعّلة · دوس هنا واسمح", null, new Runnable() { public void run() {
             showQuickBarPermission();
+        }});
+        row(qb, "صلاحية السطوع", QuickBar.canWrite(this) ? "مفعّلة ✓" : "مش مفعّلة · دوس هنا واسمح", null, new Runnable() { public void run() {
+            showQuickBarPermission();
+        }});
+        row(qb, "زرار الرجوع", FrameKeys.running ? "شغال ✓" : "محتاج تفعيل خدمة المفاتيح · دوس هنا", null, new Runnable() { public void run() {
+            try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (Throwable e) { toast("مش قادر أفتح الإعدادات"); }
         }});
         row(qb, "رجّع الشريط لمكانه", "لو سحبته بعيد أو ضاع من الشاشة", null, new Runnable() { public void run() {
             prefs.edit().remove("qbar_x").remove("qbar_y").apply();
