@@ -568,8 +568,22 @@ public class QuickBar extends Service {
             black.setBackgroundColor(Color.BLACK);
             int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                     : WindowManager.LayoutParams.TYPE_PHONE;
-            blackLp = new WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-                type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            // بنقيس الشاشة الحقيقية كلها (مش حدود نافذة التطبيق) عشان السواد يغطي شريط الـ dock كمان
+            int sw, sh;
+            try {
+                WindowManager wmm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+                android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+                android.view.Display dp = wmm.getDefaultDisplay();
+                dp.getRealMetrics(dm);
+                sw = dm.widthPixels; sh = dm.heightPixels;
+                if (sw <= 0 || sh <= 0) throw new IllegalStateException("bad metrics");
+            } catch (Throwable t) {
+                sw = getResources().getDisplayMetrics().widthPixels;
+                sh = getResources().getDisplayMetrics().heightPixels;
+            }
+            blackLp = new WindowManager.LayoutParams(sw, sh,
+                type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.OPAQUE);
             blackLp.gravity = Gravity.TOP | Gravity.LEFT;
             blackLp.screenBrightness = 0f;
