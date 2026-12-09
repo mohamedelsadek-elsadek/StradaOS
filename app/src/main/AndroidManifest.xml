@@ -22,6 +22,8 @@
     <!-- Android 9+: «Desinstalar» desde el cajón (abre la confirmación de Android) -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- شريط التحكم العائم: صوت ووقف فوق أي تطبيق (يتطلب إذن «العرض فوق التطبيقات») -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-feature android:name="android.hardware.location.gps" android:required="false"/>
     <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
@@ -66,6 +68,7 @@
         </service>
         <service android:name="com.stradaos.launcher.NetRadio" android:exported="false"/>
         <service android:name="com.stradaos.launcher.KeepAlive" android:exported="false"/>
+        <service android:name="com.stradaos.launcher.QuickBar" android:exported="false"/>
         <service android:name="com.stradaos.launcher.FrameKeys" android:label="@string/keys_label" android:enabled="@bool/extras_on"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
             <intent-filter>

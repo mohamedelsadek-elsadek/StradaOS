@@ -237,6 +237,8 @@ public class Main extends Activity {
         }
         I18n.init(this, prefs);
         Updates.init(this);
+        // شريط التحكم العائم (صوت ووقف فوق أي تطبيق): يشتغل مع الإقلاع لو محمد فعّله وواخد الصلاحية
+        try { QuickBar.refresh(this); } catch (Throwable ignored) { }
         try { Extras.apiKey = getString(R.string.sync_key); } catch (Throwable ignored) { }
         NetRadio.onHome = new Runnable() { public void run() { try { renderTrack(); } catch (Throwable ignored) { } } };
         if (extrasOn()) {
@@ -504,6 +506,15 @@ public class Main extends Activity {
         super.onResume();
         if (homeFixing && SDK < 29) h.postDelayed(new Runnable() { public void run() { homeResult(); } }, 700);
         immersive();
+        // شريط التحكم العائم: يتعلى فوق شريط التطبيقات وهو في شاشة العربية، ويشتغل أول ما الصلاحية تتاخد
+        try {
+            QuickBar.refresh(this);
+            QuickBar.setHomeFront(true, (int) (dockTop * s));
+        } catch (Throwable ignored) { }
+        if (extrasOn() && !QuickBar.allowed(this) && !prefs.getBoolean("qbar_asked", false) && !getPackageName().endsWith(".debug")) {
+            prefs.edit().putBoolean("qbar_asked", true).apply();
+            h.postDelayed(new Runnable() { public void run() { try { if (!isFinishing()) showQuickBarPermission(); } catch (Throwable ignored) { } } }, 3000);
+        }
         if (SDK >= 23 && !askedPerms) {
             askedPerms = true;
             try { Modern.ensurePermissions(this, 77); } catch (Throwable ignored) { }
@@ -665,6 +676,7 @@ public class Main extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        try { QuickBar.setHomeFront(false, 0); } catch (Throwable ignored) { }
         if (extrasOn()) Extras.tripSave(prefs);   // لو أندرويد قفل البرنامج وهو ورا، الرحلة ما تخسرش آخر حتة
         h.removeCallbacks(idleRun);
         stopGps();
@@ -725,6 +737,13 @@ public class Main extends Activity {
                     updateExtras();
                 }
                 else if ("oracion".equals(v)) showPrayerTrip();
+                else if ("barra".equals(v)) {   // pruebas: شريط التحكم العائم فوق التطبيقات
+                    prefs.edit().putBoolean("qbar_on", true).apply();
+                    QuickBar.start(Main.this);
+                }
+                else if ("barra-permiso".equals(v)) showQuickBarPermission();
+                else if ("barra-ajustes".equals(v)) openOverlaySettings();
+                else if ("barra-off".equals(v)) { prefs.edit().putBoolean("qbar_on", false).apply(); QuickBar.stop(Main.this); }
                 else if ("saludo".equals(v)) greet(true);
                 else if ("radio".equals(v)) showRadio();
                 else if ("odo-demo".equals(v)) {   // odómetro y aceite de ejemplo (como los de Mohamed)
@@ -10345,7 +10364,49 @@ public class Main extends Activity {
             edit("extra_actions", "Acciones de aviso extra (separadas por coma)", ""));
     }
 
+    /**
+     * شريط التحكم العائم: صلاحية واحدة بس محتاجة، «العرض فوق التطبيقات».
+     * جملة واحدة بالمصري وبزرار واحد يوديه لإعداد أندرويد.
+     */
+    private void showQuickBarPermission() {
+        new TB(this, dlg())
+            .setTitle("إذن واحد بس")
+            .setMessage("عشان الشريط يبان فوق يوتيوب والخريطة وأي تطبيق، أندرويد محتاج إذن «العرض فوق التطبيقات». دوس الزرار، وبعدين فعّل «السماح»، وارجع هنا.")
+            .setPositiveButton("افتح الإعداد", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                openOverlaySettings();
+            }})
+            .setNegativeButton("بعدين", null)
+            .show();
+    }
+
+    private void openOverlaySettings() {
+        if (SDK < 23) return;
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        } catch (Throwable e) {
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)); } catch (Throwable ignored) { }
+        }
+    }
+
     private void catSystem(LinearLayout body) {
+        // شريط التحكم العائم (2.25): زراير الشاشة اللي تحت ميتة، فالصوت والوقف من هنا فوق أي تطبيق
+        LinearLayout qb = section(body, "شريط التحكم");
+        final boolean qbOn = QuickBar.enabled(this);
+        toggle(qb, "الشريط العائم", "صوت أعلى وأوطى ووقف اللي شغال، فوق يوتيوب والخريطة وأي تطبيق", qbOn, new IntCb() { public void on(int i) {
+            prefs.edit().putBoolean("qbar_on", i == 1).apply();
+            if (i == 1 && !QuickBar.allowed(Main.this)) { showQuickBarPermission(); return; }
+            QuickBar.refresh(Main.this);
+            showSettings(settingsCat);
+        }});
+        row(qb, "صلاحية العرض فوق التطبيقات", QuickBar.allowed(this) ? "مفعّلة ✓" : "مش مفعّلة · دوس هنا واسمح", null, new Runnable() { public void run() {
+            showQuickBarPermission();
+        }});
+        row(qb, "رجّع الشريط لمكانه", "لو سحبته بعيد أو ضاع من الشاشة", null, new Runnable() { public void run() {
+            prefs.edit().remove("qbar_x").remove("qbar_y").apply();
+            QuickBar.stop(Main.this);
+            QuickBar.start(Main.this);
+            toast("الشريط رجع لمكانه");
+        }});
         LinearLayout lg = section(body, "Idioma");
         String lpref = I18n.pref(prefs);
         int li = java.util.Arrays.asList(I18n.CODES).indexOf(lpref);

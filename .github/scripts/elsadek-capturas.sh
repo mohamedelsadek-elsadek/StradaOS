@@ -169,6 +169,29 @@ adb shell input keyevent 136; sleep 3
 adb exec-out screencap -p > capturas/13-tecla-prueba.png
 adb shell input keyevent KEYCODE_BACK; sleep 1
 { adb shell dumpsys accessibility | grep -iE "FrameKeys|Bound services|Enabled services" | head -6; adb logcat -d | grep -E "ElsadekKeys" | tail -12; adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -3; } > capturas/teclas.txt 2>&1
+# ── شريط التحكم العائم: صوت أعلى/أوطى ووقف فوق أي تطبيق (زراير الشاشة اللي تحت ميتة) ──
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+adb shell am start -n $A --es prueba barra; sleep 3
+adb shell am start -n $A --es prueba inicio; sleep 4
+adb exec-out screencap -p > capturas/30-barra-inicio.png
+adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main; sleep 8
+adb exec-out screencap -p > capturas/31-barra-chrome.png
+adb shell am start -n com.android.settings/.Settings; sleep 5
+adb exec-out screencap -p > capturas/32-barra-sistema.png
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# شاشة الإذن (مرة واحدة) والإعداد اللي بتفتحه
+adb shell am start -n $A --es prueba barra-permiso; sleep 3
+adb exec-out screencap -p > capturas/33-barra-permiso.png
+adb shell input keyevent KEYCODE_BACK; sleep 1
+adb shell am start -n $A --es prueba barra-ajustes; sleep 4
+adb exec-out screencap -p > capturas/33b-barra-ajustes.png
+adb shell input keyevent KEYCODE_BACK; sleep 2
+# سحب الشريط بعيد عن الزاوية (يتسحب بالإصبع ويفضل في مكانه)
+adb shell am start -n $A --es prueba inicio; sleep 3
+adb shell input swipe 640 470 330 300 700; sleep 2
+adb exec-out screencap -p > capturas/34-barra-movida.png
+adb shell am start -n $A --es prueba barra-off; sleep 2
+adb shell am start -n $A --es prueba inicio; sleep 2
 # pantalla dividida (al final: necesita reiniciar con las ventanas libres activadas)
 adb shell settings put global enable_freeform_support 1
 adb shell settings put global force_resizable_activities 1
