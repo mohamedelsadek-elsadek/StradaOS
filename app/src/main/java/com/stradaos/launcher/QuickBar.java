@@ -59,8 +59,7 @@ public class QuickBar extends Service {
     private LinearLayout bar, rowMain, rowMore;
     private ImageView playIc;
     private WindowManager.LayoutParams lp;
-    private View black;                                   // الشاشة السودا
-    private WindowManager.LayoutParams blackLp;
+    static volatile boolean blackFront;                   // الشاشة السودا قدام دلوقتي
     private float d = 1f;                                 // densidad
     private int baseX = -1, baseY = -1;                   // مكان الشريط اللي اختاره هو (بالبكسل)
     private boolean dragging;
@@ -178,7 +177,7 @@ public class QuickBar extends Service {
     // ───────────────────────── الشريط ─────────────────────────
 
     private void show() {
-        if (showing) return;
+        if (showing || blackFront) return;
         try {
             wm = (WindowManager) getSystemService(WINDOW_SERVICE);
             build();
@@ -560,50 +559,28 @@ public class QuickBar extends Service {
 
     // ───────────────────────── الشاشة السودا ─────────────────────────
 
-    /** شاشة سودا بضغطة: طبقة سودا فوق كل حاجة وإضاءة الشاشة صفر. أول لمسة ترجّعها. */
+    /** شاشة سودا بضغطة: شاشة كاملة immersive بسطوع صفر، وأول لمسة ترجّع الشريط. */
     private void blackout() {
-        if (black != null || wm == null) return;
         try {
-            black = new View(this);
-            black.setBackgroundColor(Color.BLACK);
-            int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                    : WindowManager.LayoutParams.TYPE_PHONE;
-            // بنقيس الشاشة الحقيقية كلها (مش حدود نافذة التطبيق) عشان السواد يغطي شريط الـ dock كمان
-            int sw, sh;
-            try {
-                WindowManager wmm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-                android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
-                android.view.Display dp = wmm.getDefaultDisplay();
-                dp.getRealMetrics(dm);
-                sw = dm.widthPixels; sh = dm.heightPixels;
-                if (sw <= 0 || sh <= 0) throw new IllegalStateException("bad metrics");
-            } catch (Throwable t) {
-                sw = getResources().getDisplayMetrics().widthPixels;
-                sh = getResources().getDisplayMetrics().heightPixels;
-            }
-            blackLp = new WindowManager.LayoutParams(sw, sh,
-                type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                    | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.OPAQUE);
-            blackLp.gravity = Gravity.TOP | Gravity.LEFT;
-            blackLp.screenBrightness = 0f;
-            black.setOnTouchListener(new View.OnTouchListener() {
-                public boolean onTouch(View v, MotionEvent e) {
-                    if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { hideBlack(); return true; }
-                    return true;
-                }
-            });
-            hide();                          // الشريط بيختفي وهو سودا
-            wm.addView(black, blackLp);
+            blackFront = true;
+            hide();                                  // الشريط بيختفي وهو سودا
+            Intent i = new Intent(this, BlackScreen.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_NO_ANIMATION | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            startActivity(i);
         } catch (Throwable e) {
             Guard.log("barra: negro " + e);
-            hideBlack();
+            blackDone();
         }
     }
 
+    /** خلصت الشاشة السودا: نرجّع الشريط. */
+    static void blackDone() {
+        blackFront = false;
+        final QuickBar q = inst;
+        if (q != null) q.h.postDelayed(new Runnable() { public void run() { if (!q.destroyed) q.show(); } }, 150);
+    }
+
     private void hideBlack() {
-        if (black != null && wm != null) { try { wm.removeView(black); } catch (Throwable ignored) { } }
-        black = null;
-        if (!destroyed && enabled(this) && allowed(this)) h.postDelayed(new Runnable() { public void run() { show(); } }, 150);
+        blackFront = false;
     }
 }

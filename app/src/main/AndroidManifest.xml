@@ -52,6 +52,11 @@
                 <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
+        <!-- الشاشة السودا: شاشة كاملة immersive سودا بسطوع صفر، أول لمسة تقفلها -->
+        <activity android:name="com.stradaos.launcher.BlackScreen" android:exported="false"
+            android:excludeFromRecents="true" android:noHistory="true" android:launchMode="singleInstance"
+            android:taskAffinity="" android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize"/>
         <receiver android:name="com.stradaos.launcher.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
