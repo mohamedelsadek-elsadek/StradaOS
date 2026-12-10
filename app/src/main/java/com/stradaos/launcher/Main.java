@@ -1733,7 +1733,13 @@ public class Main extends Activity {
         pill.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openNavMenu(); } });
         topNavPill = pill;
         row.addView(pill, plp);
-        placeWrap(board, row, ox + 24, 10);
+        // Elsadek Car: toda la barra de arriba es UNA fila (reloj/fecha a la izquierda, clima/prayer/mic a la
+        // derecha, con un hueco elástico en medio). Antes eran dos bloques colocados a mano y se montaban.
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+        topBar.addView(row);
+        topBar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
         LinearLayout right = new LinearLayout(this);
         right.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
@@ -1745,7 +1751,10 @@ public class Main extends Activity {
         weatherTv.setPadding((int) (6 * s), 0, 0, 0);
         weatherBox.addView(weatherTv);
         weatherCityTv = tv("", 13, MUTED, false);
-        weatherCityTv.setPadding((int) (6 * s), 0, (int) (14 * s), 0);
+        weatherCityTv.setPadding((int) (6 * s), 0, (int) (10 * s), 0);
+        weatherCityTv.setSingleLine(true);
+        weatherCityTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        weatherCityTv.setMaxWidth((int) (104 * s));
         weatherBox.addView(weatherCityTv);
         View sep = new View(this);
         sep.setBackgroundColor(BTN);
@@ -1826,8 +1835,8 @@ public class Main extends Activity {
         right.addView(greetTv);
         // sin la tarjeta del vehículo, la velocidad y el aceite ocupan la barra de arriba: el saludo se oculta
         if (!showCar || vertical || prayerTv != null) greetTv.setVisibility(View.GONE);
-        if (extrasOn() && !vertical) place(board, right, ox + 380 + ex - (noDock ? 50 : 0), 6, 572, 54);
-        else place(board, right, ox + 400 + ex - (noDock ? 50 : 0), 14, 552, 32);
+        topBar.addView(right, new LinearLayout.LayoutParams(-2, -2));
+        place(board, topBar, ox + 24, 8, vertical ? 552 : 916 + ex, 54);
         if (noDock) {
             View appsBtn = circleIcon("apps", 40, 22, CIRCLE);
             place(board, appsBtn, ox + 914 + ex, 12, 40, 40);
@@ -9422,6 +9431,20 @@ public class Main extends Activity {
 
     private void refreshWeatherNow() { weatherAt = 0; weatherNow = null; maybeWeather(); }
 
+    /** El nombre que da el GPS puede ser larguísimo («الظهر الصحراوي الصالحة الجديدة») y se comía la barra
+     *  de arriba: en la barra van solo las dos primeras palabras. */
+    static String shortCity(String c) {
+        if (c == null) return "";
+        String t = c.trim();
+        if (t.length() > 16) {
+            int n = 0, cut = -1;
+            for (int i = 0; i < t.length(); i++) if (t.charAt(i) == ' ' && ++n == 2) { cut = i; break; }
+            if (cut > 0) t = t.substring(0, cut);
+        }
+        if (t.length() > 18) t = t.substring(0, 18) + "…";
+        return t;
+    }
+
     private void showWeather() {
         showPanelWeather();
         if (weatherBox == null) return;
@@ -9429,7 +9452,7 @@ public class Main extends Activity {
         weatherBox.setVisibility(View.VISIBLE);
         weatherIc.setImageBitmap(asset("ic/" + Weather.icon(weatherNow.code, weatherNow.day) + ".png"));
         weatherTv.setText(Math.round(weatherNow.temp) + "°" + weatherNow.unit);
-        weatherCityTv.setText(weatherNow.city != null ? weatherNow.city : I18n.t(Weather.describe(weatherNow.code)));
+        weatherCityTv.setText(shortCity(weatherNow.city != null ? weatherNow.city : I18n.t(Weather.describe(weatherNow.code))));
     }
 
     // ───────────────────────── panel de ajustes ─────────────────────────
