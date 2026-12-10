@@ -190,6 +190,8 @@ final class ObdProto {
         /** true لما نكون سألنا 0100 ورد. لو مردّش، بنحاول نسأل كل حاجة (مش بنقفل الباب). */
         boolean pidsKnown;
         int discoverFails;
+        /** 0 = تلقائي (ATSP0)، أو رقم بروتوكول ELM327 (3 = ISO 9141-2، 5 = KWP سريع، 6/7 = CAN). */
+        int forceProto;
 
         Answer rpmA, coolantA, speedA, fuelA;
         float volt = Float.NaN;
@@ -204,7 +206,7 @@ final class ObdProto {
             ch.cmd("ATL0", 2000);
             ch.cmd("ATS0", 2000);
             ch.cmd("ATH0", 2000);
-            ch.cmd("ATSP0", 2000);
+            ch.cmd("ATSP" + (forceProto == 0 ? "0" : String.valueOf(forceProto)), 3000);
             protocol = ch.cmd("ATDPN", 2500).replaceAll("[^0-9A]", "").trim();
             discover();
         }
@@ -226,6 +228,9 @@ final class ObdProto {
                     }
                 }
             }
+            // قطعة ردّت جدول فاضي (كل البتات صفر): دي مش معلومة، مش «العربية مش بتدي حاجة».
+            // بنسأل القرايات كلها ونشوف الرد بدل ما نقفل الباب على المستخدم، ومنفضلش نسأل 0100 كل ثانية.
+            if (pids.isEmpty()) { pidsKnown = false; discoverFails++; return; }
             pidsKnown = true;
             discoverFails = 0;
         }

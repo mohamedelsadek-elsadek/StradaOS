@@ -48,6 +48,9 @@ final class Obd {
     static Runnable onPending;
     /** الجلسة الحالية (تجهيز + قراية + القراءات المدعومة). */
     private static volatile ObdProto.Session sess;
+    /** تجربة كل البروتوكولات: بتتنفذ في نفس طابور القراية (سوكت واحد مايتكتبش من اتنين). */
+    static volatile boolean sweepRequested;
+    static volatile String sweepText = "";
 
     static void addLog(String s) {
         synchronized (log) {
@@ -95,7 +98,8 @@ final class Obd {
         ObdProto.Session s = sess;
         if (s == null) return "";
         StringBuilder b = new StringBuilder();
-        b.append("البروتوكول: ").append(s.protocol.length() == 0 ? "—" : s.protocol).append('\n');
+        b.append("البروتوكول: ").append(s.protocol.length() == 0 ? "—" : s.protocol)
+            .append(s.forceProto == 0 ? " (تلقائي)" : " (متفرض: ATSP" + s.forceProto + ")").append('\n');
         b.append("القراءات اللي بتديها القطعة: ").append(s.pidsText()).append('\n');
         b.append(pinLine("لفّات الموتور", "010C", s.rpmA, s.pidsKnown && !s.pids.contains(ObdProto.P_RPM)));
         b.append(pinLine("حرارة الموتور", "0105", s.coolantA, s.pidsKnown && !s.pids.contains(ObdProto.P_COOLANT)));
@@ -128,6 +132,7 @@ final class Obd {
             try {
                 connect(mac);
                 ObdProto.Session s = new ObdProto.Session(new Channel());
+                s.forceProto = p.getInt("obd_proto", 0);
                 sess = s;
                 status = "بيجهز القطعة…";
                 fire();
@@ -147,6 +152,7 @@ final class Obd {
                         final Runnable cb = onPending;
                         if (cb != null) main.post(cb);
                     }
+                    if (sweepRequested) { sweepRequested = false; doSweep(s, p); }
                     s.poll();
                     publish(s, p);
                     fire();
@@ -165,6 +171,42 @@ final class Obd {
         }
         close();
         status = "مش متوصلة";
+        fire();
+    }
+
+    /** طلب تجربة كل البروتوكولات (بتتنفذ في طابور القراية). */
+    static void sweep() { sweepText = "بيجرّب…"; sweepRequested = true; }
+
+    /**
+     * بيلف على البروتوكولات اللي ELM327 بيعرفها ويسأل كل واحد «0100» — ده اللي بيبيّن إذا كانت
+     * القطعة مش لاقية العربية أصلاً، ولا محتاجة بس بروتوكول متفرض.
+     */
+    private static void doSweep(ObdProto.Session s, SharedPreferences p) {
+        final int[] protos = {0, 3, 5, 6, 7, 1, 2};
+        final String[] names = {"تلقائي", "ISO 9141-2", "KWP سريع", "CAN 11/500", "CAN 29/500", "J1850 PWM", "J1850 VPW"};
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < protos.length; i++) {
+            String line = names[i] + " (ATSP" + protos[i] + "): ";
+            try {
+                s.raw("ATSP" + (protos[i] == 0 ? "0" : String.valueOf(protos[i])), 3000);
+                ObdProto.Answer a = s.ask(0x00, 12000);
+                int n = ObdProto.supportedSet(a, 0).size();
+                if (a.kind == ObdProto.OK) line += n + " قراية";
+                else line += a.kind == ObdProto.NO_DATA ? "مفيش رد من العربية" : a.kind == ObdProto.UNSUPPORTED ? "مش مدعوم"
+                    : a.kind == ObdProto.ERROR ? "خطأ" : "رد فاضي";
+                if (a.raw.length() > 0) line += " · " + a.raw;
+                b.append(line).append('\n');
+                sweepText = b.toString();
+                if (n > 0) { b.append("→ البروتوكول الشغال: ").append(names[i]).append('\n'); break; }
+            } catch (Throwable e) {
+                b.append(line).append("✗ ").append(e).append('\n');
+                sweepText = b.toString();
+            }
+        }
+        if (b.indexOf("البروتوكول الشغال") < 0) b.append("مفيش بروتوكول رد بقراءات: القطعة مش شايفة كمبيوتر العربية.\n");
+        try { s.raw("ATSP" + (s.forceProto == 0 ? "0" : String.valueOf(s.forceProto)), 3000); } catch (Throwable ignored) { }
+        sweepText = b.toString();
+        Extras.diag(p, "تجربة البروتوكولات: " + b.toString().replace('\n', ' '));
         fire();
     }
 

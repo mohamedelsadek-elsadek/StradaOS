@@ -6610,6 +6610,49 @@ public class Main extends Activity {
         b.setNegativeButton("Cerrar", null).show();
     }
 
+    /** تجربة كل بروتوكولات ELM327 على العربية: البروتوكول الشغال، أو إن القطعة مش شايفة العربية. */
+    private void obdSweep() {
+        if (!Obd.connected) { toast("القطعة مش متواصلة: دوّر العربية واستنى ثواني"); return; }
+        final TextView t = tv("", 13, TEXT, false);
+        t.setSingleLine(false); t.setEllipsize(null);
+        t.setPadding((int) (18 * s), (int) (10 * s), (int) (18 * s), (int) (10 * s));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(t);
+        final AlertDialog d = new TB(this, dlg()).setTitle("تجربة كل البروتوكولات").setView(sv).setNegativeButton("Cerrar", null)
+            .setNeutralButton("انسخ", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                try { ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("OBD", t.getText())); toast("اتنسخ"); } catch (Throwable e) { toast("مش عارف أنسخ"); }
+            }}).create();
+        final Runnable tick = new Runnable() { public void run() {
+            if (!d.isShowing()) return;
+            t.setText(Obd.sweepText.length() == 0 ? "بيجرّب…" : Obd.sweepText);
+            h.postDelayed(this, 800);
+        }};
+        Obd.sweep();
+        d.show();
+        h.post(tick);
+    }
+
+    /** أمر خام للقطعة: الرد حرفيًا زي ما رجع — أسرع طريقة نعرف بيها القطعة بتفهم ولا لأ. */
+    private void obdRaw() {
+        if (!Obd.connected) { toast("القطعة مش متواصلة: دوّر العربية واستنى ثواني"); return; }
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setText("0100");
+        in.setSingleLine(true);
+        new TB(this, dlg()).setTitle("أمر للقطعة").setView(in).setNegativeButton("Cerrar", null)
+            .setPositiveButton("ابعت", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                final String cmd = in.getText().toString().trim().toUpperCase(java.util.Locale.US).replace(" ", "");
+                if (cmd.length() == 0) return;
+                Obd.onPending = new Runnable() { public void run() {
+                    Obd.onPending = null;
+                    String r = Obd.pendingResult == null ? "مفيش رد" : Obd.pendingResult;
+                    new TB(Main.this, dlg()).setTitle("رد القطعة على " + cmd).setMessage(r).setNegativeButton("Cerrar", null).show();
+                    Extras.diag(prefs, "أمر يدوي " + cmd + " → " + r.replace('\n', ' '));
+                }};
+                toast("بيبعت " + cmd + "…");
+                Obd.request(cmd);
+            }}).show();
+    }
+
     /** الحالة والأرقام وكل اللي بيتبعت ويتستقبل: يبيّن القطعة شغالة ولا مضروبة. */
     private void obdTest() {
         final TextView t = tv("", 13, TEXT, false);
@@ -6629,6 +6672,8 @@ public class Main extends Activity {
             if (!d.isShowing()) return;
             StringBuilder b = new StringBuilder();
             b.append("الحالة: ").append(Obd.status).append('\n');
+            int fp = prefs.getInt("obd_proto", 0);
+            b.append("الإعداد: ").append(fp == 0 ? "تلقائي" : "بروتوكول متفرض ATSP" + fp).append('\n');
             if (Obd.version.length() > 0) b.append("القطعة: ").append(Obd.version).append('\n');
             b.append(Obd.diagText());
             b.append("فولت البطارية: ").append(Float.isNaN(Obd.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", Obd.volt)).append('\n');
@@ -9764,6 +9809,18 @@ public class Main extends Activity {
             toggle(ob, "قراية القطعة وتنبيهاتها", "فولت البطارية وشحن الدينامو وحرارة الموتور، مع تنبيه بالصوت", prefs.getBoolean("obd_on", true), new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("obd_on", i == 1).apply(); obdSync(); rebuild(); }});
             row(ob, "اختبار القطعة", Obd.status, null, new Runnable() { public void run() { obdTest(); } });
+            // البروتوكول: تلقائي في الأصل، ومتفرض لو القطعة مش لاقية العربية لوحدها
+            final int[] PROTOS = {0, 3, 5, 6, 7, 1, 2};
+            String[] PNAMES = {"تلقائي", "ISO 9141-2", "KWP سريع", "CAN 11/500", "CAN 29/500", "J1850 PWM", "J1850 VPW"};
+            int cur = prefs.getInt("obd_proto", 0), psel = 0;
+            for (int i = 0; i < PROTOS.length; i++) if (PROTOS[i] == cur) psel = i;
+            choice(ob, "بروتوكول القطعة", "سيبها «تلقائي» إلا لو القطعة مش عارفة تلاقي العربية، أو جرّب «جرّب كل البروتوكولات» تحت", PNAMES, psel, new IntCb() { public void on(int i) {
+                prefs.edit().putInt("obd_proto", PROTOS[i]).apply();
+                Extras.diag(prefs, "بروتوكول القطعة اتظبط: ATSP" + PROTOS[i]);
+                Obd.stop(); obdSync(); rebuild();
+            }});
+            row(ob, "جرّب كل البروتوكولات", "بيلف على بروتوكولات ELM327 ويسأل كل واحد: بيقول البروتوكول الشغال، أو إن القطعة مش شايفة العربية", null, new Runnable() { public void run() { obdSweep(); } });
+            row(ob, "أمر يدوي للقطعة", "تبعت أمر زي 0100 أو ATI وتشوف رد القطعة حرفيًا", null, new Runnable() { public void run() { obdRaw(); } });
             // اللي القطعة نفسها بتقول إنها بتديه — مش تخمين: لو قراية مش موجودة بتظهر هنا ناقصة
             row(ob, "القراءات اللي بتديها القطعة", "لفّات الموتور وحرارته والسرعة والوقود — اللي العربية بترد عليه فعلاً",
                 Obd.pidsText.length() == 0 ? "—" : Obd.pidsText, null);

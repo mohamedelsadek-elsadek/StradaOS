@@ -204,6 +204,39 @@ public final class ObdProtoTest {
             eq("نص القراءات", s.pidsText(), "؟");
         }
 
+        System.out.println("== 0100 بيرد جدول فاضي (كل البتات صفر): مش «مفيش قرايات»، بنسأل ونعرض الرد ==");
+        {
+            FakeElm e = new FakeElm()
+                .on("ATZ", "ELM327 v1.5")
+                .on("0100", "410000000000\r>")
+                .on("010C", "410C1F40\r>")
+                .on("0105", "41055A\r>");
+            ObdProto.Session s = new ObdProto.Session(e);
+            try { s.init(); s.poll(); } catch (Exception ex) { ok("init/poll بلا استثناء", false); }
+            ok("جدول فاضي = مش معلومة", !s.pidsKnown);
+            ok("بنسأل اللفات رغم الجدول الفاضي", s.want(ObdProto.P_RPM));
+            eq("اللفات اتقرت", s.rpm(), 2000);
+            eq("الحرارة اتقرت", s.coolant(), 50);
+            int n = 0;
+            for (String c : e.sent) if (c.equals("0100")) n++;
+            ok("سأل 0100 في أول دورة (مش بيعدي عليها)", n >= 1 && n <= 2);
+            for (int i = 0; i < 10; i++) { try { s.poll(); } catch (Exception ex) { } }
+            n = 0;
+            for (String c : e.sent) if (c.equals("0100")) n++;
+            ok("بطل يعيد 0100 كل ثانية (سألها " + n + " مرة)", n <= 6);
+        }
+
+        System.out.println("== بروتوكول متفرض ==");
+        {
+            FakeElm e = new FakeElm().on("ATZ", "ELM327 v1.5").on("ATSP5", "OK\r>").on("ATDPN", "A5\r>").on("0100", mask0100(12) + "\r>");
+            ObdProto.Session s = new ObdProto.Session(e);
+            s.forceProto = 5;
+            try { s.init(); } catch (Exception ex) { ok("init بلا استثناء", false); }
+            ok("بيتفرض ATSP5", e.sent.contains("ATSP5"));
+            ok("مش بيبعت ATSP0", !e.sent.contains("ATSP0"));
+            eq("البروتوكول اللي القطعة ردت بيه", s.protocol, "A5");
+        }
+
         System.out.println("== تقريب مستوى الوقود ==");
         {
             eq("0x00 → 0%", ObdProto.fuel(ObdProto.parse("012F", "412F00\r>")), 0);
