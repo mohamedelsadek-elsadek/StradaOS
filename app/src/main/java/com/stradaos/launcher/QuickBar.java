@@ -304,7 +304,7 @@ public class QuickBar extends Service {
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconBig, iconBig);
         ilp.gravity = Gravity.CENTER;
         f.addView(iv, ilp);
-        f.setLayoutParams(new LinearLayout.LayoutParams((int) (unit * peso), bigH));
+        f.setLayoutParams(new LinearLayout.LayoutParams(0, bigH, peso));
         drag(f, action, hold);
         return f;
     }
@@ -318,7 +318,7 @@ public class QuickBar extends Service {
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconBig, iconBig);
         ilp.gravity = Gravity.CENTER;
         f.addView(playIc, ilp);
-        f.setLayoutParams(new LinearLayout.LayoutParams((int) (unit * 1.12f), bigH));
+        f.setLayoutParams(new LinearLayout.LayoutParams(0, bigH, 1.12f));
         drag(f, new Runnable() { public void run() { playPause(); } }, false);
         return f;
     }
@@ -332,7 +332,7 @@ public class QuickBar extends Service {
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconMed, iconMed);
         ilp.gravity = Gravity.CENTER;
         f.addView(iv, ilp);
-        f.setLayoutParams(new LinearLayout.LayoutParams(medW, medH));
+        f.setLayoutParams(new LinearLayout.LayoutParams(0, medH, 1f));
         drag(f, action, false);
         return f;
     }
