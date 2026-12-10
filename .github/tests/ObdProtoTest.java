@@ -257,6 +257,18 @@ public final class ObdProtoTest {
             ok("بنقول إنه من العربية", s2.voltFromCar());
         }
 
+        System.out.println("== 0142 بيتسأل لوحده حتى لو جدول 0100 مش فيه ==");
+        {
+            FakeElm e = new FakeElm().on("ATZ", "ELM327 v2.1").on("ATDPN", "A0\r>")
+                .on("0100", mask0100(5, 12) + "\r>").on("0142", "41423714\r>").on("ATRV", "16.4V\r>");
+            ObdProto.Session s = new ObdProto.Session(e);
+            try { s.init(); s.poll(); } catch (Exception ex) { ok("init/poll بلا استثناء", false); }
+            ok("سأل 0142 لوحده", e.sent.contains("0142"));
+            ok("مش سأله ملزوق بأمر تاني", !e.sent.contains("01000142"));
+            eq("الفولت من الكمبيوتر 14.1", s.supplyVolt(), 14.1f);
+            ok("مصدره كمبيوتر العربية", s.voltFromCar());
+        }
+
         System.out.println("== تقريب مستوى الوقود ==");
         {
             eq("0x00 → 0%", ObdProto.fuel(ObdProto.parse("012F", "412F00\r>")), 0);

@@ -276,7 +276,8 @@ final class ObdProto {
             rpmA = want(P_RPM) ? ask(P_RPM, 2500) : null;
             speedA = want(P_SPEED) ? ask(P_SPEED, 2500) : null;
             fuelA = want(P_FUEL) ? ask(P_FUEL, 2500) : null;
-            voltA = want(P_VOLT) ? ask(P_VOLT, 2500) : null;
+            // 0142 بنسأله دايمًا لوحده (مش مربوط بجدول 0100): عربيات كتير بترد عليه وبتسيب البت في الجدول فاضي
+            voltA = ask(P_VOLT, 1800);
             voltMod = ObdProto.voltModule(voltA);
         }
 

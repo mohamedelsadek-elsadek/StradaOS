@@ -112,6 +112,9 @@ adb shell input swipe 640 620 640 120 400; sleep 2
 adb exec-out screencap -p > capturas/39-obd-ajustes.png
 adb shell input swipe 640 620 640 160 400; sleep 2
 adb exec-out screencap -p > capturas/39b-obd-ajustes.png
+# قسم «قطعة الكشف (OBD)» كامل: نزول تدريجي بصور لحد ما الصفوف كلها تبان
+adb shell am start -n $A --es prueba ajustes:3; sleep 4
+for i in 1 2 3 4 5 6 7 8; do adb shell input swipe 640 600 640 300 900; sleep 1.2; adb exec-out screencap -p > capturas/39c-obd-$i.png; done
 # 5) botones 3D grandes: «Volver a tu ubicación» amarillo en el mapa y «Volver al inicio» en los ajustes
 adb shell am start -n $A --es prueba inicio; sleep 3
 adb shell input swipe 760 260 560 330 600; shot 21-movido 1.5

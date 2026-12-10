@@ -6868,7 +6868,7 @@ public class Main extends Activity {
             if (Obd.version.length() > 0) b.append("القطعة: ").append(Obd.version).append('\n');
             b.append(Obd.diagText());
             b.append("فولت البطارية: ").append(Float.isNaN(Obd.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", Obd.volt))
-                .append(Obd.voltCal ? " (معاير)" : " (مش معاير: زي ما القطعة بتقوله)").append('\n');
+                .append(Obd.voltFromCar ? " (من كمبيوتر العربية 0142)" : Obd.voltCal ? " (معاير)" : " (من القطعة، مش معاير)").append('\n');
             b.append("حرارة الموتور: ").append(Obd.coolant == Integer.MIN_VALUE ? "—" : Obd.coolant + "°").append('\n');
             b.append("لفّات الموتور: ").append(Obd.rpm < 0 ? "—" : Obd.rpm == 0 ? "الموتور مطفي" : Obd.rpm + " لفة/دقيقة").append('\n');
             b.append("السرعة من العربية: ").append(Obd.speed < 0 ? "—" : Obd.speed + " كم/س").append("\n\n");
@@ -10016,7 +10016,8 @@ public class Main extends Activity {
             row(ob, "أمر يدوي للقطعة", "تبعت أمر زي 0100 أو ATI وتشوف رد القطعة حرفيًا", null, new Runnable() { public void run() { obdRaw(); } });
             // الفولت: القطعة بتقيس كهربا مدخلها هي (بتطلع غلط في النسخ المقلدة) — المستخدم بيعايرها بفولتميتر مرة واحدة
             row(ob, "تصحيح الفولت", "القطعة بتقول فولت غلط؟ اقرا الحقيقي من فولتميتر على البطارية واكتبه هنا مرة واحدة، والتطبيق يطرح الفرق من كل قراية",
-                prefs.getBoolean("obd_volt_cal", false) ? String.format(java.util.Locale.US, "%+.1f V", prefs.getFloat("obd_volt_off", 0f)) : "مش معاير",
+                Obd.voltFromCar ? "من الكمبيوتر (0142) — مش محتاج تصحيح"
+                    : prefs.getBoolean("obd_volt_cal", false) ? String.format(java.util.Locale.US, "%+.1f V", prefs.getFloat("obd_volt_off", 0f)) : "مش معاير",
                 new Runnable() { public void run() { voltCal(); } });
             row(ob, "حاسبة التفويلة (بنزين)", "بديل مستوى الوقود اللي العربية مش بتديه: كيلو/لتر ولتر/١٠٠ كم وتكلفة الكيلو من تفويلاتك",
                 fuelLastKml(), new Runnable() { public void run() { fuelCalc(); } });

@@ -30,6 +30,7 @@ final class Obd {
     static volatile float volt = Float.NaN;       // اللي بيتعرض: بعد التصحيح
     static volatile float voltRaw = Float.NaN;    // زي ما القطعة قالته بالحرف
     static volatile boolean voltCal;              // المستخدم عاير الفولت بفولتميتر
+    static volatile boolean voltFromCar;          // الفولت جاي من 0142 (كمبيوتر العربية) مش من ATRV
     static volatile int coolant = Integer.MIN_VALUE, rpm = -1, speed = -1, fuel = -1;
     /** حالة كل قراية زي ما رجعت من القطعة (ObdProto.OK / NO_DATA / UNSUPPORTED / ERROR)؛ -1 = مش متوصلة. */
     static volatile int stRpm = -1, stCoolant = -1, stSpeed = -1, stFuel = -1;
@@ -266,6 +267,7 @@ final class Obd {
         voltRaw = s.supplyVolt();
         float off = p.getFloat("obd_volt_off", 0f);
         voltCal = p.getBoolean("obd_volt_cal", false);
+        voltFromCar = s.voltFromCar();
         volt = Float.isNaN(voltRaw) ? Float.NaN : voltRaw + off;
         coolant = s.coolant();
         int r = s.rpm();
