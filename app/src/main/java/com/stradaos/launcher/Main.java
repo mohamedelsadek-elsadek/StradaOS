@@ -859,7 +859,7 @@ public class Main extends Activity {
                 else if ("obd-demo-parcial".equals(v) && cyberDash != null) {   // rpm sí · temperatura no soportada · gasolina sin dato
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
                     cyberDash.setObd(true, 820, Integer.MIN_VALUE, -1);
-                    cyberDash.setObdMsg("", I18n.t("No soportado"), I18n.t("Sin dato"));
+                    cyberDash.setObdMsg("", I18n.t("No soportado"), I18n.t("El carro no da gasolina"));
                     cyberDash.setSpeed(14, true);
                     cyberDash.setTrip(true, "0:42", "9.8");
                 }
@@ -2225,6 +2225,8 @@ public class Main extends Activity {
         // الموتور مطفي: القطعة بترد «مفيش رد» على اللفات، والصفر هو القراية الصح مش رسالة غياب
         if (pid == ObdProto.P_RPM && st == ObdProto.NO_DATA) return "";
         if (st == ObdProto.UNSUPPORTED) return I18n.t("No soportado");
+        // الصني مابتديش مستوى الوقود ولا معدل الصرف على الـOBD: نقولها صريحة بدل «مفيش قراية» الغامضة
+        if (pid == ObdProto.P_FUEL) return I18n.t("El carro no da gasolina");
         return I18n.t("Sin dato");
     }
 

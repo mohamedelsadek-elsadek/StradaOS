@@ -1273,3 +1273,4 @@ Mapa en 3D	الخريطة 3D
 El mapa inclinado, como en la navegación del celular	الخريطة مايلة زي الملاحة في الموبايل
 No soportado	مش مدعومة
 Sin dato	مفيش قراية
+El carro no da gasolina	العربية مش بتدي الوقود
