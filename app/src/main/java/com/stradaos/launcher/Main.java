@@ -112,6 +112,8 @@ public class Main extends Activity {
     static float FONT = 1f;
     /** x donde empieza el área de tarjetas (con la barra lateral a la izquierda), alto de las tarjetas y arriba del dock. */
     private float ox, cardH = 380, dockTop = 456, boardH = 600;
+    /** دوك الميديا الثابت تحت + صف التطبيقات فوقه */
+    private float dockStrip = 0, dockRowH = 78, dockSlotW = 138, dockX0 = 38;
     /**
      * Diseño vertical (2.21, issue #17): pantallas en retrato tipo Tesla. El lienzo mide 720 de ancho y el alto que
      * tenga la pantalla: arriba el mapa grande, debajo la tarjeta del vehículo y el reproductor, y abajo la barra.
@@ -843,30 +845,30 @@ public class Main extends Activity {
                 else if ("dividir-aviso".equals(v)) splitHint("com.android.chrome");
                 else if ("cyber-demo".equals(v) && cyberDash != null) {   // pruebas: números como con la pieza OBD
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;   // que el GPS y el reloj no lo borren
-                    cyberDash.setObd(true, 2350, 89, 62);
+                    cyberDash.setObd(true, 2350, 89, 14.1f, 45);
                     cyberDash.setRange(412);   // pruebas: autonomía ya aprendida, para ver cómo queda la caja del combustible
                     cyberDash.setSpeed(78, true);
                     cyberDash.setTrip(true, "1:16", "32.6");
                 }
                 else if ("obd-demo".equals(v) && cyberDash != null) {   // pruebas: las tres cajas con número (como con la pieza conectada)
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
-                    cyberDash.setObd(true, 820, 89, 62);
-                    cyberDash.setObdMsg("", "", "");
+                    cyberDash.setObd(true, 820, 89, 14.1f, 38);
+                    cyberDash.setObdMsg("", "", "", "");
                     cyberDash.setRange(412);
                     cyberDash.setSpeed(14, true);
                     cyberDash.setTrip(true, "0:42", "9.8");
                 }
                 else if ("obd-demo-parcial".equals(v) && cyberDash != null) {   // rpm sí · temperatura no soportada · gasolina sin dato
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
-                    cyberDash.setObd(true, 820, Integer.MIN_VALUE, -1);
-                    cyberDash.setObdMsg("", I18n.t("No soportado"), I18n.t("El carro no da gasolina"));
+                    cyberDash.setObd(true, 820, Integer.MIN_VALUE, 14.1f, -1);
+                    cyberDash.setObdMsg("", I18n.t("No soportado"), "", I18n.t("Sin dato"));
                     cyberDash.setSpeed(14, true);
                     cyberDash.setTrip(true, "0:42", "9.8");
                 }
                 else if ("obd-demo-sin".equals(v) && cyberDash != null) {   // sin pieza elegida: lo que se veía en el carro
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
-                    cyberDash.setObd(false, -1, Integer.MIN_VALUE, -1);
-                    cyberDash.setObdMsg(I18n.t("Sin conectar"), I18n.t("Sin conectar"), I18n.t("Sin conectar"));
+                    cyberDash.setObd(false, -1, Integer.MIN_VALUE, Float.NaN, -1);
+                    cyberDash.setObdMsg(I18n.t("Sin conectar"), I18n.t("Sin conectar"), I18n.t("Sin conectar"), I18n.t("Sin conectar"));
                     cyberDash.setSpeed(14, true);
                     cyberDash.setTrip(true, "0:42", "9.8");
                 }
@@ -1474,7 +1476,16 @@ public class Main extends Activity {
         boardH = dh;
         ox = sideDock && railLeft ? RAIL + 8 : 0;   // la barra lateral, por defecto del lado del reproductor (el del conductor)
         // compacta (2.17, Druids07): más baja que antes (500), con menos espacio arriba y abajo
-        dockTop = sideDock ? dh : noDock ? 600 : compactDock ? 512 : 456;
+        // دوك الميديا الثابت تحت (56 بكسل) وصف التطبيقات فوقه — الكروت بتفضل بنفس حجمها تقريبًا
+        float dpx = getResources().getDisplayMetrics().density;
+        dockStrip = Math.max(44f, 56f * dpx / Math.max(0.2f, s));
+        if (sideDock || noDock) {
+            dockStrip = 0;
+            dockTop = sideDock ? dh : 600;
+        } else {
+            float dockY = dh - 12 - dockStrip;
+            dockTop = dockY - 84;
+        }
         cardH = sideDock ? dh - 80 : dockTop - 76;
         mapY = rowY = 64;
         mapH = cardH;
@@ -2170,7 +2181,7 @@ public class Main extends Activity {
                 due ? I18n.t("¡Cambiar!") : I18n.integer(Math.round(toUnit(left))),
                 fr >= 1 ? CyberDash.HOT : fr >= 0.9f ? CyberDash.WARN : CyberDash.GOLD);
         } else cyberDash.setOil(-1, "", "", 0);
-        cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
+        cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.volt, Obd.load);
         obdTileMsgs();
         fuelLearn();
         cyberDash.setRange(fuelRangeKm());
@@ -2224,6 +2235,7 @@ public class Main extends Activity {
         if (st == ObdProto.OK) return "";
         // الموتور مطفي: القطعة بترد «مفيش رد» على اللفات، والصفر هو القراية الصح مش رسالة غياب
         if (pid == ObdProto.P_RPM && st == ObdProto.NO_DATA) return "";
+        if (pid == ObdProto.P_VOLT && Float.isNaN(Obd.volt)) return I18n.t("Sin dato");
         if (st == ObdProto.UNSUPPORTED) return I18n.t("No soportado");
         // الصني مابتديش مستوى الوقود ولا معدل الصرف على الـOBD: نقولها صريحة بدل «مفيش قراية» الغامضة
         if (pid == ObdProto.P_FUEL) return I18n.t("El carro no da gasolina");
@@ -2233,7 +2245,8 @@ public class Main extends Activity {
     /** Las tres frases de las cajas del tablero (rpm, temperatura, gasolina). */
     private void obdTileMsgs() {
         if (cyberDash == null) return;
-        cyberDash.setObdMsg(obdTileMsg(ObdProto.P_RPM), obdTileMsg(ObdProto.P_COOLANT), obdTileMsg(ObdProto.P_FUEL));
+        cyberDash.setObdMsg(obdTileMsg(ObdProto.P_RPM), obdTileMsg(ObdProto.P_COOLANT),
+            obdTileMsg(ObdProto.P_VOLT), obdTileMsg(ObdProto.P_LOAD));
     }
 
     private TextView oilValTv, oilLblTv;
@@ -2264,6 +2277,7 @@ public class Main extends Activity {
     private final LocationListener odoListener = new LocationListener() {
         public void onLocationChanged(Location l) {
             if (extrasOn()) try {
+                lastFixLoc = l;
                 long wall = System.currentTimeMillis();
                 if (lastFixWall > 0 && wall - lastFixWall > 10 * 60000L) carStarted("gps");
                 lastFixWall = wall;
@@ -2273,7 +2287,7 @@ public class Main extends Activity {
                     if (lm > 0 && wall - lm > greetGap()) carStarted("movimiento");
                     if (wall - lm > 30000) prefs.edit().putLong("last_move", wall).apply();
                 }
-                Extras.tripStep(prefs, l); Extras.posStep(prefs, l); safetyStep(l); radarStep(l, l.hasSpeed() ? l.getSpeed() * 3.6f : 0);
+                Extras.tripStep(prefs, l); Extras.posStep(prefs, l); safetyStep(l); radarStep(l, Obd.connected && Obd.speed >= 0 ? Obd.speed : l.hasSpeed() ? l.getSpeed() * 3.6f : 0);
                 h.removeCallbacks(parkCheck);
                 h.postDelayed(parkCheck, 70000);   // دقيقة من غير قراية جديدة (الـ GPS بيسكت والعربية واقفة) = ركنت
                 if (idleBefore && Extras.tripStartMs(prefs) > 0) {   // رحلة جديدة بدأت (بعد وقفة 20 دقيقة): أضمن علامة
@@ -4305,17 +4319,28 @@ public class Main extends Activity {
         // tamaños según la barra: normal (como siempre), compacta (menos alta) o lateral (botones al costado)
         // 2.19: cantidad de botones (4 a 10) y tamaño de los íconos (Tinoyevski #18, MIGSGx #12). 7 y normal = lo de siempre.
         final int n = dockCount;
+        // الصف بيمشي على 85% من عرض الشاشة في النص، وارتفاعه أقل عشان يبقى فوق دوك الميديا
+        dockRowH = Math.min(84, boardH - dockTop - 4);
+        if (!sideDock && !vertical) {
+            float total = (1024 + ex) * 0.85f;
+            dockSlotW = total / n;
+            dockX0 = ((1024 + ex) - total) / 2f;
+        } else {
+            dockSlotW = n == 7 && !vertical ? 138 + ex / 6 : (948 + ex) / (float) n;
+            dockX0 = 38;
+        }
         int isz = prefs.getInt("dock_icon_size", 1);
         float ik = isz == 0 ? 0.82f : isz == 2 ? 1.2f : 1f;
         final float railX = railLeft ? 16 : 1016 + ex, step = (boardH - 24) / (float) n;
-        float cs0 = (sideDock ? (dockLabels ? 40 : 48) : compactDock ? 50 : 64) * ik;
-        if (sideDock) cs0 = Math.min(cs0, step - (dockLabels ? 18 : 6));          // que quepan en la barra lateral
+        float cs0 = (sideDock ? (dockLabels ? 40 : 48) : compactDock ? 50 : 54) * ik;
+        if (sideDock) cs0 = Math.min(cs0, step - (dockLabels ? 18 : 6));
+        if (!sideDock && !vertical && !compactDock) cs0 = Math.min(cs0, dockRowH - 34);          // que quepan en la barra lateral
         final float lblSize = sideDock ? 10 : compactDock ? 12 : 13, lblPad = sideDock ? 2 : compactDock ? 2 : 8;
         final boolean appStyle = "apps".equals(prefs.getString("dock_style", "circle"));
         final boolean colorStyle = "color".equals(prefs.getString("dock_style", "circle"));
         // botones a lo ancho: con 7 se usan las posiciones de siempre; con otra cantidad se reparten parejo
-        final float slotW = n == 7 && !vertical ? 138 + ex / 6 : (948 + ex) / (float) n, itemW = Math.min(120, slotW - 4);
-        final float x0 = n == 7 && !vertical ? 38 : 38 + (slotW - itemW) / 2;
+        final float slotW = dockSlotW, itemW = Math.min(120, slotW - 4);
+        final float x0 = dockX0 + (slotW - itemW) / 2;
         if (vertical) cs0 = Math.min(cs0, slotW - 10);                            // con muchos botones, que no se monten
         final float cs = cs0;          // círculo
         if (sideDock) {
@@ -4378,7 +4403,7 @@ public class Main extends Activity {
             }
             if (sideDock) { b.setGravity(Gravity.CENTER); place(board, b, railX, 12 + step * i, RAIL, step); }
             else if (compactDock) { b.setGravity(Gravity.CENTER); place(board, b, x0 + slotW * i, dockTop + 4, itemW, boardH - dockTop - 8); }
-            else place(board, b, x0 + slotW * i, dockTop + (dockLabels ? 18 : 6), itemW, dockLabels ? 110 : 132);
+            else place(board, b, x0 + slotW * i, dockTop + 2, itemW, dockRowH - 4);
             b.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) { runDock(idx); }
             });
@@ -4481,15 +4506,15 @@ public class Main extends Activity {
 
     /** Elsadek Car: زرار عريض ملوّن (أيقونة واسم) بدل الدايرة. */
     private void dockBar(final int i, String t, int n) {
-        float bw = (948 + ex) / (float) n, w = bw - 8, hgt = compactDock ? boardH - dockTop - 16 : 78;
-        float y = compactDock ? dockTop + 8 : dockTop + (boardH - dockTop - hgt) / 2;
+        float bw = dockSlotW, w = bw - 8, hgt = compactDock ? boardH - dockTop - 16 : Math.min(78, dockRowH - 4);
+        float y = compactDock ? dockTop + 8 : dockTop + (dockRowH - hgt) / 2f;
         boolean wide = w >= 150;
         final String fnId = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
         final boolean appShortcut = t.startsWith("app:");
         boolean tile = !appShortcut && hasTile(fnId);
         // Azulejo 3D (Elsadek Car): llena todo el hueco del botón, con el nombre encima del azulejo abajo.
         // Los accesos directos a apps usan el mismo azulejo, con el icono real de la app dentro.
-        float bh = (tile || appShortcut) ? Math.min(w, boardH - dockTop - 6) : hgt;
+        float bh = (tile || appShortcut) ? Math.min(w, compactDock ? boardH - dockTop - 6 : dockRowH - 6) : hgt;
         ViewGroup b;
         if (tile || appShortcut) {
             FrameLayout fb = new FrameLayout(this);
@@ -4585,7 +4610,7 @@ public class Main extends Activity {
             lb.addView(l, llp);
             b = lb;
         }
-        place(board, b, 38 + bw * i + 4, y - (bh - hgt) / 2f, w, bh);
+        place(board, b, dockX0 + bw * i + 4, y - (bh - hgt) / 2f, w, bh);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { runDock(i); }
         });
@@ -6345,10 +6370,10 @@ public class Main extends Activity {
         if (cyberDash != null) {
             // con la pieza conectada, la velocidad del tablero cyber es la de la computadora del carro
             if (Obd.connected && Obd.speed >= 0) cyberDash.setSpeed(useMph() ? Obd.speed * 0.621371f : Obd.speed, true);
-            cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
+            cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.volt, Obd.load);
             obdTileMsgs();
-            fuelLearn();
-            cyberDash.setRange(fuelRangeKm());
+            // تنبيهات حد السرعة بتشتغل على سرعة العربية كمان، مش بس لما الـGPS يبعت
+            if (Obd.connected && Obd.speed >= 0 && lastFixLoc != null) safetyStep(lastFixLoc);
         }
         if (obdTv == null) return;
         String t;
@@ -7661,6 +7686,8 @@ public class Main extends Activity {
      */
     private int roadLast = -1;
     private long roadLastAt = -3600000L;
+
+    private Location lastFixLoc;
 
     private void safetyStep(Location l) {
         int hwLim = prefs.getInt("speed_limit", 120), cityLim = prefs.getInt("speed_city", extrasOn() ? 80 : 60);

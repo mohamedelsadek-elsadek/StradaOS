@@ -38,9 +38,10 @@ public class CyberDash extends View {
     private float target, val, max = 200;
     private long last;
     private boolean ok, mph;
-    private int rpm = -1, coolant = Integer.MIN_VALUE, fuel = -1;
+    private int rpm = -1, coolant = Integer.MIN_VALUE, load = -1;
+    private float voltV = Float.NaN;
     private boolean obd;
-    private final String[] obdMsg = {"", "", ""};   // estado por caja (rpm, temperatura, gasolina): «غير متصلة»، «مش مدعومة»…
+    private final String[] obdMsg = {"", "", "", ""};   // estado por caja (rpm, temperatura, gasolina): «غير متصلة»، «مش مدعومة»…
     private float rangeKm = -1;     // autonomía estimada (km); <0 = todavía no hay datos para calcularla
     private boolean tripOn;
     private String tripTime = "0:00", tripDist = "0.0", distUnit = "km";
@@ -73,8 +74,8 @@ public class CyberDash extends View {
     }
 
     /** Lo que llega de la pieza OBD; connected=false muestra «—». */
-    public void setObd(boolean connected, int rpm, int coolant, int fuel) {
-        obd = connected; this.rpm = rpm; this.coolant = coolant; this.fuel = fuel;
+    public void setObd(boolean connected, int rpm, int coolant, float volt, int load) {
+        obd = connected; this.rpm = rpm; this.coolant = coolant; this.voltV = volt; this.load = load;
         invalidate();
     }
 
@@ -86,14 +87,15 @@ public class CyberDash extends View {
     }
 
     /** Texto corto para las cajas cuando no hay datos (p. ej. «غير متصلة»); vacío = «—» de siempre. */
-    public void setObdMsg(String m) { setObdMsg(m, m, m); }
+    public void setObdMsg(String m) { setObdMsg(m, m, m, m); }
 
     /** Lo mismo, pero una frase por caja: rpm, temperatura y gasolina. Así cada una dice su motivo
      *  (sin conectar / conectando / no soportada / sin dato) en vez de una sola frase para las tres. */
-    public void setObdMsg(String rpmMsg, String coolMsg, String fuelMsg) {
-        String a = rpmMsg == null ? "" : rpmMsg, b = coolMsg == null ? "" : coolMsg, c = fuelMsg == null ? "" : fuelMsg;
-        if (a.equals(obdMsg[0]) && b.equals(obdMsg[1]) && c.equals(obdMsg[2])) return;
-        obdMsg[0] = a; obdMsg[1] = b; obdMsg[2] = c;
+    public void setObdMsg(String rpmMsg, String coolMsg, String voltMsg, String loadMsg) {
+        String a = rpmMsg == null ? "" : rpmMsg, b = coolMsg == null ? "" : coolMsg,
+            c = voltMsg == null ? "" : voltMsg, d = loadMsg == null ? "" : loadMsg;
+        if (a.equals(obdMsg[0]) && b.equals(obdMsg[1]) && c.equals(obdMsg[2]) && d.equals(obdMsg[3])) return;
+        obdMsg[0] = a; obdMsg[1] = b; obdMsg[2] = c; obdMsg[3] = d;
         invalidate();
     }
 
@@ -204,8 +206,7 @@ public class CyberDash extends View {
             txt.clearShadowLayer();
         }
 
-        boolean oilBox = oilFrac >= 0;
-        int nTiles = oilBox ? 4 : 3;
+        int nTiles = 4;
         float tilesH = 62 * k, ty = h - pad - tilesH, tg = 6 * k, tw = (w - pad * 2 - tg * (nTiles - 1)) / nTiles;
 
         // ── velocímetro en relieve ──
@@ -303,17 +304,16 @@ public class CyberDash extends View {
                 lbl = I18n.t("Temperatura"); v = has ? coolant + "°" : na; fr = (coolant - 40) / 90f;
                 col = coolant >= 105 ? HOT : coolant >= 100 ? WARN : PINK;
             } else if (i == 2) {
-                lbl = I18n.t("Gasolina"); v = obd && fuel >= 0 ? fuel + "%" : na; fr = fuel / 100f;
-                col = fuel >= 0 && fuel < 15 ? HOT : GREEN;
-                showRange = obd && fuel >= 0 && rangeKm > 0;
-                if (showRange) {   // la autonomía va en el rótulo: «وقود · ≈412 كم», sin apretar el número ni la barra
-                    float rk = mph ? rangeKm * 0.621371f : rangeKm;
-                    lbl = lbl + " · ≈" + I18n.integer(Math.round(rk)) + " " + distUnit;
-                }
+                // فولت البطارية من كمبيوتر العربية (0142) — أدق بكتير من قراية القطعة لنفسها
+                boolean hasV = obd && !Float.isNaN(voltV);
+                lbl = I18n.t("Voltaje"); v = hasV ? String.format(java.util.Locale.US, "%.1f V", voltV) : na;
+                fr = (voltV - 11f) / 4f;
+                col = voltV < 12.2f ? WARN : voltV > 15.2f ? HOT : GREEN;
             } else {
-                lbl = oilLabel; v = oilText; fr = oilFrac; col = oilColor;
+                lbl = I18n.t("Carga"); v = obd && load >= 0 ? load + "%" : na; fr = load / 100f;
+                col = load > 85 ? HOT : load > 60 ? WARN : ORANGE;
             }
-            boolean none = !obd && i < 3 || "—".equals(v);
+            boolean none = !obd || "—".equals(v);
             if (none) fr = 0;
             float tx = pad + i * (tw + tg), mx = tx + tw / 2;
             box3d(tx, ty, tx + tw, ty + tilesH - 4 * k, none ? BLUE : col, 10 * k);

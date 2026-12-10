@@ -20,6 +20,7 @@ final class ObdProto {
     static final int P_RPM = 0x0C;       // لفّات الموتور
     static final int P_SPEED = 0x0D;     // سرعة العربية
     static final int P_FUEL = 0x2F;      // مستوى الوقود %
+    static final int P_LOAD = 0x04;      // حمل الموتور %
     static final int P_VOLT = 0x42;      // فولت كمبيوتر العربية (ADC) — أدق من ATRV بكتير
 
     // ── أنواع الرد ──
@@ -130,6 +131,12 @@ final class ObdProto {
         return a.data[0];
     }
 
+    /** حمل الموتور %: A × 100 ÷ 255. */
+    static int load(Answer a) {
+        if (a == null || a.kind != OK || a.data == null || a.data.length < 1) return -1;
+        return Math.round(a.data[0] * 100f / 255f);
+    }
+
     /** مستوى الوقود %: A × 100 ÷ 255. */
     static int fuel(Answer a) {
         if (a == null || a.kind != OK || a.data == null || a.data.length < 1) return -1;
@@ -207,7 +214,7 @@ final class ObdProto {
         /** تصحيح الفولت اللي المستخدم ظبطه بفولتميتر (بيتطرح من قراية القطعة). */
         float voltCalOff;
 
-        Answer rpmA, coolantA, speedA, fuelA, voltA;
+        Answer rpmA, coolantA, speedA, fuelA, voltA, loadA;
         float volt = Float.NaN;      // من ATRV (كهربا القطعة نفسها)
         float voltMod = Float.NaN;   // من 0142 (كمبيوتر العربية) — بنفضّله
 
@@ -278,6 +285,7 @@ final class ObdProto {
             fuelA = want(P_FUEL) ? ask(P_FUEL, 2500) : null;
             // 0142 بنسأله دايمًا لوحده (مش مربوط بجدول 0100): عربيات كتير بترد عليه وبتسيب البت في الجدول فاضي
             voltA = ask(P_VOLT, 1800);
+            loadA = want(P_LOAD) ? ask(P_LOAD, 2500) : null;
             voltMod = ObdProto.voltModule(voltA);
         }
 
@@ -291,6 +299,7 @@ final class ObdProto {
         int coolant() { return ObdProto.coolant(coolantA); }
         int speed() { return ObdProto.speed(speedA); }
         int fuel() { return ObdProto.fuel(fuelA); }
+        int load() { return ObdProto.load(loadA); }
 
         /** القراءات المدعومة كنص مختصر للشاشة («0105 010C 010D»). */
         String pidsText() {

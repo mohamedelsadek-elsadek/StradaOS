@@ -1010,6 +1010,8 @@ Esperando señal GPS para guardar ubicación	Waiting for GPS signal to save loca
 Guardado en Casa	Saved as Home
 Guardado en Trabajo	Saved as Work
 Gasolina	Fuel
+Voltaje	Voltage
+Carga	Engine load
 Salud	Health
 Parqueo	Parking
 Comida	Food

@@ -215,17 +215,17 @@ public class QuickBar extends Service {
 
     /** medidas: نسبة من عرض الشاشة، عشان تبقى كبيرة وواضحة على أي مقاس */
     private void medir() {
+        // دوك ثابت تحت: بعرض الشاشة (بهامش 12 من الجنب) وارتفاع 56
         int sw = getResources().getDisplayMetrics().widthPixels;
-        barW = Math.max((int) (320 * d), Math.min((int) (560 * d), (int) (sw * 0.34f)));
-        padPx = Math.max((int) (5 * d), (int) (barW * 0.022f));
-        gapPx = Math.max((int) (4 * d), (int) (barW * 0.018f));
-        int inner = barW - padPx * 2 - gapPx * 4;
-        unit = (int) (inner / 4.54f);
-        bigH = (int) (unit * 0.82f);
-        medW = (int) ((barW - padPx * 2 - gapPx * 4) / 5f);
-        medH = (int) (bigH * 0.62f);
-        iconBig = (int) (unit * 0.50f);
-        iconMed = (int) (medW * 0.46f);
+        barW = sw - (int) (24 * d);
+        padPx = (int) (5 * d);
+        gapPx = (int) (6 * d);
+        bigH = (int) (46 * d);
+        unit = (int) (58 * d);
+        medW = unit;
+        medH = (int) (28 * d);
+        iconBig = (int) (22 * d);
+        iconMed = (int) (15 * d);
     }
 
     private void build() {
@@ -238,6 +238,7 @@ public class QuickBar extends Service {
         bg.setColor(0xE61A1D22);                      // أسود شفاف شوية: تشوف اللي وراه
         bg.setStroke(Math.max(1, (int) d), 0x33FFFFFF);
         bar.setBackground(bg);
+        bar.setGravity(Gravity.CENTER_HORIZONTAL);
         bar.setPadding(padPx, padPx, padPx, padPx);
         if (Build.VERSION.SDK_INT >= 21) bar.setElevation(8 * d);
 
@@ -274,13 +275,12 @@ public class QuickBar extends Service {
 
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
-        lp = new WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+        lp = new WindowManager.LayoutParams(barW, WindowManager.LayoutParams.WRAP_CONTENT,
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.LEFT;
-        loadPos();
-        lp.x = baseX;
-        lp.y = baseY;
+        lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        lp.x = 0;
+        lp.y = (int) (12 * d);
         try { wm.addView(bar, lp); } catch (Throwable e) { Guard.log("barra: añadir " + e); showing = false; return; }
         bar.post(new Runnable() { public void run() {
             if (bar == null) return;
@@ -413,29 +413,18 @@ public class QuickBar extends Service {
                         return true;
                     case MotionEvent.ACTION_MOVE: {
                         float dx = e.getRawX() - downRawX, dy = e.getRawY() - downRawY;
+                        // الشريط بقى دوك ثابت: مفيش سحب (كان بيلخبط الشكل وهو عايم فوق المحتوى)
                         if (!dragging && Math.abs(dx) + Math.abs(dy) > 12 * d) {
                             dragging = true;
                             cancelRepeat();
                             view.setPressed(false);
-                        }
-                        if (dragging) {
-                            lp.x = dragX + (int) dx;
-                            lp.y = dragY + (int) dy;
-                            try { wm.updateViewLayout(bar, lp); } catch (Throwable ignored) { }
                         }
                         return true;
                     }
                     case MotionEvent.ACTION_UP:
                         cancelRepeat();
                         view.setPressed(false);
-                        if (dragging) {
-                            baseX = lp.x;
-                            baseY = lp.y;
-                            savePos();
-                            clamp();
-                        } else if (!didRepeat) {
-                            action.run();
-                        }
+                        if (!didRepeat) action.run();
                         return true;
                     case MotionEvent.ACTION_CANCEL:
                         cancelRepeat();
@@ -473,14 +462,9 @@ public class QuickBar extends Service {
     /** يحدّد المكان النهائي: مكانه المختار، ومتى تكون شاشة العربية قدام بيتعلى فوق شريط التطبيقات. */
     private void place() {
         if (bar == null || lp == null) return;
-        int barH = bar.getHeight() > 0 ? bar.getHeight() : bigH + padPx * 2;
-        int y = baseY;
-        if (homeFront && homeDockPx > 0) {
-            int maxY = homeDockPx - barH - (int) (8 * d);
-            if (y > maxY) y = Math.max((int) (8 * d), maxY);
-        }
-        lp.x = baseX;
-        lp.y = y;
+        // ثابت تحت في النص: مش بيتسحب ولا بيتحرك
+        lp.x = 0;
+        lp.y = (int) (12 * d);
         try { wm.updateViewLayout(bar, lp); } catch (Throwable ignored) { }
     }
 

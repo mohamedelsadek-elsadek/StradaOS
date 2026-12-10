@@ -31,9 +31,9 @@ final class Obd {
     static volatile float voltRaw = Float.NaN;    // زي ما القطعة قالته بالحرف
     static volatile boolean voltCal;              // المستخدم عاير الفولت بفولتميتر
     static volatile boolean voltFromCar;          // الفولت جاي من 0142 (كمبيوتر العربية) مش من ATRV
-    static volatile int coolant = Integer.MIN_VALUE, rpm = -1, speed = -1, fuel = -1;
+    static volatile int coolant = Integer.MIN_VALUE, rpm = -1, speed = -1, fuel = -1, load = -1;
     /** حالة كل قراية زي ما رجعت من القطعة (ObdProto.OK / NO_DATA / UNSUPPORTED / ERROR)؛ -1 = مش متوصلة. */
-    static volatile int stRpm = -1, stCoolant = -1, stSpeed = -1, stFuel = -1;
+    static volatile int stRpm = -1, stCoolant = -1, stSpeed = -1, stFuel = -1, stLoad = -1, stVolt = -1;
     /** القراءات المدعومة زي ما القطعة قالتها («0105 010C 010D»). */
     static volatile String pidsText = "";
     static volatile long lastOk;
@@ -93,7 +93,8 @@ final class Obd {
     static int state(int pid) {
         if (!connected) return -1;
         return pid == ObdProto.P_RPM ? stRpm : pid == ObdProto.P_COOLANT ? stCoolant
-            : pid == ObdProto.P_FUEL ? stFuel : pid == ObdProto.P_SPEED ? stSpeed : -1;
+            : pid == ObdProto.P_FUEL ? stFuel : pid == ObdProto.P_SPEED ? stSpeed
+            : pid == ObdProto.P_LOAD ? stLoad : pid == ObdProto.P_VOLT ? stVolt : -1;
     }
 
     /**
@@ -117,6 +118,7 @@ final class Obd {
         b.append(pinLine("حرارة الموتور", "0105", s.coolantA, s.pidsKnown && !s.pids.contains(ObdProto.P_COOLANT)));
         b.append(pinLine("السرعة", "010D", s.speedA, s.pidsKnown && !s.pids.contains(ObdProto.P_SPEED)));
         b.append(pinLine("مستوى الوقود", "012F", s.fuelA, s.pidsKnown && !s.pids.contains(ObdProto.P_FUEL)));
+        b.append(pinLine("حمل الموتور", "0104", s.loadA, s.pidsKnown && !s.pids.contains(ObdProto.P_LOAD)));
         return b.toString();
     }
 
@@ -133,7 +135,7 @@ final class Obd {
     private static void close() {
         connected = false;
         sess = null;
-        stRpm = stCoolant = stSpeed = stFuel = -1;
+        stRpm = stCoolant = stSpeed = stFuel = stLoad = stVolt = -1;
         try { if (sock != null) sock.close(); } catch (Throwable ignored) { }
         sock = null; in = null; out = null;
     }
@@ -279,6 +281,9 @@ final class Obd {
         stRpm = s.kind(s.rpmA);
         stSpeed = s.kind(s.speedA);
         stFuel = s.kind(s.fuelA);
+        load = s.load();
+        stLoad = s.kind(s.loadA);
+        stVolt = s.kind(s.voltA);
         pidsText = s.pidsText();
         if (coolant != Integer.MIN_VALUE || rpm >= 0) { status = "متوصلة ✓"; lastOk = System.currentTimeMillis(); }
         p.edit().putFloat("obd_v", Float.isNaN(volt) ? 0 : volt).putInt("obd_c", coolant == Integer.MIN_VALUE ? -100 : coolant)

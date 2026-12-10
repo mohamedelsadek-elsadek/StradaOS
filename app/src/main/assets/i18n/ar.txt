@@ -1006,6 +1006,8 @@ Esperando señal GPS para guardar ubicación	في انتظار إشارة GPS ل
 Guardado en Casa	تم الحفظ كمنزل
 Guardado en Trabajo	تم الحفظ كعمل
 Gasolina	وقود
+Voltaje	فولت
+Carga	حمل الموتور
 Salud	صحة
 Parqueo	موقف
 Comida	طعام
