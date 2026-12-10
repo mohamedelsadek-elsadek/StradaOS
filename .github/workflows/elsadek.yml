@@ -5,7 +5,8 @@ name: Elsadek Car
 on:
   push:
     branches: [ 'claude/**' ]
-    paths-ignore: [ '**.md', 'docs/**', 'fastlane/**', 'changelogs/**', 'update.json', 'site/**' ]
+    # cambios solo en la documentación, el sitio o los flujos/pruebas no publican versión nueva
+    paths-ignore: [ '**.md', 'docs/**', 'fastlane/**', 'changelogs/**', 'update.json', 'site/**', '.github/**' ]
   workflow_dispatch:
 
 permissions:
