@@ -297,9 +297,9 @@ public class CyberDash extends View {
         txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setTextSize(11.5f * k); txt.setColor(ac(CYAN));
         c.drawText(mph ? "mph" : "km/h", cx, cy + rad * 0.5f, txt);
         // de dónde sale la velocidad: sin esto no se sabe si el número es de la pieza o del GPS
-        txt.setTextSize(8.5f * k);
+        txt.setTextSize(9.5f * k);
         txt.setColor(ac(speedObd ? GREEN : dc(0xFF7C8798, 0xFF8A93A6)));
-        c.drawText(speedObd ? "OBD" : "GPS", cx, cy + rad * 0.5f + 12 * k, txt);
+        c.drawText(speedObd ? "OBD" : "GPS", cx, cy + rad * 0.5f - 13 * k, txt);
 
         // ── abajo: cuatro cajas (rpm, temperatura, gasolina, aceite) ──
         // sin la pieza no se deja «—» a secas: se dice el estado, para distinguir «no conectada» de «sin dato»
