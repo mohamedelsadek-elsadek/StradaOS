@@ -25,7 +25,6 @@ adb emu geo fix 31.2358 30.0445
 adb shell am start -n $A --es prueba clima-ya; shot 1-inicio 10
 # معاينة سريعة: الرئيسية + التابلوه بأرقام تجريبية
 adb shell am start -n $A --es prueba obd-demo; shot 36-obd-tres 4
-exit 0
 # aviso de velocidad ligero: en ciudad (85 > 80) y en via rapida (125 > 120), antes de abrir dialogos
 adb shell am start -n $A --es prueba velocidad:85; sleep 2; adb exec-out screencap -p > capturas/5-aviso-80.png; sleep 3
 adb shell am start -n $A --es prueba velocidad:125; sleep 2; adb exec-out screencap -p > capturas/5-aviso-120.png; sleep 3
