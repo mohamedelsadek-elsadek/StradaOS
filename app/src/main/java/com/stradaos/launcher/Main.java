@@ -6612,6 +6612,195 @@ public class Main extends Activity {
         b.setNegativeButton("Cerrar", null).show();
     }
 
+    // ───────────────── تصحيح الفولت ─────────────────
+    /** القطعة بتقيس كهربا مدخلها، فبتطلع فولت غلط. المستخدم بيدخل الحقيقي مرة واحدة وبنحسب الفرق. */
+    private void voltCal() {
+        final float raw = Obd.voltRaw;
+        if (Float.isNaN(raw)) { toast("وصّل القطعة والعربية دايرة الأول، وبعدين عاير"); return; }
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        in.setSingleLine(true);
+        in.setHint(String.format(java.util.Locale.US, "%.1f", raw));
+        new TB(this, dlg()).setTitle("تصحيح الفولت")
+            .setMessage("القطعة بتقول دلوقتي " + String.format(java.util.Locale.US, "%.1f V", raw)
+                + "\nاقرا الفولت الحقيقي من فولتميتر على البطارية واكتبه هنا (مثال: 14.5).")
+            .setView(in).setNegativeButton("Cerrar", null)
+            .setNeutralButton("امسح التصحيح", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                prefs.edit().remove("obd_volt_off").remove("obd_volt_cal").apply();
+                toast("التصحيح اتمسح: الفولت بيتعرض زي ما القطعة بتقوله");
+                rebuild();
+            }})
+            .setPositiveButton("ظبط", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                float real;
+                try { real = Float.parseFloat(in.getText().toString().trim().replace(',', '.')); } catch (Exception e) { toast("اكتب رقم زي 14.5"); return; }
+                if (real < 6 || real > 20) { toast("الرقم ده مش فولت بطارية"); return; }
+                float off = real - raw;
+                prefs.edit().putFloat("obd_volt_off", off).putBoolean("obd_volt_cal", true).apply();
+                Extras.diag(prefs, "تصحيح الفولت: خام " + raw + " → حقيقي " + real + " (تصحيح " + off + ")");
+                toast("اتظبط: تصحيح " + String.format(java.util.Locale.US, "%+.1f V", off));
+                rebuild();
+            }}).show();
+    }
+
+    // ───────────────── حاسبة التفويلة ─────────────────
+    private static float num(String v) {
+        try { return Float.parseFloat(v.trim()); } catch (Exception e) { return 0f; }
+    }
+
+    /** تفويلات محفوظة: «عداد,لترات,سعر اللتر,وقت» مفصولة بـ ; (أقدم الأول). */
+    private java.util.List<String[]> fuelLog() {
+        java.util.List<String[]> out = new java.util.ArrayList<String[]>();
+        String raw = prefs.getString("fuel_log", "");
+        if (raw.length() == 0) return out;
+        for (String line : raw.split(";")) {
+            String[] f = line.split(",");
+            if (f.length == 4) out.add(f);
+        }
+        return out;
+    }
+
+    /** آخر كيلو/لتر محسوب، للعرض في صف الإعدادات. */
+    private String fuelLastKml() {
+        java.util.List<String[]> rows = fuelLog();
+        if (rows.size() < 2) return "لسه مفيش";
+        String[] a = rows.get(rows.size() - 2), b = rows.get(rows.size() - 1);
+        float km = num(b[0]) - num(a[0]), lit = num(b[1]);
+        return km > 0 && lit > 0 ? String.format(java.util.Locale.US, "%.1f كم/لتر", km / lit) : "لسه مفيش";
+    }
+
+    private void fuelCalc() {
+        final TextView t = tv("", 13, TEXT, false);
+        t.setSingleLine(false); t.setEllipsize(null);
+        t.setPadding((int) (18 * s), (int) (10 * s), (int) (18 * s), (int) (10 * s));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(t);
+        t.setText(fuelReport());
+        new TB(this, dlg()).setTitle("حاسبة التفويلة").setView(sv).setNegativeButton("Cerrar", null)
+            .setNeutralButton("امسح الكل", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                new TB(Main.this, dlg()).setTitle("امسح كل التفويلات؟").setMessage("ده بيمسح التاريخ كله، مفيش رجوع.")
+                    .setNegativeButton("Cerrar", null)
+                    .setPositiveButton("امسح", new DialogInterface.OnClickListener() { public void onClick(DialogInterface y, int z) {
+                        prefs.edit().remove("fuel_log").apply(); toast("اتمسح"); rebuild();
+                    }}).show();
+            }})
+            .setPositiveButton("تفويلة جديدة", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                fuelNew();
+            }}).show();
+    }
+
+    private String fuelReport() {
+        java.util.List<String[]> rows = fuelLog();
+        if (rows.isEmpty())
+            return "لسه مفيش تفويلات مسجلة.\n\nاضغط «تفويلة جديدة» واكتب: قراية العداد (كم)، اللترات اللي حطيتها، وسعر اللتر.\nالتطبيق يحسب كيلو/لتر، لتر لكل ١٠٠ كم، تكلفة الكيلو، والمتوسط الشهري.\n\nدي بديل مستوى الوقود: العربية مش بتدي مستوى الوقود على الـOBD، بس التفويلات بتقولك استهلاكك الحقيقي.";
+        StringBuilder b = new StringBuilder();
+        float tKm = 0, tL = 0, tCost = 0, mKm = 0, mL = 0, mCost = 0;
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int thisMonth = now.get(java.util.Calendar.MONTH), thisYear = now.get(java.util.Calendar.YEAR);
+        java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.US);
+        for (int i = rows.size() - 1; i >= 0; i--) {
+            String[] f = rows.get(i);
+            float odo = num(f[0]), lit = num(f[1]), pr = num(f[2]);
+            long ts = (long) num(f[3]);
+            b.append("• ").append(df.format(new java.util.Date(ts))).append(" — ").append(I18n.integer(Math.round(odo))).append(" كم · ")
+                .append(String.format(java.util.Locale.US, "%.1f", lit)).append(" لتر");
+            if (pr > 0) b.append(" · ").append(String.format(java.util.Locale.US, "%.2f", pr)).append(" ج/لتر");
+            b.append('\n');
+            if (i > 0) {
+                float km = odo - num(rows.get(i - 1)[0]);
+                if (km > 0 && lit > 0) {
+                    float cost = pr > 0 ? lit * pr : 0;
+                    b.append("     ").append(I18n.integer(Math.round(km))).append(" كم · ")
+                        .append(String.format(java.util.Locale.US, "%.2f", km / lit)).append(" كم/لتر · ")
+                        .append(String.format(java.util.Locale.US, "%.1f", lit * 100f / km)).append(" لتر/١٠٠كم");
+                    if (cost > 0) b.append(" · ").append(I18n.integer(Math.round(cost))).append(" ج · ")
+                        .append(String.format(java.util.Locale.US, "%.2f", cost / km)).append(" ج/كم");
+                    b.append('\n');
+                    tKm += km; tL += lit; tCost += cost;
+                    java.util.Calendar c = java.util.Calendar.getInstance();
+                    c.setTimeInMillis(ts);
+                    if (c.get(java.util.Calendar.MONTH) == thisMonth && c.get(java.util.Calendar.YEAR) == thisYear) { mKm += km; mL += lit; mCost += cost; }
+                }
+            }
+        }
+        if (tKm > 0 && tL > 0) {
+            b.append("\nالمتوسط كله: ").append(String.format(java.util.Locale.US, "%.2f", tKm / tL)).append(" كم/لتر · ")
+                .append(String.format(java.util.Locale.US, "%.1f", tL * 100f / tKm)).append(" لتر/١٠٠كم");
+            if (tCost > 0) b.append(" · ").append(String.format(java.util.Locale.US, "%.2f", tCost / tKm)).append(" ج/كم");
+            b.append('\n');
+        }
+        if (mKm > 0 && mL > 0) {
+            b.append("الشهر ده: ").append(I18n.integer(Math.round(mKm))).append(" كم · ")
+                .append(String.format(java.util.Locale.US, "%.1f", mL)).append(" لتر · ")
+                .append(String.format(java.util.Locale.US, "%.2f", mKm / mL)).append(" كم/لتر");
+            if (mCost > 0) b.append(" · ").append(I18n.integer(Math.round(mCost))).append(" ج");
+            b.append('\n');
+        }
+        return b.toString();
+    }
+
+    private void fuelNew() {
+        java.util.List<String[]> rows = fuelLog();
+        final float lastOdo = rows.isEmpty() ? 0 : num(rows.get(rows.size() - 1)[0]);
+        LinearLayout ll = new LinearLayout(this);
+        ll.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * s);
+        ll.setPadding(pad, pad, pad, pad);
+        final android.widget.EditText odoIn = new android.widget.EditText(this), litIn = new android.widget.EditText(this), prIn = new android.widget.EditText(this);
+        int it = android.text.InputType.TYPE_CLASS_NUMBER | android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL;
+        odoIn.setInputType(it); litIn.setInputType(it); prIn.setInputType(it);
+        odoIn.setHint(lastOdo > 0 ? "قراية العداد (آخر مرة " + I18n.integer(Math.round(lastOdo)) + ")" : "قراية العداد (كم)");
+        litIn.setHint("اللترات اللي حطيتها");
+        prIn.setHint("سعر اللتر (جنيه)");
+        ll.addView(odoIn); ll.addView(litIn); ll.addView(prIn);
+        new TB(this, dlg()).setTitle("تفويلة جديدة").setView(ll).setNegativeButton("Cerrar", null)
+            .setPositiveButton("احسب", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                float odo = num(odoIn.getText().toString()), lit = num(litIn.getText().toString()), pr = num(prIn.getText().toString());
+                if (odo <= 0) { toast("اكتب قراية العداد"); return; }
+                if (lit <= 0) { toast("اكتب اللترات"); return; }
+                if (lastOdo > 0 && odo <= lastOdo) { toast("قراية العداد لازم تكون أكبر من آخر قراية (" + I18n.integer(Math.round(lastOdo)) + " كم)"); return; }
+                String line = String.format(java.util.Locale.US, "%.1f,%.2f,%.2f,%d", odo, lit, pr, System.currentTimeMillis());
+                String raw = prefs.getString("fuel_log", "");
+                raw = raw.length() == 0 ? line : raw + ";" + line;
+                // بنسيب آخر ٤٠ تفويلة بس
+                String[] all = raw.split(";");
+                if (all.length > 40) {
+                    StringBuilder nb = new StringBuilder();
+                    for (int i = all.length - 40; i < all.length; i++) { if (nb.length() > 0) nb.append(';'); nb.append(all[i]); }
+                    raw = nb.toString();
+                }
+                prefs.edit().putString("fuel_log", raw).apply();
+                Extras.diag(prefs, "تفويلة: عداد " + odo + " · " + lit + " لتر · " + pr + " ج/لتر");
+                rebuild();
+                fuelCalc();
+            }}).show();
+    }
+
+    /** مسح كل القرايات القياسية: المتاح والمش مدعوم، مع تقرير يتنسخ ويتبعت. */
+    private void obdScan() {
+        if (!Obd.connected) { toast("القطعة مش متواصلة: دوّر العربية واستنى ثواني"); return; }
+        final TextView t = tv("", 13, TEXT, false);
+        t.setSingleLine(false); t.setEllipsize(null);
+        t.setPadding((int) (18 * s), (int) (10 * s), (int) (18 * s), (int) (10 * s));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(t);
+        final AlertDialog d = new TB(this, dlg()).setTitle("كل القرايات اللي القطعة بتديها").setView(sv).setNegativeButton("Cerrar", null)
+            .setNeutralButton("انسخ التقرير", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("OBD", t.getText()));
+                    toast("اتنسخ — ابعته لمحمد على واتساب");
+                } catch (Throwable e) { toast("مش عارف أنسخ"); }
+            }}).create();
+        final Runnable tick = new Runnable() { public void run() {
+            if (!d.isShowing()) return;
+            t.setText(Obd.scanText.length() == 0 ? "بيقرا…" : Obd.scanText);
+            h.postDelayed(this, 700);
+        }};
+        Obd.scan();
+        d.show();
+        h.post(tick);
+    }
+
     /** تجربة كل بروتوكولات ELM327 على العربية: البروتوكول الشغال، أو إن القطعة مش شايفة العربية. */
     private void obdSweep() {
         if (!Obd.connected) { toast("القطعة مش متواصلة: دوّر العربية واستنى ثواني"); return; }
@@ -6678,7 +6867,8 @@ public class Main extends Activity {
             b.append("الإعداد: ").append(fp == 0 ? "تلقائي" : "بروتوكول متفرض ATSP" + fp).append('\n');
             if (Obd.version.length() > 0) b.append("القطعة: ").append(Obd.version).append('\n');
             b.append(Obd.diagText());
-            b.append("فولت البطارية: ").append(Float.isNaN(Obd.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", Obd.volt)).append('\n');
+            b.append("فولت البطارية: ").append(Float.isNaN(Obd.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", Obd.volt))
+                .append(Obd.voltCal ? " (معاير)" : " (مش معاير: زي ما القطعة بتقوله)").append('\n');
             b.append("حرارة الموتور: ").append(Obd.coolant == Integer.MIN_VALUE ? "—" : Obd.coolant + "°").append('\n');
             b.append("لفّات الموتور: ").append(Obd.rpm < 0 ? "—" : Obd.rpm == 0 ? "الموتور مطفي" : Obd.rpm + " لفة/دقيقة").append('\n');
             b.append("السرعة من العربية: ").append(Obd.speed < 0 ? "—" : Obd.speed + " كم/س").append("\n\n");
@@ -9822,7 +10012,14 @@ public class Main extends Activity {
                 Obd.stop(); obdSync(); rebuild();
             }});
             row(ob, "جرّب كل البروتوكولات", "بيلف على بروتوكولات ELM327 ويسأل كل واحد: بيقول البروتوكول الشغال، أو إن القطعة مش شايفة العربية", null, new Runnable() { public void run() { obdSweep(); } });
+            row(ob, "امسح كل القرايات", "بيبعت كل القرايات القياسية المهمة ويقول: متاح (بالقيمة) / مش مدعوم / مفيش رد — وتقرير تنسخه", null, new Runnable() { public void run() { obdScan(); } });
             row(ob, "أمر يدوي للقطعة", "تبعت أمر زي 0100 أو ATI وتشوف رد القطعة حرفيًا", null, new Runnable() { public void run() { obdRaw(); } });
+            // الفولت: القطعة بتقيس كهربا مدخلها هي (بتطلع غلط في النسخ المقلدة) — المستخدم بيعايرها بفولتميتر مرة واحدة
+            row(ob, "تصحيح الفولت", "القطعة بتقول فولت غلط؟ اقرا الحقيقي من فولتميتر على البطارية واكتبه هنا مرة واحدة، والتطبيق يطرح الفرق من كل قراية",
+                prefs.getBoolean("obd_volt_cal", false) ? String.format(java.util.Locale.US, "%+.1f V", prefs.getFloat("obd_volt_off", 0f)) : "مش معاير",
+                new Runnable() { public void run() { voltCal(); } });
+            row(ob, "حاسبة التفويلة (بنزين)", "بديل مستوى الوقود اللي العربية مش بتديه: كيلو/لتر ولتر/١٠٠ كم وتكلفة الكيلو من تفويلاتك",
+                fuelLastKml(), new Runnable() { public void run() { fuelCalc(); } });
             // اللي القطعة نفسها بتقول إنها بتديه — مش تخمين: لو قراية مش موجودة بتظهر هنا ناقصة
             row(ob, "القراءات اللي بتديها القطعة", "لفّات الموتور وحرارته والسرعة والوقود — اللي العربية بترد عليه فعلاً",
                 Obd.pidsText.length() == 0 ? "—" : Obd.pidsText, null);

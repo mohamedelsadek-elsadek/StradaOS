@@ -237,6 +237,26 @@ public final class ObdProtoTest {
             eq("البروتوكول اللي القطعة ردت بيه", s.protocol, "A5");
         }
 
+        System.out.println("== فولت كمبيوتر العربية 0142 ==");
+        {
+            eq("0142 = 14.5 V", ObdProto.voltModule(ObdProto.parse("0142", "414238A4\r>")), 14.5f);
+            eq("0142 = 16.4 V", ObdProto.voltModule(ObdProto.parse("0142", "41424010\r>")), 16.4f);
+            ok("0142 رقم مش معقول = NaN", Float.isNaN(ObdProto.voltModule(ObdProto.parse("0142", "41420E4C\r>"))));
+            ok("0142 مفيش رد = NaN", Float.isNaN(ObdProto.voltModule(ObdProto.parse("0142", "NO DATA\r>"))));
+            // القطعة اللي مابتدّيش 0142: الفولت يرجع لـATRV
+            FakeElm e = new FakeElm().on("ATZ", "ELM327 v1.5").on("ATRV", "16.4V\r>").on("0100", mask0100(5, 12) + "\r>");
+            ObdProto.Session s = new ObdProto.Session(e);
+            try { s.init(); s.poll(); } catch (Exception ex) { ok("init/poll بلا استثناء", false); }
+            eq("ATRV خام زي ما القطعة قالته", s.supplyVolt(), 16.4f);
+            ok("0142 ماردش فمش بنقول إنه من العربية", !s.voltFromCar());
+            // القطعة اللي بترد 0142: بناخده هو
+            FakeElm e2 = new FakeElm().on("ATZ", "ELM327 v1.5").on("ATRV", "16.4V\r>").on("0142", "414238A4\r>");
+            ObdProto.Session s2 = new ObdProto.Session(e2);
+            try { s2.init(); s2.poll(); } catch (Exception ex) { ok("init/poll بلا استثناء", false); }
+            eq("فولت من 0142", s2.supplyVolt(), 14.5f);
+            ok("بنقول إنه من العربية", s2.voltFromCar());
+        }
+
         System.out.println("== تقريب مستوى الوقود ==");
         {
             eq("0x00 → 0%", ObdProto.fuel(ObdProto.parse("012F", "412F00\r>")), 0);
@@ -260,6 +280,19 @@ public final class ObdProtoTest {
             try { s.poll(); } catch (Exception ex) { ok("poll بلا استثناء", false); }
             eq("الحرارة", s.kind(s.coolantA), ObdProto.ERROR);
             eq("الحرارة مش رقم", s.coolant(), Integer.MIN_VALUE);
+        }
+
+        System.out.println("== مسح كل القرايات: القيم اللي بتتعرض ==");
+        {
+            eq("حمل الموتور 0x80 → 50%", ObdProto.scanValue(0x04, ObdProto.parse("0104", "410480\r>")), "50%");
+            eq("حرارة الزيت 0x64 → 60°", ObdProto.scanValue(0x5C, ObdProto.parse("015C", "415C64\r>")), "60°");
+            eq("معدل الصرف 0x00A0 → 8.0 لتر/ساعة", ObdProto.scanValue(0x5E, ObdProto.parse("015E", "415E00A0\r>")), "8.0 لتر/ساعة");
+            eq("هوا MAF 0x01F4 → 5.00 g/s", ObdProto.scanValue(0x10, ObdProto.parse("0110", "411001F4\r>")), "5.00 g/s");
+            eq("لفّات 0x1F40 → 2000", ObdProto.scanValue(0x0C, ObdProto.parse("010C", "410C1F40\r>")), "2000 لفة/دقيقة");
+            eq("فولت 0142 → 14.50 V", ObdProto.scanValue(0x42, ObdProto.parse("0142", "414238A4\r>")), "14.50 V");
+            eq("مفيش رد → فاضي", ObdProto.scanValue(0x05, ObdProto.parse("0105", "NO DATA\r>")), "");
+            ok("أسماء القرايات موجودة", ObdProto.scanName(0x2F).length() > 0 && ObdProto.scanName(0x5E).length() > 0);
+            ok("قايمة المسح فيها 23 قراية", ObdProto.SCAN_PIDS.length == 23);
         }
 
         System.out.println("== الأعطال ==");

@@ -27,7 +27,9 @@ final class Obd {
 
     static volatile boolean running, connected;
     static volatile String status = "مش متوصلة", device = "", version = "", protocol = "";
-    static volatile float volt = Float.NaN;
+    static volatile float volt = Float.NaN;       // اللي بيتعرض: بعد التصحيح
+    static volatile float voltRaw = Float.NaN;    // زي ما القطعة قالته بالحرف
+    static volatile boolean voltCal;              // المستخدم عاير الفولت بفولتميتر
     static volatile int coolant = Integer.MIN_VALUE, rpm = -1, speed = -1, fuel = -1;
     /** حالة كل قراية زي ما رجعت من القطعة (ObdProto.OK / NO_DATA / UNSUPPORTED / ERROR)؛ -1 = مش متوصلة. */
     static volatile int stRpm = -1, stCoolant = -1, stSpeed = -1, stFuel = -1;
@@ -51,6 +53,9 @@ final class Obd {
     /** تجربة كل البروتوكولات: بتتنفذ في نفس طابور القراية (سوكت واحد مايتكتبش من اتنين). */
     static volatile boolean sweepRequested;
     static volatile String sweepText = "";
+    /** مسح كل القرايات القياسية: المتاح والمش مدعوم — برضه في نفس طابور القراية. */
+    static volatile boolean scanRequested;
+    static volatile String scanText = "";
 
     static void addLog(String s) {
         synchronized (log) {
@@ -101,6 +106,12 @@ final class Obd {
         b.append("البروتوكول: ").append(s.protocol.length() == 0 ? "—" : s.protocol)
             .append(s.forceProto == 0 ? " (تلقائي)" : " (متفرض: ATSP" + s.forceProto + ")").append('\n');
         b.append("القراءات اللي بتديها القطعة: ").append(s.pidsText()).append('\n');
+        float off = s.voltCalOff;
+        b.append(pinLine("فولت من كمبيوتر العربية", "0142", s.voltA, s.pidsKnown && !s.pids.contains(ObdProto.P_VOLT)));
+        b.append("   فولت من القطعة (ATRV): ").append(Float.isNaN(s.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", s.volt))
+            .append(" · تصحيح: ").append(off == 0f ? "مش معاير" : String.format(java.util.Locale.US, "%+.1f V", off))
+            .append(" · المعروض: ").append(Float.isNaN(s.volt + off) ? "—" : String.format(java.util.Locale.US, "%.1f V", s.volt + off))
+            .append('\n');
         b.append(pinLine("لفّات الموتور", "010C", s.rpmA, s.pidsKnown && !s.pids.contains(ObdProto.P_RPM)));
         b.append(pinLine("حرارة الموتور", "0105", s.coolantA, s.pidsKnown && !s.pids.contains(ObdProto.P_COOLANT)));
         b.append(pinLine("السرعة", "010D", s.speedA, s.pidsKnown && !s.pids.contains(ObdProto.P_SPEED)));
@@ -133,6 +144,7 @@ final class Obd {
                 connect(mac);
                 ObdProto.Session s = new ObdProto.Session(new Channel());
                 s.forceProto = p.getInt("obd_proto", 0);
+                s.voltCalOff = p.getFloat("obd_volt_off", 0f);
                 sess = s;
                 status = "بيجهز القطعة…";
                 fire();
@@ -153,6 +165,7 @@ final class Obd {
                         if (cb != null) main.post(cb);
                     }
                     if (sweepRequested) { sweepRequested = false; doSweep(s, p); }
+                    if (scanRequested) { scanRequested = false; doScan(s, p); }
                     s.poll();
                     publish(s, p);
                     fire();
@@ -210,8 +223,50 @@ final class Obd {
         fire();
     }
 
+    /** طلب مسح كل القرايات (بيتنفذ في طابور القراية). */
+    static void scan() { scanText = "بيقرا…"; scanRequested = true; }
+
+    /**
+     * بيسأل كل قراية قياسية ويقول: متاح (بالقيمة الحالية) / مش مدعوم / مفيش رد.
+     * ده اللي بيبني عليه محمد شكل التابلوه بدل التخمين.
+     */
+    private static void doScan(ObdProto.Session s, SharedPreferences p) {
+        StringBuilder b = new StringBuilder();
+        b.append("القطعة: ").append(version.length() == 0 ? "—" : version).append('\n');
+        b.append("البروتوكول: ").append(protocol.length() == 0 ? "—" : protocol)
+            .append(s.forceProto == 0 ? " (تلقائي)" : " (متفرض ATSP" + s.forceProto + ")").append('\n');
+        b.append("جدول القراءات المدعومة (0100): ").append(s.pidsText()).append("\n\n");
+        int n = 0, total = ObdProto.SCAN_PIDS.length;
+        for (int i = 0; i < total; i++) {
+            int pid = ObdProto.SCAN_PIDS[i];
+            String cmd = "01" + ObdProto.hex2(pid);
+            String st, val = "";
+            try {
+                ObdProto.Answer a = s.ask(pid, 4000);
+                if (a.kind == ObdProto.OK) { st = "متاح"; val = ObdProto.scanValue(pid, a); if (val.length() == 0) val = a.raw; n++; }
+                else if (a.kind == ObdProto.UNSUPPORTED) st = "مش مدعوم";
+                else if (a.kind == ObdProto.NO_DATA) st = "مفيش رد";
+                else if (a.kind == ObdProto.ERROR) st = "خطأ";
+                else st = "رد فاضي";
+                if (a.kind != ObdProto.OK && a.raw.length() > 0) val = a.raw;
+            } catch (Throwable e) { st = "خطأ"; val = String.valueOf(e); }
+            b.append(ObdProto.scanName(pid)).append(" (").append(cmd).append("): ").append(st);
+            if (val.length() > 0) b.append(" · ").append(val);
+            b.append('\n');
+            scanText = b.toString();
+        }
+        b.append('\n').append("الخلاصة: متاح ").append(n).append(" من ").append(total).append(" قراية.\n");
+        scanText = b.toString();
+        Extras.diag(p, "مسح القرايات: متاح " + n + " من " + total);
+        fire();
+    }
+
     private static void publish(ObdProto.Session s, SharedPreferences p) {
-        volt = s.volt;
+        // الفولت: 0142 لو بيرد (أدق)، وإلا ATRV + تصحيح المستخدم لو عاير
+        voltRaw = s.supplyVolt();
+        float off = p.getFloat("obd_volt_off", 0f);
+        voltCal = p.getBoolean("obd_volt_cal", false);
+        volt = Float.isNaN(voltRaw) ? Float.NaN : voltRaw + off;
         coolant = s.coolant();
         int r = s.rpm();
         // الموتور مطفي: القطعة بترد «مفيش رد» على اللفات — الصفر هو القراية الصح

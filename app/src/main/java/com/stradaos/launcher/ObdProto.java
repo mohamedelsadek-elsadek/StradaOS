@@ -20,6 +20,7 @@ final class ObdProto {
     static final int P_RPM = 0x0C;       // لفّات الموتور
     static final int P_SPEED = 0x0D;     // سرعة العربية
     static final int P_FUEL = 0x2F;      // مستوى الوقود %
+    static final int P_VOLT = 0x42;      // فولت كمبيوتر العربية (ADC) — أدق من ATRV بكتير
 
     // ── أنواع الرد ──
     /** رد فيه أرقام. */
@@ -135,6 +136,17 @@ final class ObdProto {
         return Math.round(a.data[0] * 100f / 255f);
     }
 
+    /**
+     * فولت من رد 0142 (فولت وحدة التحكم): بايتين، ((A×256)+B) ÷ 1000 فولت.
+     * ده بيتقري من كمبيوتر العربية نفسه، عكس ATRV اللي بيقيس كهربا مدخل القطعة (بيطلع غلط في النسخ المقلدة).
+     */
+    static float voltModule(Answer a) {
+        if (a == null || a.kind != OK || a.data == null || a.data.length < 2) return Float.NaN;
+        int v = ((a.data[0] & 0xFF) << 8) | (a.data[1] & 0xFF);
+        float f = v / 1000f;
+        return f >= 6f && f <= 20f ? f : Float.NaN;   // بره المدى المعقول = رد غلط
+    }
+
     /** فولت البطارية من رد ATRV («12.6V»)؛ NaN لو مش مفهوم. */
     static float volt(String raw) {
         if (raw == null) return Float.NaN;
@@ -192,9 +204,12 @@ final class ObdProto {
         int discoverFails;
         /** 0 = تلقائي (ATSP0)، أو رقم بروتوكول ELM327 (3 = ISO 9141-2، 5 = KWP سريع، 6/7 = CAN). */
         int forceProto;
+        /** تصحيح الفولت اللي المستخدم ظبطه بفولتميتر (بيتطرح من قراية القطعة). */
+        float voltCalOff;
 
-        Answer rpmA, coolantA, speedA, fuelA;
-        float volt = Float.NaN;
+        Answer rpmA, coolantA, speedA, fuelA, voltA;
+        float volt = Float.NaN;      // من ATRV (كهربا القطعة نفسها)
+        float voltMod = Float.NaN;   // من 0142 (كمبيوتر العربية) — بنفضّله
 
         Session(Channel ch) { this.ch = ch; }
 
@@ -261,7 +276,13 @@ final class ObdProto {
             rpmA = want(P_RPM) ? ask(P_RPM, 2500) : null;
             speedA = want(P_SPEED) ? ask(P_SPEED, 2500) : null;
             fuelA = want(P_FUEL) ? ask(P_FUEL, 2500) : null;
+            voltA = want(P_VOLT) ? ask(P_VOLT, 2500) : null;
+            voltMod = ObdProto.voltModule(voltA);
         }
+
+        /** الفولت اللي يتعرض: 0142 لو بيرد، وإلا ATRV. */
+        float supplyVolt() { return Float.isNaN(voltMod) ? volt : voltMod; }
+        boolean voltFromCar() { return !Float.isNaN(voltMod); }
 
         int kind(Answer a) { return a == null ? UNSUPPORTED : a.kind; }
 
@@ -279,6 +300,64 @@ final class ObdProto {
                 if (pids.contains(list[i])) { if (b.length() > 0) b.append(' '); b.append("01").append(hex2(list[i])); }
             }
             return b.length() == 0 ? "مفيش" : b.toString();
+        }
+    }
+
+    /** القرايات القياسية اللي بنمسحها كلها وبنقول المتاح منها والمش مدعوم — مش تخمين. */
+    static final int[] SCAN_PIDS = {0x04, 0x05, 0x0B, 0x0C, 0x0D, 0x0F, 0x10, 0x11, 0x14, 0x15, 0x1C, 0x1F,
+        0x21, 0x23, 0x2F, 0x33, 0x42, 0x46, 0x5C, 0x5E, 0x62, 0x64, 0x65};
+
+    /** اسم القراية بالعربي، للعرض في المسح. */
+    static String scanName(int pid) {
+        switch (pid) {
+            case 0x04: return "حمل الموتور";
+            case 0x05: return "حرارة الموتور";
+            case 0x0B: return "ضغط المانيفولد";
+            case 0x0C: return "لفّات الموتور";
+            case 0x0D: return "سرعة العربية";
+            case 0x0F: return "حرارة هواء السحب";
+            case 0x10: return "هوا MAF";
+            case 0x11: return "دواسة البنزين";
+            case 0x14: return "حساس أكسجين 1";
+            case 0x15: return "حساس أكسجين 2";
+            case 0x1C: return "معايير OBD";
+            case 0x1F: return "زمن تشغيل الموتور";
+            case 0x21: return "مسافة مع لمبة الأعطال";
+            case 0x23: return "ضغط سكة البنزين";
+            case 0x2F: return "مستوى الوقود";
+            case 0x33: return "ضغط الجو (بارو)";
+            case 0x42: return "فولت كمبيوتر العربية";
+            case 0x46: return "حرارة هوا البيئة";
+            case 0x5C: return "حرارة الزيت";
+            case 0x5E: return "معدل صرف البنزين";
+            case 0x62: return "عزم الموتور";
+            case 0x64: return "حساس أكسجين 5";
+            case 0x65: return "حساس أكسجين 6";
+            default: return "قراية " + hex2(pid);
+        }
+    }
+
+    /** القيمة الحالية للقراية كنص مع الوحدة (فاضي = مش قادرين نحوّلها). */
+    static String scanValue(int pid, Answer a) {
+        if (a == null || a.kind != OK || a.data == null || a.data.length < 1) return "";
+        int[] d = a.data;
+        int w = d.length < 2 ? 0 : (((d[0] & 0xFF) << 8) | (d[1] & 0xFF));
+        switch (pid) {
+            case 0x04: case 0x11: case 0x2F: return Math.round(d[0] * 100f / 255f) + "%";
+            case 0x05: case 0x0F: case 0x46: case 0x5C: return (d[0] - 40) + "°";
+            case 0x0B: case 0x33: return d[0] + " kPa";
+            case 0x0C: return (w / 4) + " لفة/دقيقة";
+            case 0x0D: return d[0] + " كم/س";
+            case 0x10: return String.format(java.util.Locale.US, "%.2f g/s", w / 100f);
+            case 0x14: case 0x15: case 0x64: case 0x65: return String.format(java.util.Locale.US, "%.2f V", d[0] / 200f);
+            case 0x1C: return String.valueOf(d[0]);
+            case 0x1F: return w + " ثانية";
+            case 0x21: return w + " كم";
+            case 0x23: return (w * 10) + " kPa";
+            case 0x42: { float v = voltModule(a); return Float.isNaN(v) ? "" : String.format(java.util.Locale.US, "%.2f V", v); }
+            case 0x5E: return String.format(java.util.Locale.US, "%.1f لتر/ساعة", w / 20f);
+            case 0x62: return (d[0] - 125) + "%";
+            default: return a.raw;
         }
     }
 
