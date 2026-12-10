@@ -41,6 +41,7 @@ public class CyberDash extends View {
     private int rpm = -1, coolant = Integer.MIN_VALUE, load = -1;
     private float voltV = Float.NaN;
     private boolean obd;
+    private boolean speedObd;   // la velocidad viene de la pieza, no del GPS
     private final String[] obdMsg = {"", "", "", ""};   // estado por caja (rpm, temperatura, gasolina): «غير متصلة»، «مش مدعومة»…
     private float rangeKm = -1;     // autonomía estimada (km); <0 = todavía no hay datos para calcularla
     private boolean tripOn;
@@ -63,6 +64,13 @@ public class CyberDash extends View {
     }
 
     public void setUnit(boolean mph) { this.mph = mph; max = mph ? 120 : 200; distUnit = mph ? "mi" : "km"; invalidate(); }
+
+    /** De dónde sale la velocidad: true = computadora del carro (OBD), false = GPS. */
+    public void setSpeedFromObd(boolean b) {
+        if (speedObd == b) return;
+        speedObd = b;
+        invalidate();
+    }
 
     public void setSpeed(float v, boolean hasFix) {
         ok = hasFix;
@@ -288,6 +296,10 @@ public class CyberDash extends View {
         txt.setShader(null);
         txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setTextSize(11.5f * k); txt.setColor(ac(CYAN));
         c.drawText(mph ? "mph" : "km/h", cx, cy + rad * 0.5f, txt);
+        // de dónde sale la velocidad: sin esto no se sabe si el número es de la pieza o del GPS
+        txt.setTextSize(8.5f * k);
+        txt.setColor(ac(speedObd ? GREEN : dc(0xFF7C8798, 0xFF8A93A6)));
+        c.drawText(speedObd ? "OBD" : "GPS", cx, cy + rad * 0.5f + 12 * k, txt);
 
         // ── abajo: cuatro cajas (rpm, temperatura, gasolina, aceite) ──
         // sin la pieza no se deja «—» a secas: se dice el estado, para distinguir «no conectada» de «sin dato»

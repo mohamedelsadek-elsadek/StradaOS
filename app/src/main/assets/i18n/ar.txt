@@ -1276,3 +1276,4 @@ El mapa inclinado, como en la navegación del celular	الخريطة مايلة 
 No soportado	مش مدعومة
 Sin dato	مفيش قراية
 El carro no da gasolina	العربية مش بتدي الوقود
+El bluetooth está apagado	البلوتوث مقفول

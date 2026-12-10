@@ -854,6 +854,7 @@ public class Main extends Activity {
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
                     cyberDash.setObd(true, 820, 89, 14.1f, 38);
                     cyberDash.setObdMsg("", "", "", "");
+                    cyberDash.setSpeedFromObd(true);
                     cyberDash.setRange(412);
                     cyberDash.setSpeed(14, true);
                     cyberDash.setTrip(true, "0:42", "9.8");
@@ -2230,7 +2231,14 @@ public class Main extends Activity {
     private String obdTileMsg(int pid) {
         if (!extrasOn() || !prefs.getBoolean("obd_on", true)) return "";
         if (prefs.getString("obd_mac", "").length() == 0) return I18n.t("Sin conectar");
-        if (!Obd.connected) return I18n.t("Conectando…");
+        if (!Obd.connected) {
+            // antes se quedaba en «بيتصل…» para siempre aunque la conexión fallara; ahora dice el motivo
+            String st = Obd.status == null ? "" : Obd.status;
+            if (st.indexOf("بلوتوث") >= 0) return I18n.t("El bluetooth está apagado");
+            long down = obdDownSince == 0 ? 0 : SystemClock.elapsedRealtime() - obdDownSince;
+            if (down > 20000) return I18n.t("Sin conectar");
+            return I18n.t("Conectando…");
+        }
         int st = Obd.state(pid);
         if (st == ObdProto.OK) return "";
         // الموتور مطفي: القطعة بترد «مفيش رد» على اللفات، والصفر هو القراية الصح مش رسالة غياب
@@ -6341,6 +6349,7 @@ public class Main extends Activity {
 
     private TextView obdTv;
     private long obdEngAt, obdLowAt, obdChargeWarn = -3600000L, obdOverWarn = -3600000L, obdHotWarn = -3600000L;
+    private long obdDownSince;   // desde cuándo la pieza no está conectada (para no decir «بيتصل…» para siempre)
     private boolean obdBattWarned;
 
     private void obdSync() {
@@ -6373,9 +6382,13 @@ public class Main extends Activity {
     }
 
     private void obdShow() {
+        obdDownSince = Obd.connected ? 0 : (obdDownSince == 0 ? SystemClock.elapsedRealtime() : obdDownSince);
         if (cyberDash != null) {
             // con la pieza conectada, la velocidad del tablero cyber es la de la computadora del carro
-            if (Obd.connected && Obd.speed >= 0) cyberDash.setSpeed(useMph() ? Obd.speed * 0.621371f : Obd.speed, true);
+            if (Obd.connected && Obd.speed >= 0) {
+                cyberDash.setSpeed(useMph() ? Obd.speed * 0.621371f : Obd.speed, true);
+                cyberDash.setSpeedFromObd(true);
+            }
             cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.volt, Obd.load);
             obdTileMsgs();
             // تنبيهات حد السرعة بتشتغل على سرعة العربية كمان، مش بس لما الـGPS يبعت
@@ -8036,7 +8049,10 @@ public class Main extends Activity {
         float v = speedFix(useMph() ? kmh * 0.621371f : kmh);
         speedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--");
         if (carGauge != null) carGauge.setSpeed(kmh < 2 ? 0 : v, ok);
-        if (cyberDash != null && !(Obd.connected && Obd.speed >= 0) && SystemClock.elapsedRealtime() >= cyberDemoUntil) cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
+        if (cyberDash != null && !(Obd.connected && Obd.speed >= 0) && SystemClock.elapsedRealtime() >= cyberDemoUntil) {
+            cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
+            cyberDash.setSpeedFromObd(false);
+        }
         if (videoCard != null) videoCard.setSpeed(SystemClock.elapsedRealtime() < videoTestUntil ? videoTestKmh : ok ? kmh : 0, prefs.getInt("video_limit", 15), "pause".equals(prefs.getString("video_moving", "audio")));
         if (mapGauge != null) mapGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (topSpeedTv != null) topSpeedTv.setText((ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--") + " " + (useMph() ? "mph" : "km/h"));

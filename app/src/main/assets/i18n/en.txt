@@ -1209,3 +1209,4 @@ El mapa inclinado, como en la navegación del celular	Tilted map, like phone nav
 No soportado	Not supported
 Sin dato	No data
 El carro no da gasolina	The car gives no fuel
+El bluetooth está apagado	Bluetooth is off
