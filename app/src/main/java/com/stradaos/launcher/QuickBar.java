@@ -219,7 +219,7 @@ public class QuickBar extends Service {
         int sw = getResources().getDisplayMetrics().widthPixels;
         barW = sw - (int) (24 * d);
         padPx = (int) (5 * d);
-        gapPx = (int) (6 * d);
+        gapPx = (int) (12 * d);
         bigH = (int) (46 * d);
         unit = (int) (58 * d);
         medW = unit;
@@ -339,10 +339,10 @@ public class QuickBar extends Service {
 
     private StateListDrawable bg(int color) {
         GradientDrawable n = new GradientDrawable();
-        n.setCornerRadius(17 * d);
+        n.setCornerRadius(14 * d);
         n.setColor(color);
         GradientDrawable p = new GradientDrawable();
-        p.setCornerRadius(17 * d);
+        p.setCornerRadius(14 * d);
         p.setColor(mezcla(color, Color.WHITE, 0.35f));
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{android.R.attr.state_pressed}, p);
