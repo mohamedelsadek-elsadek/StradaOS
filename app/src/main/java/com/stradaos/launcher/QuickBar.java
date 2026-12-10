@@ -255,12 +255,12 @@ public class QuickBar extends Service {
         rowMore.addView(gap());
         rowMore.addView(small("ic/dark_mode.png", new Runnable() { public void run() { blackout(); } }));
         rowMore.setVisibility(more ? View.VISIBLE : View.GONE);
-        bar.addView(rowMore, new LinearLayout.LayoutParams(-1, -2));
+        bar.addView(rowMore, new LinearLayout.LayoutParams(-2, -2));
 
         // الصف الكبير: رجوع، صوت أوطى، وقف/تشغيل، صوت أعلى، وزرار الصف التاني
         rowMain = new LinearLayout(this);
         rowMain.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2);
         mp.topMargin = more ? gapPx : 0;
         rowMain.addView(big("ic/arrow_back.png", 0x26FFFFFF, new Runnable() { public void run() { back(); } }, false, 1.00f));
         rowMain.addView(gap());
@@ -304,7 +304,7 @@ public class QuickBar extends Service {
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconBig, iconBig);
         ilp.gravity = Gravity.CENTER;
         f.addView(iv, ilp);
-        f.setLayoutParams(new LinearLayout.LayoutParams(0, bigH, peso));
+        f.setLayoutParams(new LinearLayout.LayoutParams((int) (unit * peso), bigH));
         drag(f, action, hold);
         return f;
     }
@@ -318,7 +318,7 @@ public class QuickBar extends Service {
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconBig, iconBig);
         ilp.gravity = Gravity.CENTER;
         f.addView(playIc, ilp);
-        f.setLayoutParams(new LinearLayout.LayoutParams(0, bigH, 1.12f));
+        f.setLayoutParams(new LinearLayout.LayoutParams((int) (unit * 1.12f), bigH));
         drag(f, new Runnable() { public void run() { playPause(); } }, false);
         return f;
     }
@@ -332,7 +332,7 @@ public class QuickBar extends Service {
         FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(iconMed, iconMed);
         ilp.gravity = Gravity.CENTER;
         f.addView(iv, ilp);
-        f.setLayoutParams(new LinearLayout.LayoutParams(0, medH, 1f));
+        f.setLayoutParams(new LinearLayout.LayoutParams(medW, medH));
         drag(f, action, false);
         return f;
     }

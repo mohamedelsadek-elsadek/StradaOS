@@ -3171,7 +3171,13 @@ public class Main extends Activity {
         OfflineMap.NEON = extrasOn() && prefs.getBoolean("map_neon", true);
         LiveMapView.TILT = extrasOn() && prefs.getBoolean("map_3d", true);
         liveMap = new LiveMapView(this, s, 20 * s);
-        card.addView(liveMap, new FrameLayout.LayoutParams(-1, -1));
+        // لوحة الطقس/الأندرويد أوتو تحت: الخريطة بتخلص فوقها بدل ما اللوحة تعوم فوق الخريطة
+        String cm0 = prefs.getString("conn_buttons", "both");
+        int nb0 = ("both".equals(cm0) || "aa".equals(cm0) ? 1 : 0) + ("both".equals(cm0) || "cp".equals(cm0) ? 1 : 0);
+        boolean wx0 = nb0 < 2 && prefs.getBoolean("weather_on", true);
+        boolean panelBelow = nb0 > 0 || wx0;
+        int mapViewH = Math.round(mapH) - (panelBelow ? 96 : 0);
+        card.addView(liveMap, new FrameLayout.LayoutParams(-1, mapViewH));
         liveMap.setVisibility(View.INVISIBLE);
         liveMap.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { liveMap.cycleZoom(); }
