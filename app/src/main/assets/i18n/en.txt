@@ -1204,3 +1204,5 @@ Mapa neón	Neon map
 Azul marino con calles de colores y edificios en 3D	Navy blue with colored streets and 3D buildings
 Mapa en 3D	3D map
 El mapa inclinado, como en la navegación del celular	Tilted map, like phone navigation
+No soportado	Not supported
+Sin dato	No data

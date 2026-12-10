@@ -40,7 +40,7 @@ public class CyberDash extends View {
     private boolean ok, mph;
     private int rpm = -1, coolant = Integer.MIN_VALUE, fuel = -1;
     private boolean obd;
-    private String obdMsg = "";   // estado cuando la pieza no está conectada («مش متصلة»)
+    private final String[] obdMsg = {"", "", ""};   // estado por caja (rpm, temperatura, gasolina): «غير متصلة»، «مش مدعومة»…
     private float rangeKm = -1;     // autonomía estimada (km); <0 = todavía no hay datos para calcularla
     private boolean tripOn;
     private String tripTime = "0:00", tripDist = "0.0", distUnit = "km";
@@ -85,11 +85,15 @@ public class CyberDash extends View {
         invalidate();
     }
 
-    /** Texto corto para las cajas cuando no hay datos (p. ej. «مش متصلة»); vacío = «—» de siempre. */
-    public void setObdMsg(String m) {
-        if (m == null) m = "";
-        if (m.equals(obdMsg)) return;
-        obdMsg = m;
+    /** Texto corto para las cajas cuando no hay datos (p. ej. «غير متصلة»); vacío = «—» de siempre. */
+    public void setObdMsg(String m) { setObdMsg(m, m, m); }
+
+    /** Lo mismo, pero una frase por caja: rpm, temperatura y gasolina. Así cada una dice su motivo
+     *  (sin conectar / conectando / no soportada / sin dato) en vez de una sola frase para las tres. */
+    public void setObdMsg(String rpmMsg, String coolMsg, String fuelMsg) {
+        String a = rpmMsg == null ? "" : rpmMsg, b = coolMsg == null ? "" : coolMsg, c = fuelMsg == null ? "" : fuelMsg;
+        if (a.equals(obdMsg[0]) && b.equals(obdMsg[1]) && c.equals(obdMsg[2])) return;
+        obdMsg[0] = a; obdMsg[1] = b; obdMsg[2] = c;
         invalidate();
     }
 
@@ -286,11 +290,11 @@ public class CyberDash extends View {
 
         // ── abajo: cuatro cajas (rpm, temperatura, gasolina, aceite) ──
         // sin la pieza no se deja «—» a secas: se dice el estado, para distinguir «no conectada» de «sin dato»
-        final String na = obdMsg.length() > 0 ? obdMsg : "—";
         boolean showRange = false;
         for (int i = 0; i < nTiles; i++) {
             String lbl, v; float fr; int col;
             showRange = false;
+            final String na = i < obdMsg.length && obdMsg[i].length() > 0 ? obdMsg[i] : "—";
             if (i == 0) {
                 lbl = I18n.t("Revoluciones"); v = obd && rpm >= 0 ? String.valueOf(rpm) : na; fr = rpm / 7000f;
                 col = rpm > 5500 ? HOT : ORANGE;

@@ -1,0 +1,31 @@
+name: Pruebas OBD (sin carro)
+
+# بروتوكول قطعة الكشف (ELM327) بيتّختبر على محاكي: قطعة سليمة، نسخة مقلدة بتسيب الصدى، عربية CAN
+# بالهيدر، عربية مش بتدي وقود، موتور مطفي، وردود غلط. من غير عربية ومن غير أندرويد.
+on:
+  push:
+    branches: [ 'claude/**', main ]
+    paths:
+      - 'app/src/main/java/com/stradaos/launcher/ObdProto.java'
+      - 'app/src/main/java/com/stradaos/launcher/Obd.java'
+      - '.github/tests/**'
+      - '.github/workflows/obd-pruebas.yml'
+  workflow_dispatch:
+
+jobs:
+  protocolo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Compilar ObdProto y correr las pruebas
+        run: |
+          mkdir -p /tmp/obd
+          javac -encoding UTF-8 -d /tmp/obd \
+            app/src/main/java/com/stradaos/launcher/ObdProto.java \
+            .github/tests/ObdProtoTest.java
+          java -Dfile.encoding=UTF-8 -cp /tmp/obd com.stradaos.launcher.ObdProtoTest | tee /tmp/obd.txt
+          grep -q 'RESULT .* fail=0' /tmp/obd.txt

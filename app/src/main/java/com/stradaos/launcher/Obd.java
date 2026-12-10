@@ -15,16 +15,24 @@ import java.util.UUID;
 
 /**
  * Elsadek Car: قطعة الكشف (OBD2 ELM327 بلوتوث العادي). بتتوصل بالقطعة اللي اتعملها «إقران» في بلوتوث أندرويد،
- * وكل ثانيتين بتقرا فولت البطارية (ATRV) وحرارة الموتور (0105) ولفّات الموتور (010C).
+ * وبتقرا فولت البطارية (ATRV) والقراءات اللي القطعة نفسها بتقول إنها بتديها: حرارة الموتور (0105)،
+ * لفّات الموتور (010C)، السرعة (010D) ومستوى الوقود (012F) — كلهم على نفس الاتصال ونفس الطابور.
+ *
+ * مفيش قراية بنفترض إن العربية بتديها: بنسأل القطعة عن المدعوم (0100/0120/0140) الأول.
+ * البروتوكول نفسه في ObdProto (من غير أندرويد) عشان يتّختبر بمحاكي، والملف ده بس هو اللي بيعرف البلوتوث.
  * كل اللي بيتبعت ويتستقبل بيتحفظ في «log» عشان شاشة الاختبار تبيّن القطعة شغالة ولا مضروبة.
  */
 final class Obd {
     static final UUID SPP = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB");
 
     static volatile boolean running, connected;
-    static volatile String status = "مش متوصلة", device = "", version = "";
+    static volatile String status = "مش متوصلة", device = "", version = "", protocol = "";
     static volatile float volt = Float.NaN;
     static volatile int coolant = Integer.MIN_VALUE, rpm = -1, speed = -1, fuel = -1;
+    /** حالة كل قراية زي ما رجعت من القطعة (ObdProto.OK / NO_DATA / UNSUPPORTED / ERROR)؛ -1 = مش متوصلة. */
+    static volatile int stRpm = -1, stCoolant = -1, stSpeed = -1, stFuel = -1;
+    /** القراءات المدعومة زي ما القطعة قالتها («0105 010C 010D»). */
+    static volatile String pidsText = "";
     static volatile long lastOk;
     static final List<String> log = new ArrayList<String>();
     /** بيتنادى على الـ main thread بعد كل قراية. */
@@ -38,6 +46,8 @@ final class Obd {
     private static volatile String pending;   // أمر من الشاشة (أعطال / مسح)
     static volatile String pendingResult;
     static Runnable onPending;
+    /** الجلسة الحالية (تجهيز + قراية + القراءات المدعومة). */
+    private static volatile ObdProto.Session sess;
 
     static void addLog(String s) {
         synchronized (log) {
@@ -70,8 +80,44 @@ final class Obd {
     /** أمر واحد من الشاشة (03 = الأعطال، 04 = مسحها). النتيجة في pendingResult و onPending. */
     static void request(String cmd) { pendingResult = null; pending = cmd; }
 
+    /** حالة قراية معيّنة: ObdProto.OK / NO_DATA / UNSUPPORTED / ERROR، أو -1 لو القطعة مش متوصلة. */
+    static int state(int pid) {
+        if (!connected) return -1;
+        return pid == ObdProto.P_RPM ? stRpm : pid == ObdProto.P_COOLANT ? stCoolant
+            : pid == ObdProto.P_FUEL ? stFuel : pid == ObdProto.P_SPEED ? stSpeed : -1;
+    }
+
+    /**
+     * سطور شاشة الاختبار: البروتوكول، القراءات اللي القطعة بتديها، وآخر رد على كل قراية.
+     * ده اللي بيورّي من غير تخمين العربية بتدعم إيه.
+     */
+    static String diagText() {
+        ObdProto.Session s = sess;
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder();
+        b.append("البروتوكول: ").append(s.protocol.length() == 0 ? "—" : s.protocol).append('\n');
+        b.append("القراءات اللي بتديها القطعة: ").append(s.pidsText()).append('\n');
+        b.append(pinLine("لفّات الموتور", "010C", s.rpmA, s.pidsKnown && !s.pids.contains(ObdProto.P_RPM)));
+        b.append(pinLine("حرارة الموتور", "0105", s.coolantA, s.pidsKnown && !s.pids.contains(ObdProto.P_COOLANT)));
+        b.append(pinLine("السرعة", "010D", s.speedA, s.pidsKnown && !s.pids.contains(ObdProto.P_SPEED)));
+        b.append(pinLine("مستوى الوقود", "012F", s.fuelA, s.pidsKnown && !s.pids.contains(ObdProto.P_FUEL)));
+        return b.toString();
+    }
+
+    private static String pinLine(String name, String cmd, ObdProto.Answer a, boolean unsupported) {
+        String st;
+        if (unsupported) st = "مش مدعومة";
+        else if (a == null) st = "—";
+        else st = a.kind == ObdProto.OK ? "تمام" : a.kind == ObdProto.NO_DATA ? "مفيش رد من العربية"
+            : a.kind == ObdProto.UNSUPPORTED ? "مش مدعومة" : a.kind == ObdProto.ERROR ? "خطأ" : "رد فاضي";
+        String raw = a == null || a.raw.length() == 0 ? "" : " · آخر رد: " + a.raw;
+        return "   " + name + " (" + cmd + "): " + st + raw + '\n';
+    }
+
     private static void close() {
         connected = false;
+        sess = null;
+        stRpm = stCoolant = stSpeed = stFuel = -1;
         try { if (sock != null) sock.close(); } catch (Throwable ignored) { }
         sock = null; in = null; out = null;
     }
@@ -81,21 +127,30 @@ final class Obd {
         while (running) {
             try {
                 connect(mac);
-                init();
+                ObdProto.Session s = new ObdProto.Session(new Channel());
+                sess = s;
+                status = "بيجهز القطعة…";
+                fire();
+                s.init();
+                version = s.version;
+                protocol = s.protocol;
+                pidsText = s.pidsText();
+                status = s.pidsKnown ? "متوصلة ✓" : "القطعة شغالة، بس مش عارفة تقرا من العربية";
+                Extras.diag(p, "قطعة الكشف اتوصلت: " + device + (version.length() > 0 ? " (" + version + ")" : "")
+                    + " · قراءات: " + pidsText);
                 fails = 0;
-                Extras.diag(p, "قطعة الكشف اتوصلت: " + device + (version.length() > 0 ? " (" + version + ")" : ""));
                 while (running && connected) {
                     String pc = pending;
                     if (pc != null) {
                         pending = null;
-                        String r = cmd(pc, 8000);
-                        pendingResult = r;
+                        pendingResult = s.raw(pc, 8000);
                         final Runnable cb = onPending;
                         if (cb != null) main.post(cb);
                     }
-                    poll(p);
+                    s.poll();
+                    publish(s, p);
                     fire();
-                    Thread.sleep(2000);
+                    Thread.sleep(1000);
                 }
             } catch (InterruptedException e) {
                 break;
@@ -111,6 +166,24 @@ final class Obd {
         close();
         status = "مش متوصلة";
         fire();
+    }
+
+    private static void publish(ObdProto.Session s, SharedPreferences p) {
+        volt = s.volt;
+        coolant = s.coolant();
+        int r = s.rpm();
+        // الموتور مطفي: القطعة بترد «مفيش رد» على اللفات — الصفر هو القراية الصح
+        rpm = r < 0 && s.kind(s.rpmA) == ObdProto.NO_DATA ? 0 : r;
+        speed = s.speed();
+        fuel = s.fuel();
+        stCoolant = s.kind(s.coolantA);
+        stRpm = s.kind(s.rpmA);
+        stSpeed = s.kind(s.speedA);
+        stFuel = s.kind(s.fuelA);
+        pidsText = s.pidsText();
+        if (coolant != Integer.MIN_VALUE || rpm >= 0) { status = "متوصلة ✓"; lastOk = System.currentTimeMillis(); }
+        p.edit().putFloat("obd_v", Float.isNaN(volt) ? 0 : volt).putInt("obd_c", coolant == Integer.MIN_VALUE ? -100 : coolant)
+            .putInt("obd_rpm", rpm).putInt("obd_fuel", fuel).putLong("obd_t", System.currentTimeMillis()).apply();
     }
 
     private static void fire() {
@@ -149,80 +222,14 @@ final class Obd {
         addLog("✓ اتوصل بـ " + device);
     }
 
-    private static boolean fuelOk = true;
-    private static int fuelMiss;
-
-    private static void init() throws Exception {
-        fuelOk = true; fuelMiss = 0;
-        status = "بيجهز القطعة…";
-        fire();
-        String z = cmd("ATZ", 4000);
-        version = z.replaceAll("[^A-Za-z0-9 .v]", " ").trim();
-        cmd("ATE0", 2000);
-        cmd("ATL0", 2000);
-        cmd("ATS0", 2000);
-        cmd("ATH0", 2000);
-        cmd("ATSP0", 2000);
-        String r = cmd("0100", 12000);   // أول مرة بتدوّر على بروتوكول العربية (SEARCHING…)
-        if (r.contains("UNABLE") || r.contains("ERROR")) status = "القطعة شغالة، بس الموتور مطفي أو مش لاقية العربية";
-        else status = "متوصلة ✓";
-    }
-
-    private static void poll(SharedPreferences p) throws Exception {
-        String v = cmd("ATRV", 3000);
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{1,2}\\.\\d)").matcher(v);
-        if (m.find()) { volt = Float.parseFloat(m.group(1)); lastOk = System.currentTimeMillis(); }
-        int[] c = pid(cmd("0105", 3000), "4105", 1);
-        coolant = c != null ? c[0] - 40 : Integer.MIN_VALUE;
-        String rr = cmd("010C", 3000);
-        int[] r = pid(rr, "410C", 2);
-        rpm = r != null ? (r[0] * 256 + r[1]) / 4 : rr.contains("NO DATA") ? 0 : -1;   // NO DATA = الموتور مطفي
-        int[] sp = pid(cmd("010D", 3000), "410D", 1);
-        speed = sp != null ? sp[0] : -1;
-        // البنزين في التانك (%): مش كل العربيات بتديه؛ لو مارجعش رد نبطّل نسأل عشان القراية تفضل سريعة
-        if (fuelOk) {
-            int[] fl = pid(cmd("012F", 3000), "412F", 1);
-            fuel = fl != null ? Math.round(fl[0] * 100f / 255f) : -1;
-            if (fl == null && ++fuelMiss >= 3) fuelOk = false;
-            if (fl != null) fuelMiss = 0;
+    /** اللي بيوصل الجلسة بالسوكت: بيبعت أمر ويستقبل لحد '>'. */
+    private static final class Channel implements ObdProto.Channel {
+        public String cmd(String c, int timeoutMs) throws Exception {
+            return raw(c, timeoutMs);
         }
-        if (coolant != Integer.MIN_VALUE || rpm >= 0) status = "متوصلة ✓";
-        p.edit().putFloat("obd_v", Float.isNaN(volt) ? 0 : volt).putInt("obd_c", coolant == Integer.MIN_VALUE ? -100 : coolant)
-            .putInt("obd_rpm", rpm).putInt("obd_fuel", fuel).putLong("obd_t", System.currentTimeMillis()).apply();
     }
 
-    /** "41 05 5A" أو "41055A" → البايتات بعد الرأس. */
-    static int[] pid(String resp, String head, int n) {
-        String h = resp.replaceAll("[^0-9A-Fa-f]", "").toUpperCase();
-        int i = h.indexOf(head);
-        if (i < 0 || h.length() < i + head.length() + n * 2) return null;
-        int[] o = new int[n];
-        for (int k = 0; k < n; k++) o[k] = Integer.parseInt(h.substring(i + head.length() + k * 2, i + head.length() + k * 2 + 2), 16);
-        return o;
-    }
-
-    /** الأعطال من رد «03»: P0300، P0171… */
-    static List<String> dtcs(String resp) {
-        List<String> o = new ArrayList<String>();
-        if (resp == null) return o;
-        for (String line : resp.split("[\\r\\n]+")) {
-            String h = line.replaceAll("[^0-9A-Fa-f]", "").toUpperCase();
-            int i = h.indexOf("43");
-            if (i < 0) continue;
-            h = h.substring(i + 2);
-            if (h.length() % 4 == 2) h = h.substring(2);   // بعض القطع بتبعت عدد الأعطال الأول
-            for (int k = 0; k + 4 <= h.length(); k += 4) {
-                String c = h.substring(k, k + 4);
-                if (c.equals("0000")) continue;
-                int a = Integer.parseInt(c.substring(0, 1), 16);
-                String code = "PCBU".charAt(a >> 2) + Integer.toString(a & 3) + c.substring(1);
-                if (!o.contains(code)) o.add(code);
-            }
-        }
-        return o;
-    }
-
-    private static String cmd(String c, int timeoutMs) throws Exception {
+    private static String raw(String c, int timeoutMs) throws Exception {
         if (out == null) throw new Exception("مش متوصلة");
         while (in.available() > 0) in.read();
         out.write((c + "\r").getBytes("US-ASCII"));
@@ -241,4 +248,17 @@ final class Obd {
         addLog("→ " + c + "   ← " + (r.length() == 0 ? "(مفيش رد)" : r));
         return r;
     }
+
+    /** "41 05 5A" أو "41055A" → البايتات بعد الرأس (متوافق مع الكود القديم). */
+    static int[] pid(String resp, String head, int n) {
+        String h = resp == null ? "" : resp.replaceAll("[^0-9A-Fa-f]", "").toUpperCase(java.util.Locale.US);
+        int i = h.indexOf(head);
+        if (i < 0 || h.length() < i + head.length() + n * 2) return null;
+        int[] o = new int[n];
+        for (int k = 0; k < n; k++) o[k] = Integer.parseInt(h.substring(i + head.length() + k * 2, i + head.length() + k * 2 + 2), 16);
+        return o;
+    }
+
+    /** الأعطال من رد «03»: P0300، P0171… */
+    static List<String> dtcs(String resp) { return ObdProto.dtcs(resp); }
 }

@@ -848,6 +848,28 @@ public class Main extends Activity {
                     cyberDash.setSpeed(78, true);
                     cyberDash.setTrip(true, "1:16", "32.6");
                 }
+                else if ("obd-demo".equals(v) && cyberDash != null) {   // pruebas: las tres cajas con número (como con la pieza conectada)
+                    cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
+                    cyberDash.setObd(true, 820, 89, 62);
+                    cyberDash.setObdMsg("", "", "");
+                    cyberDash.setRange(412);
+                    cyberDash.setSpeed(14, true);
+                    cyberDash.setTrip(true, "0:42", "9.8");
+                }
+                else if ("obd-demo-parcial".equals(v) && cyberDash != null) {   // rpm sí · temperatura no soportada · gasolina sin dato
+                    cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
+                    cyberDash.setObd(true, 820, Integer.MIN_VALUE, -1);
+                    cyberDash.setObdMsg("", I18n.t("No soportado"), I18n.t("Sin dato"));
+                    cyberDash.setSpeed(14, true);
+                    cyberDash.setTrip(true, "0:42", "9.8");
+                }
+                else if ("obd-demo-sin".equals(v) && cyberDash != null) {   // sin pieza elegida: lo que se veía en el carro
+                    cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
+                    cyberDash.setObd(false, -1, Integer.MIN_VALUE, -1);
+                    cyberDash.setObdMsg(I18n.t("Sin conectar"), I18n.t("Sin conectar"), I18n.t("Sin conectar"));
+                    cyberDash.setSpeed(14, true);
+                    cyberDash.setTrip(true, "0:42", "9.8");
+                }
                 else if ("video-yt".equals(v) && mapCardRef != null) { ensureVideoCard(); videoCard.openYoutube(); }
                 else if (v.startsWith("video-vel:") && videoCard != null) {
                     videoTestKmh = Float.parseFloat(v.substring(10));   // el GPS del emulador dice 0 cada segundo
@@ -2149,7 +2171,7 @@ public class Main extends Activity {
                 fr >= 1 ? CyberDash.HOT : fr >= 0.9f ? CyberDash.WARN : CyberDash.GOLD);
         } else cyberDash.setOil(-1, "", "", 0);
         cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
-        cyberDash.setObdMsg(obdMsgText());
+        obdTileMsgs();
         fuelLearn();
         cyberDash.setRange(fuelRangeKm());
     }
@@ -2189,11 +2211,27 @@ public class Main extends Activity {
         return (f / 100f) * km / drop;
     }
 
-    /** Estado corto de la pieza para las cajas del tablero: vacío = hay datos (o la edición no lleva extras). */
-    private String obdMsgText() {
+    /**
+     * Por qué falta una caja del tablero, para cada una por separado: sin pieza elegida, conectando,
+     * lectura que la pieza no da, o lectura que la pieza da pero el carro no contesta.
+     * Vacío = hay número (o la edición no lleva extras).
+     */
+    private String obdTileMsg(int pid) {
         if (!extrasOn() || !prefs.getBoolean("obd_on", true)) return "";
         if (prefs.getString("obd_mac", "").length() == 0) return I18n.t("Sin conectar");
-        return Obd.connected ? "" : I18n.t("Conectando…");
+        if (!Obd.connected) return I18n.t("Conectando…");
+        int st = Obd.state(pid);
+        if (st == ObdProto.OK) return "";
+        // الموتور مطفي: القطعة بترد «مفيش رد» على اللفات، والصفر هو القراية الصح مش رسالة غياب
+        if (pid == ObdProto.P_RPM && st == ObdProto.NO_DATA) return "";
+        if (st == ObdProto.UNSUPPORTED) return I18n.t("No soportado");
+        return I18n.t("Sin dato");
+    }
+
+    /** Las tres frases de las cajas del tablero (rpm, temperatura, gasolina). */
+    private void obdTileMsgs() {
+        if (cyberDash == null) return;
+        cyberDash.setObdMsg(obdTileMsg(ObdProto.P_RPM), obdTileMsg(ObdProto.P_COOLANT), obdTileMsg(ObdProto.P_FUEL));
     }
 
     private TextView oilValTv, oilLblTv;
@@ -6273,9 +6311,32 @@ public class Main extends Activity {
     private boolean obdBattWarned;
 
     private void obdSync() {
+        obdAutoPick();
         boolean want = extrasOn() && prefs.getBoolean("obd_on", true) && prefs.getString("obd_mac", "").length() > 0;
         Obd.onUpdate = new Runnable() { public void run() { obdShow(); obdAlerts(); } };
         if (want) Obd.start(prefs); else Obd.stop();
+    }
+
+    /**
+     * Si no hay pieza elegida, se elige sola la que ya está emparejada en Bluetooth y cuyo nombre lo dice
+     * (OBD, ELM, Vgate…). Antes, sin elegirla a mano, el tablero decía «غير متصلة» y la app no hablaba con la pieza.
+     */
+    @SuppressWarnings("MissingPermission")
+    private boolean obdAutoPick() {
+        if (!extrasOn()) return false;
+        if (prefs.getString("obd_mac", "").length() > 0) return true;
+        try {
+            android.bluetooth.BluetoothAdapter ba = android.bluetooth.BluetoothAdapter.getDefaultAdapter();
+            if (ba == null || !ba.isEnabled()) return false;
+            for (android.bluetooth.BluetoothDevice d : ba.getBondedDevices()) {
+                String n = String.valueOf(d.getName());
+                if (!n.toUpperCase(java.util.Locale.US).matches(".*(OBD|ELM|VGATE|V-LINK|VLINK|KONNWEI|VEEPEAK|SCAN|ICAR).*")) continue;
+                prefs.edit().putString("obd_mac", d.getAddress()).putString("obd_name", n).putBoolean("obd_on", true).apply();
+                Extras.diag(prefs, "قطعة الكشف اتختارت لوحدها: " + n);
+                return true;
+            }
+        } catch (Throwable e) { Guard.log("obd auto: " + e); }
+        return false;
     }
 
     private void obdShow() {
@@ -6283,7 +6344,7 @@ public class Main extends Activity {
             // con la pieza conectada, la velocidad del tablero cyber es la de la computadora del carro
             if (Obd.connected && Obd.speed >= 0) cyberDash.setSpeed(useMph() ? Obd.speed * 0.621371f : Obd.speed, true);
             cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.fuel);
-            cyberDash.setObdMsg(obdMsgText());
+            obdTileMsgs();
             fuelLearn();
             cyberDash.setRange(fuelRangeKm());
         }
@@ -6556,12 +6617,20 @@ public class Main extends Activity {
         t.setPadding((int) (18 * s), (int) (10 * s), (int) (18 * s), (int) (10 * s));
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.addView(t);
-        final AlertDialog d = new TB(this, dlg()).setTitle("اختبار قطعة الكشف").setView(sv).setNegativeButton("Cerrar", null).create();
+        final AlertDialog d = new TB(this, dlg()).setTitle("اختبار قطعة الكشف").setView(sv).setNegativeButton("Cerrar", null)
+            .setNeutralButton("انسخ التقرير", new DialogInterface.OnClickListener() { public void onClick(DialogInterface x, int w) {
+                try {
+                    android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText("OBD", t.getText()));
+                    toast("اتنسخ — ابعته لمحمد على واتساب");
+                } catch (Throwable e) { toast("مش عارف أنسخ: " + e); }
+            }}).create();
         final Runnable tick = new Runnable() { public void run() {
             if (!d.isShowing()) return;
             StringBuilder b = new StringBuilder();
             b.append("الحالة: ").append(Obd.status).append('\n');
             if (Obd.version.length() > 0) b.append("القطعة: ").append(Obd.version).append('\n');
+            b.append(Obd.diagText());
             b.append("فولت البطارية: ").append(Float.isNaN(Obd.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", Obd.volt)).append('\n');
             b.append("حرارة الموتور: ").append(Obd.coolant == Integer.MIN_VALUE ? "—" : Obd.coolant + "°").append('\n');
             b.append("لفّات الموتور: ").append(Obd.rpm < 0 ? "—" : Obd.rpm == 0 ? "الموتور مطفي" : Obd.rpm + " لفة/دقيقة").append('\n');
@@ -9692,12 +9761,13 @@ public class Main extends Activity {
             String om = prefs.getString("obd_mac", "");
             row(ob, "اختار القطعة", "قطعة ELM327 أو Vgate في فيشة الـ OBD. اعملها «إقران» الأول من بلوتوث أندرويد (الباسورد غالبًا 1234 أو 0000)",
                 om.length() == 0 ? "اضغط للاختيار" : prefs.getString("obd_name", om), new Runnable() { public void run() { pickObd(); } });
-            if (om.length() > 0) {
-                toggle(ob, "قراية القطعة وتنبيهاتها", "فولت البطارية وشحن الدينامو وحرارة الموتور، مع تنبيه بالصوت", prefs.getBoolean("obd_on", true), new IntCb() { public void on(int i) {
-                    prefs.edit().putBoolean("obd_on", i == 1).apply(); obdSync(); rebuild(); }});
-                row(ob, "اختبار القطعة", Obd.status, null, new Runnable() { public void run() { obdTest(); } });
-                row(ob, "افحص أعطال الموتور (Check Engine)", "بيقرا الأعطال المتسجلة في كمبيوتر العربية ويقولها بالعربي", null, new Runnable() { public void run() { obdDtc(); } });
-            }
+            toggle(ob, "قراية القطعة وتنبيهاتها", "فولت البطارية وشحن الدينامو وحرارة الموتور، مع تنبيه بالصوت", prefs.getBoolean("obd_on", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("obd_on", i == 1).apply(); obdSync(); rebuild(); }});
+            row(ob, "اختبار القطعة", Obd.status, null, new Runnable() { public void run() { obdTest(); } });
+            // اللي القطعة نفسها بتقول إنها بتديه — مش تخمين: لو قراية مش موجودة بتظهر هنا ناقصة
+            row(ob, "القراءات اللي بتديها القطعة", "لفّات الموتور وحرارته والسرعة والوقود — اللي العربية بترد عليه فعلاً",
+                Obd.pidsText.length() == 0 ? "—" : Obd.pidsText, null);
+            if (om.length() > 0) row(ob, "افحص أعطال الموتور (Check Engine)", "بيقرا الأعطال المتسجلة في كمبيوتر العربية ويقولها بالعربي", null, new Runnable() { public void run() { obdDtc(); } });
             LinearLayout cm = section(body, "الكاميرا الخلفية");
             row(cm, "فحص الكاميرا", "افتحه وارجع بالعربية مرة واحدة: بيقول إذا كانت الشاشة شايفة كاميرا، وإيه التطبيق اللي بيطلع قدام وقت الرجوع",
                 null, new Runnable() { public void run() { camDiag(); } });

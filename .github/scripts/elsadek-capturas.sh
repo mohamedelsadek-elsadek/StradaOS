@@ -101,6 +101,14 @@ adb shell am start -n $A --es prueba ruta-falla; shot 19-reintentar 2
 # 4) tablero cyber (números de prueba como con la pieza OBD)
 adb shell am start -n $A --es prueba inicio; sleep 3
 adb shell am start -n $A --es prueba cyber-demo; shot 20-cyber 3
+# 4b) tablero con la pieza OBD: las tres cajas con número, y lo que se ve cuando falta una lectura
+adb shell am start -n $A --es prueba obd-demo; shot 36-obd-tres 3
+adb shell am start -n $A --es prueba obd-demo-parcial; shot 37-obd-parcial 3
+adb shell am start -n $A --es prueba obd-demo-sin; shot 38-obd-sin 3
+# 4c) ajustes → عربيتك → قطعة الكشف: الصفوف بقت ظاهرة من غير ما تختار قطعة
+adb shell am start -n $A --es prueba ajustes:1; sleep 5
+adb shell input swipe 640 600 640 120 400; sleep 2
+adb exec-out screencap -p > capturas/39-obd-ajustes.png
 # 5) botones 3D grandes: «Volver a tu ubicación» amarillo en el mapa y «Volver al inicio» en los ajustes
 adb shell am start -n $A --es prueba inicio; sleep 3
 adb shell input swipe 760 260 560 330 600; shot 21-movido 1.5
