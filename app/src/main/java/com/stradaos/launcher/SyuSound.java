@@ -8,6 +8,9 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
 
+import android.provider.Settings;
+
+import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -56,7 +59,141 @@ public class SyuSound {
     private static volatile int pendingDir;
     private static volatile long pendingAt;
 
+    /** أكواد بنسأل عليها بـget() (استعلام) بدل ما نستنى دفعة. */
+    private static final int[] CAND = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+    private static final Map<Integer, int[]> GET_LAST = new HashMap<Integer, int[]>();
+    private static volatile boolean probeDone;
+
     static boolean scaleKnown() { return volCode >= 0; }
+
+    /**
+     * استعلام مباشر للموديول: get(code) — ترانزاكشن 2. بيرجع ModuleObject شكلها مش موثق،
+     * فبنقراها كتلات (int[]/float[]/String[]) ونسجل الخام في السجل مرة واحدة عشان نتأكد.
+     */
+    private static int[] query(int code) {
+        IBinder m = sound;
+        if (m == null) return null;
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(D_MODULE);
+            d.writeInt(code);
+            d.writeInt(-1);
+            d.writeInt(-1);
+            d.writeInt(-1);
+            m.transact(2, d, r, 0);            // get(code, null, null, null)
+            if (r.dataSize() > 0) { try { r.readException(); } catch (Throwable ignored) { } }
+            int start = r.dataPosition();
+            if (!probeDone) rawQuery(code, r, start);
+            r.setDataPosition(start);
+            int[] i = readInts(r);
+            return i;
+        } catch (Throwable e) {
+            if (!probeDone) Guard.log("barra: syu get " + code + " " + e);
+            return null;
+        } finally {
+            d.recycle(); r.recycle();
+        }
+    }
+
+    /** بيطبع شكل رد get() مرة واحدة: اسم الكلاس لو موجود + أول الأرقام خام. */
+    private static void rawQuery(int code, Parcel r, int start) {
+        try {
+            r.setDataPosition(start);
+            int n = r.dataSize() - start;
+            StringBuilder b = new StringBuilder("barra: syu get" + code + " bytes=" + n + " raw=");
+            for (int k = 0; k < 12 && start + (k + 1) * 4 <= r.dataSize(); k++) {
+                b.append(Integer.toHexString(r.readInt())).append(' ');
+            }
+            Guard.log(b.toString());
+        } catch (Throwable e) {
+            Guard.log("barra: syu raw " + e);
+        }
+    }
+
+    /** بياخد بصمة لكل الأكواد قبل الأمر (على طول) وبعد الأمر (في خيط لوحده) ويقارن. */
+    static void sweep(boolean after, int dir) {
+        if (after) {
+            final int d0 = dir;
+            new Thread(new Runnable() { public void run() {
+                try { Thread.sleep(250); } catch (Throwable ignored) { }
+                compare(d0);
+            } }, "syu-sweep").start();
+        } else {
+            for (int code : CAND) {
+                int[] v = query(code);
+                if (v != null) synchronized (GET_LAST) { GET_LAST.put(code, v.clone()); }
+            }
+        }
+    }
+
+    /** بعد الأمر: أي كود قيمته اتحركت خطوة في الاتجاه ده هو المستوى. */
+    private static void compare(int dir) {
+        if (dir == 0) return;
+        for (int code : CAND) {
+            int[] now = query(code);
+            if (now == null) continue;
+            int[] prev;
+            synchronized (GET_LAST) { prev = GET_LAST.put(code, now.clone()); }
+            if (prev == null) continue;
+            for (int k = 0; k < now.length && k < prev.length; k++) {
+                if (now[k] - prev[k] == dir) {
+                    volCode = code; volIdx = k; level = now[k];
+                    Guard.log("barra: syu المستوى من get: code " + code + " خانة " + k + " = " + now[k]);
+                    return;
+                }
+            }
+        }
+    }
+
+    /** مرة واحدة: هل فيه أي سطح تاني في الجهاز بيوري مستوى الصوت؟ (إعدادات/أدوات نظام/روت) */
+    static void probeOnce(final Context c) {
+        if (probeDone || c == null) return;
+        probeDone = true;
+        new Thread(new Runnable() { public void run() {
+            try {
+                String[] keys = {"volume_music", "volume_music_speaker", "volume_ring", "vol_music", "music_volume"};
+                for (String k : keys) {
+                    try {
+                        String v = Settings.System.getString(c.getContentResolver(), k);
+                        if (v != null) Guard.log("barra: sys " + k + "=" + v);
+                    } catch (Throwable ignored) { }
+                    try {
+                        String v = Settings.Global.getString(c.getContentResolver(), k);
+                        if (v != null) Guard.log("barra: glob " + k + "=" + v);
+                    } catch (Throwable ignored) { }
+                }
+                exec("su -c id");
+                exec("dumpsys audio");
+            } catch (Throwable e) {
+                Guard.log("barra: probe " + e);
+            }
+        } }, "syu-probe").start();
+    }
+
+    /** بيشغل أمر ويطبع أول سطر من الرد (أو رفض الصلاحية). */
+    private static void exec(String cmdline) {
+        try {
+            Process p = Runtime.getRuntime().exec(new String[]{"/system/bin/sh", "-c", cmdline});
+            StringBuilder out = new StringBuilder();
+            InputStream is = p.getInputStream();
+            byte[] buf = new byte[512];
+            long until = System.currentTimeMillis() + 1200;
+            while (System.currentTimeMillis() < until) {
+                if (is.available() > 0) {
+                    int n = is.read(buf);
+                    if (n <= 0) break;
+                    out.append(new String(buf, 0, n, "UTF-8"));
+                    if (out.length() > 300) break;
+                } else if (!p.isAlive()) break;
+                else Thread.sleep(50);
+            }
+            try { p.destroy(); } catch (Throwable ignored) { }
+            String t = out.toString().replace('\n', ' ').trim();
+            Guard.log("barra: sh[" + cmdline + "] " + (t.length() > 160 ? t.substring(0, 160) : t));
+        } catch (Throwable e) {
+            Guard.log("barra: sh[" + cmdline + "] " + e);
+        }
+    }
 
     /** بنقول للناقل إننا مستنيين حركة في الاتجاه ده بعد الأمر. */
     static void expect(int dir) { pendingDir = dir; pendingAt = System.currentTimeMillis(); }
@@ -156,6 +293,8 @@ public class SyuSound {
                 sound = m;
                 ready = true;
                 subscribe();                        // بنطلب القيم الحالية
+                new Thread(new Runnable() { public void run() { sweep(false, 0); } }, "syu-pre").start();
+                probeOnce(app);
                 Guard.log("barra: syu اتوصل · موديول 4");
             } catch (Throwable e) {
                 Guard.log("barra: syu " + e);
@@ -215,11 +354,18 @@ public class SyuSound {
         IBinder m = sound;
         if (m == null || !ready) return false;
         try {
-            expect(up ? 1 : -1);   // بنستنى حركة في الاتجاه ده عشان نعرف مين شايل المستوى
+            int dir = up ? 1 : -1;
+            expect(dir);           // بنستنى حركة في الاتجاه ده عشان نعرف مين شايل المستوى
+            try {   // بصمة قبل الأمر، بس مش هنعلّق الزرار أكتر من 400 مللي لو الناقل اتأخر
+                Thread t = new Thread(new Runnable() { public void run() { sweep(false, 0); } }, "syu-pre");
+                t.start();
+                t.join(400);
+            } catch (Throwable ignored) { }
             cmd(m, up ? VOL_UP : VOL_DOWN);
             cmd(m, VOL_HIDE_UI);   // من غير شريط الصوت بتاع الشاشة فوق شريطنا
             Guard.log("barra: syu صوت " + (up ? "↑" : "↓") + " · كان level=" + level);
             subscribe();           // بنطلب القراءة تاني بعد الأمر
+            sweep(true, dir);      // ونسأل بـget() بعد الأمر ونقارن
             return true;
         } catch (Throwable e) {
             Guard.log("barra: syu cmd " + e);
