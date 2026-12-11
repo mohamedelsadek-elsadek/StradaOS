@@ -152,7 +152,11 @@ public final class ObdProtoTest {
             eq("ما سألناش الوقود أصلاً", s.fuelA, null);
             eq("حالة الوقود", s.kind(s.fuelA), ObdProto.UNSUPPORTED);
             eq("اللفات لسه شغالة", s.rpm(), 2350);
-            ok("ما اتبعتش 012F للقطعة", !e.sent.contains("012F"));
+            // 012F بيتسأل مرة واحدة بس في الاكتشاف (فحص للتقرير) — مش في القراية الدورية
+            int n012f = 0;
+            for (String c : e.sent) if ("012F".equals(c)) n012f++;
+            eq("012F اتسأل مرة واحدة (فحص) ومش في القراية الدورية", n012f, 1);
+            ok("رد الفحص اتحفظ للتقرير", s.fuelProbe != null && s.fuelProbe.kind == ObdProto.OK);
         }
 
         System.out.println("== الموتور مطفي: القطعة بترد NO DATA على اللفات ==");
