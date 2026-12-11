@@ -139,6 +139,7 @@ public class Weather {
                 }
             }
         } catch (Throwable ignored) { }
+        if (name != null && name.trim().length() == 0) name = null;   // a veces el geocoder devuelve vacío: se busca en internet
         if (name == null) {
             for (String scheme : new String[]{"https://", "http://"}) {
                 boolean plain = scheme.startsWith("http:");

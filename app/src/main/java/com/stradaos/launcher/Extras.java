@@ -17,6 +17,19 @@ final class Extras {
 
     /** Nombres en español (se traducen con I18n): Fajr, Amanecer, Dhuhr, Asr, Maghrib, Isha. */
     static final String[] PRAYER = {"Fajr", "Amanecer", "Dhuhr", "Asr", "Maghrib", "Isha"};
+
+    /**
+     * Nombre de la oración para mostrar. El viernes la del mediodía es la del viernes: «الجمعة» en vez de «الظهر»
+     * (Mohamed, 11 dic 2026). En los idiomas que no traducen «Yumua» se queda el nombre de siempre.
+     */
+    static String prayerName(int i, Calendar c) {
+        if (i == 2 && c != null && c.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY) {
+            String j = I18n.t("Yumua");
+            if (j != null && j.length() > 0 && !"Yumua".equals(j)) return j;
+        }
+        return I18n.t(PRAYER[i]);
+    }
+
     /** El Cairo: se usa hasta que llegue la primera posición GPS. */
     static final double CAIRO_LAT = 30.0444, CAIRO_LON = 31.2357;
 

@@ -500,7 +500,9 @@ public class LiveMapView extends View {
             float zf = zoom, rf = 1f;
             boolean rotWanted = headingUp && !Float.isNaN(dBr) && !panned();
             float tilt = TILT && !panned() ? 48f : 0f;
-            float cyEnd = tilt > 0 ? h * 0.60f : Nav.active != null ? (rotWanted ? h * 0.54f : h * 0.50f) : h * 0.42f, cyStart = h * 0.5f;
+            // ارتفاع الخريطة اللي بيبان فعلاً: لوحة الطقس تحت بتغطي جزء، فالكاميرا بتركز العربية في الباقي
+            float visH = Math.max(1f, h - bottomInset);
+            float cyEnd = tilt > 0 ? visH * 0.60f : Nav.active != null ? (rotWanted ? visH * 0.54f : visH * 0.50f) : visH * 0.42f, cyStart = visH * 0.5f;
             float cx = w / 2f, cy = cyEnd;
             if (panned()) {   // el usuario movió el mapa: norte arriba, centrado donde lo dejó
                 cwx = panWx; cwy = panWy; rotWanted = false; cy = h * 0.5f;
@@ -655,6 +657,8 @@ public class LiveMapView extends View {
 
     // ── Elsadek Car: vista 3D (mapa inclinado como en la navegación de los celulares) ──
     static volatile boolean TILT;
+    /** Píxeles de abajo del mapa que tapa la barra/panel (Elsadek Car): la cámara centra el carro en lo que se ve. */
+    static volatile float bottomInset;
     static void clearMem() { mem.evictAll(); }
     private final android.graphics.Camera cam3d = new android.graphics.Camera();
     private final android.graphics.Matrix tiltM = new android.graphics.Matrix(), tiltInv = new android.graphics.Matrix();

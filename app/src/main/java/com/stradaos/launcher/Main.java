@@ -3188,13 +3188,12 @@ public class Main extends Activity {
         OfflineMap.NEON = extrasOn() && prefs.getBoolean("map_neon", true);
         LiveMapView.TILT = extrasOn() && prefs.getBoolean("map_3d", true);
         liveMap = new LiveMapView(this, s, 20 * s);
-        // لوحة الطقس/الأندرويد أوتو تحت: الخريطة بتخلص فوقها بدل ما اللوحة تعوم فوق الخريطة
-        String cm0 = prefs.getString("conn_buttons", "both");
-        int nb0 = ("both".equals(cm0) || "aa".equals(cm0) ? 1 : 0) + ("both".equals(cm0) || "cp".equals(cm0) ? 1 : 0);
-        boolean wx0 = nb0 < 2 && prefs.getBoolean("weather_on", true);
-        boolean panelBelow = nb0 > 0 || wx0;
-        int mapViewH = Math.round(mapH) - (panelBelow ? 96 : 0);
-        card.addView(liveMap, new FrameLayout.LayoutParams(-1, mapViewH));
+        // الخريطة بتملأ الكارت بالكامل، ولوحة الطقس/الأندرويد أوتو بتتعوّم فوق الجزء اللي تحتها.
+        // قبل كده كان ارتفاع الخريطة «mapH − 96» بوحدات التصميم كأنها بكسلات (من غير ×s)، فالخريطة
+        // كانت بتنتهي قبل اللوحة بمسافة، واللي يبان تحت الخريطة هو الخلفية المرسومة (MapView): الخريطة
+        // كانت بتبان مقسومة لجزئين، وأكتر لما اللوحة تتقفل بالسحب لتحت. دلوقتي الخريطة واخدة الكارت كله،
+        // واللوحة (لو موجودة) بتغطي الجزء اللي تحتها — مفيش أي فراغ تبان فيه الخلفية في أي حالة.
+        card.addView(liveMap, new FrameLayout.LayoutParams(-1, -1));
         liveMap.setVisibility(View.INVISIBLE);
         liveMap.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { liveMap.cycleZoom(); }
@@ -3388,6 +3387,8 @@ public class Main extends Activity {
         int nBtn = (showAa ? 1 : 0) + (showCp ? 1 : 0);
         boolean wx = nBtn < 2 && prefs.getBoolean("weather_on", true);
         boolean hasPanel = nBtn > 0 || wx;
+        // الكاميرا بتركز العربية في اللي بيبان من الخريطة، مش في الكارت كله (اللوحة بتغطي 96 تحت)
+        LiveMapView.bottomInset = hasPanel ? 96 * s : 0;
         final float panelY = hasPanel ? mapH - 96 : mapH, panelW = mapW - 24 - insL - insR;
         final FrameLayout panel = new FrameLayout(this);
         panel.setBackground(round((CARD & 0x00FFFFFF) | 0xEB000000, 16));
@@ -3521,6 +3522,9 @@ public class Main extends Activity {
                 prefs.edit().putBoolean("aa_panel_open", show).apply();
                 for (View v : moving) v.animate().translationY(show ? 0 : shift).setDuration(220);
                 chev.animate().rotation(show ? 90 : -90).setDuration(220);
+                // اللوحة وهي مقفولة مش بتغطي حاجة: الخريطة تستعيد كامل الكارت
+                LiveMapView.bottomInset = show && hasPanel ? 96 * s : 0;
+                if (liveMap != null) liveMap.invalidate();
             }};
         }
         handle.setOnTouchListener(new View.OnTouchListener() {
@@ -7928,10 +7932,13 @@ public class Main extends Activity {
             if (extrasOn()) Extras.sync(this, prefs, getString(R.string.sync_db));
             if (prayerTv != null) {
                 double[] sp = prayerSpot();
-                int[] n = Extras.nextPrayer(sp[0], sp[1], Calendar.getInstance());
+                Calendar nowP = Calendar.getInstance();
+                int[] n = Extras.nextPrayer(sp[0], sp[1], nowP);
+                // يوم الجمعة صلاة الظهر اسمها «الجمعة»
+                String pname = Extras.prayerName(n[0], nowP);
                 if (extrasOn() && !vertical)
-                    prayerTv.setText(twoLines(I18n.t(Extras.PRAYER[n[0]]) + " " + clockText(n[2]), I18n.f("en %s", durText(n[1]))));
-                else prayerTv.setText(I18n.t(Extras.PRAYER[n[0]]) + " " + clockText(n[2])
+                    prayerTv.setText(twoLines(pname + " " + clockText(n[2]), I18n.f("en %s", durText(n[1]))));
+                else prayerTv.setText(pname + " " + clockText(n[2])
                     + (vertical ? "" : " · " + I18n.f("en %s", durText(n[1]))));
             }
             updateOdoPanel();
@@ -7959,7 +7966,7 @@ public class Main extends Activity {
             r.setPadding((int) (14 * s), (int) (8 * s), (int) (14 * s), (int) (8 * s));
             if (next) r.setBackground(round(RED, 10));
             int col = next ? Color.WHITE : (i == 1 ? MUTED : TEXT);
-            TextView a = tv(Extras.PRAYER[i], 17, col, true);
+            TextView a = tv(Extras.prayerName(i, now), 17, col, true);
             TextView b = tv(t[i] < 0 ? "--" : clockText(t[i]), 17, col, true);
             // en árabe el nombre va a la derecha y la hora a la izquierda
             boolean rtl = "ar".equals(I18n.lang);
@@ -9452,7 +9459,9 @@ public class Main extends Activity {
         weatherBox.setVisibility(View.VISIBLE);
         weatherIc.setImageBitmap(asset("ic/" + Weather.icon(weatherNow.code, weatherNow.day) + ".png"));
         weatherTv.setText(Math.round(weatherNow.temp) + "°" + weatherNow.unit);
-        weatherCityTv.setText(shortCity(weatherNow.city != null ? weatherNow.city : I18n.t(Weather.describe(weatherNow.code))));
+        // el geocoder a veces devuelve el nombre vacío: sin ciudad se pone el estado del cielo, no un hueco
+        String wc = weatherNow.city;
+        weatherCityTv.setText(shortCity(wc != null && wc.trim().length() > 0 ? wc : I18n.t(Weather.describe(weatherNow.code))));
     }
 
     // ───────────────────────── panel de ajustes ─────────────────────────
