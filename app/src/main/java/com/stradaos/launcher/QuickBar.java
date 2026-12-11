@@ -505,6 +505,15 @@ public class QuickBar extends Service {
     private TextView volTv;
     private final Runnable volHide = new Runnable() { public void run() { if (volTv != null) volTv.setText(""); } };
 
+    /** الشاشة بترفض تغيير الصوت من التطبيقات: بنقولها صريحة في نفس المكان بدل ما الزرار يبان ميت. */
+    private void locked(int lvl, int max) {
+        if (volTv == null) return;
+        volTv.setText("🔒");
+        volTv.setTextColor(0xFFFF5A5A);
+        h.removeCallbacks(volHide);
+        h.postDelayed(volHide, 2500);
+    }
+
     /** رقم الصوت جنب زرار الوطّي، ملوّن: أخضر عالي، أصفر متوسط، أحمر واطي — وبيختفي بعد ثانية ونص. */
     private void showLevel(int lvl, int max) {
         if (volTv == null) return;
@@ -519,14 +528,17 @@ public class QuickBar extends Service {
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;
-            if (Build.VERSION.SDK_INT >= 21 && am.isVolumeFixed()) {
-                Toast.makeText(this, "الشاشة قافلة تغيير الصوت من التطبيقات", Toast.LENGTH_LONG).show();
-                return;
-            }
-            int dir = up ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
             int st = AudioManager.STREAM_MUSIC;
             int max = am.getStreamMaxVolume(st);
             int before = am.getStreamVolume(st);
+            boolean fixed = Build.VERSION.SDK_INT >= 21 && am.isVolumeFixed();
+            if (fixed) {   // الشاشة نفسها بتقول إن الصوت ثابت: أي محاولة من التطبيق هترجع من غير ما تعمل حاجة
+                Guard.log("barra: الصوت ثابت من الشاشة (isVolumeFixed) · " + before + "/" + max
+                    + " · musicActive=" + am.isMusicActive() + " · mode=" + am.getMode());
+                locked(before, max);
+                return;
+            }
+            int dir = up ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
             am.adjustStreamVolume(st, dir, AudioManager.FLAG_SHOW_UI);
             int after = am.getStreamVolume(st);
             if (after == before) {
@@ -540,8 +552,9 @@ public class QuickBar extends Service {
                 after = am.getStreamVolume(st);
             }
             Guard.log("barra: صوت " + (up ? "↑" : "↓") + " " + before + " → " + after + "/" + max
-                + " · musicActive=" + am.isMusicActive() + " · mode=" + am.getMode());
-            showLevel(after, max);
+                + " · musicActive=" + am.isMusicActive() + " · mode=" + am.getMode()
+                + " · fixed=" + fixed + " · min=" + (Build.VERSION.SDK_INT >= 28 ? am.getStreamMinVolume(st) : -1));
+            if (after == before) locked(after, max); else showLevel(after, max);
         } catch (Throwable e) { Guard.log("barra: volumen " + e); }
     }
 
