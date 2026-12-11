@@ -529,19 +529,33 @@ public class QuickBar extends Service {
      * بعد ما نرسل الأمر للناقل، بنستنى مستوى جديد يرجع من الشاشة ونطلع الرقم بتاعها هي
      * (مقياس الأمبليفاير، مش مقياس أندرويد 0..25). مفيش رقم مزيف: لو مافيش رد خالص مابنكتبش حاجة.
      */
-    private void showSyu(final int tries, final int was) {
+    private void showSyu(final int tries, final int was, final int wasAm) {
         h.postDelayed(new Runnable() { public void run() {
             int lv = SyuSound.level;
+            int am = androidVol();
             if (lv >= 0 && (lv != was || tries == 0)) showLevel(lv, SyuSound.maxGuess());
-            else if (tries > 0) showSyu(tries - 1, was);
-            else Guard.log("barra: syu مفيش مستوى جديد من الشاشة");
+            else if (am >= 0 && am != wasAm) showLevel(am, 25);   // الشاشة بترجّع مقياسها هي، وأندرويد ممكن يتحرك معاه
+            else if (tries > 0) showSyu(tries - 1, was, wasAm);
+            else Guard.log("barra: syu مفيش مستوى جديد · syu=" + lv + " · أندرويد=" + am);
         } }, 300);
+    }
+
+    /** مؤشر أندرويد للموسيقى (0..25) — للقراءة بس، مش بنغيّره من هنا. */
+    private int androidVol() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            return am == null ? -1 : am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        } catch (Throwable e) { return -1; }
     }
 
     private void volume(boolean up) {
         // المسار الحقيقي على الشاشة دي: ناقل الشركة (com.syu.ms) — أندرويد عندهم بيعلن الصوت ثابت
-        int wasSyu = SyuSound.level;
-        if (SyuSound.send(up)) { showSyu(4, wasSyu); return; }
+        int wasSyu = SyuSound.level, wasAm = androidVol();
+        if (SyuSound.send(up)) {
+            Guard.log("barra: syu بعد الأمر · أندرويد=" + androidVol() + " · syu=" + SyuSound.level);
+            showSyu(4, wasSyu, wasAm);
+            return;
+        }
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;

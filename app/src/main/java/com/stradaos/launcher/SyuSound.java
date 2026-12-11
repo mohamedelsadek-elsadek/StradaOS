@@ -31,7 +31,9 @@ public class SyuSound {
     private static final int MODULE_SOUND = 4;
     private static final int C_VOL = 0;
     private static final int U_VOL = 2;
-    private static final int VOL_UP = -1, VOL_DOWN = -2, VOL_SHOW_UI = -6;
+    private static final int VOL_UP = -1, VOL_DOWN = -2, VOL_HIDE_UI = -7;
+    /** بنسجل على أكواد الصوت القريبة كمان: عشان السجل الخام يورينا أي كود هو المستوى الحقيقي. */
+    private static final int[] WATCH = {1, U_VOL, 3};
 
     /** آخر مستوى وصله من الشاشة، -1 = لسه ماعرفناهوش. */
     static volatile int level = -1;
@@ -136,21 +138,26 @@ public class SyuSound {
         }
     };
 
-    /** التسجيل على U_VOL: الشاشة بتبعت القيمة الحالية فورًا بعد التسجيل. */
+    /**
+     * التسجيل على أكواد الصوت: الشاشة بتبعت القيمة الحالية فورًا بعد التسجيل،
+     * فبنستدعيها كمان بعد كل أمر صوت عشان نضمن قراءة جديدة مش قيمة قديمة.
+     */
     private static void subscribe() {
         IBinder m = sound;
         if (m == null) return;
-        try {
-            Parcel d = Parcel.obtain(), r = Parcel.obtain();
-            d.writeInterfaceToken(D_MODULE);
-            d.writeStrongBinder(CB);
-            d.writeInt(U_VOL);
-            d.writeInt(1);
-            m.transact(3, d, r, 0);               // register(cb, U_VOL, 1)
-            if (r.dataSize() > 0) { try { r.readException(); } catch (Throwable ignored) { } }
-            d.recycle(); r.recycle();
-        } catch (Throwable e) {
-            Guard.log("barra: syu register " + e);
+        for (int code : WATCH) {
+            try {
+                Parcel d = Parcel.obtain(), r = Parcel.obtain();
+                d.writeInterfaceToken(D_MODULE);
+                d.writeStrongBinder(CB);
+                d.writeInt(code);
+                d.writeInt(1);
+                m.transact(3, d, r, 0);           // register(cb, code, 1)
+                if (r.dataSize() > 0) { try { r.readException(); } catch (Throwable ignored) { } }
+                d.recycle(); r.recycle();
+            } catch (Throwable e) {
+                Guard.log("barra: syu register " + code + " " + e);
+            }
         }
     }
 
@@ -179,7 +186,7 @@ public class SyuSound {
         if (m == null || !ready) return false;
         try {
             cmd(m, up ? VOL_UP : VOL_DOWN);
-            cmd(m, VOL_SHOW_UI);   // شريط الصوت بتاع الشاشة: دليل مرئي إن الأمبليفاير اتحرك
+            cmd(m, VOL_HIDE_UI);   // من غير شريط الصوت بتاع الشاشة فوق شريطنا
             Guard.log("barra: syu صوت " + (up ? "↑" : "↓") + " · كان level=" + level);
             subscribe();           // بنطلب القراءة تاني بعد الأمر
             return true;
