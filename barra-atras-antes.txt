@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{bdfed34 u0 com.android.settings/.Settings$NetworkDashboardActivity} t14}

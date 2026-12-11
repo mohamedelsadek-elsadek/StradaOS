@@ -1,0 +1,22 @@
+12-11 18:25:26.291  3386  3386 I ElsadekVoz: arranque detectado: arranque
+12-11 18:25:41.133  3386  3386 I ElsadekVoz: مساء الخير يا محمد. الساعة 6 و25 دقيقة المغرب. النهارده الجمعة 11 ديسمبر، 2 رجب. الجو مغيم، ودرجة الحرارة دلوقتي 17، والعظمى النهارده 21. أذان الفجر الساعة 5 و9 دقايق، بعد 10 ساعات و44 دقيقة. جمعة مباركة، متنساش سورة الكهف والصلاة على النبي. متنساش حزام الأمان.
+12-11 18:25:53.171  3386  3386 I ElsadekVoz: velocidad 85 limite 80 via 0
+12-11 18:25:57.956  3386  3692 W ElsadekVoz: overpass https://overpass-api.de/api/interpreter: java.net.SocketTimeoutException: timeout
+12-11 18:25:58.835  3386  3386 I ElsadekVoz: velocidad 125 limite 120 via 1
+12-11 18:25:59.197  3386  3692 W ElsadekVoz: overpass: org.json.JSONException: Value <?xml of type java.lang.String cannot be converted to JSONObject
+12-11 18:26:25.020  3386  3386 I ElsadekVoz: مساء الخير يا محمد. الساعة 6 و26 دقيقة المغرب. النهارده الجمعة 11 ديسمبر، 2 رجب. الجو مغيم، ودرجة الحرارة دلوقتي 17، والعظمى النهارده 21. أذان الفجر الساعة 5 و9 دقايق، بعد 10 ساعات و43 دقيقة. متنساش حزام الأمان.
+12-11 18:26:33.020  3386  3386 I ElsadekVoz: velocidad 130 limite 120 via -1
+12-11 18:26:37.137  3386  3386 I ElsadekVoz: mantenimiento ["تيل الفرامل عدّى معاده، بقالك 31000 كيلو من آخر مرة.","البطارية عدّى معاده، بقالك 31 شهور من آخر مرة."]
+12-11 18:27:00.400  3386  3386 I ElsadekVoz: via 0 vias, aqui=-1, lejos=-1
+12-11 18:27:00.784  3386  5276 W ElsadekVoz: overpass https://overpass-api.de/api/interpreter: java.lang.Exception: HTTP 502
+12-11 18:27:00.994  3386  5276 W ElsadekVoz: overpass: org.json.JSONException: Value <?xml of type java.lang.String cannot be converted to JSONObject
+12-11 18:48:05.985  3386  3386 I ElsadekVoz: arranque detectado: despertar
+12-11 18:48:12.040  3386  3386 I ElsadekVoz: مساء الخير يا محمد. الساعة 6 و48 دقيقة المغرب. الجو مغيم، ودرجة الحرارة دلوقتي 17، والعظمى النهارده 21. أذان الفجر الساعة 5 و9 دقايق، بعد 10 ساعات و21 دقيقة. متنساش حزام الأمان.
+12-11 18:48:52.177  3386  3386 I ElsadekVoz: comando: الساعة كام
+12-11 18:48:58.259  3386  3386 I ElsadekVoz: comando: شغل إذاعة القرآن الكريم
+12-11 18:49:23.347  3386  3386 I ElsadekVoz: comando: وقف الراديو
+12-11 18:49:27.449  3386  3386 I ElsadekVoz: comando: افتح Chrome
+12-11 18:49:38.783  3386  7372 I ElsadekVoz: radio lista 65, primera: إذاعة القرآن الكريم من القاهرة http://n12.radiojar.com/8s5u5tpdtwzuv?listening-from-radio-garden=1620219571863&rj-tok=AAABeTyl2zYARSWbLVnrEOlqGw&rj-ttl=5
+12-11 18:50:02.659  3386  3386 I ElsadekVoz: radio estado 2 error 
+12-11 18:54:06.956  3386  8892 W ElsadekVoz: overpass https://overpass-api.de/api/interpreter: java.lang.Exception: HTTP 502
+12-11 18:54:32.350  3386  8892 W ElsadekVoz: overpass https://overpass.private.coffee/api/interpreter: java.net.SocketTimeoutException: timeout

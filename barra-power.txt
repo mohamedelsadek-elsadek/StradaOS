@@ -1,0 +1,3 @@
+  mWakefulness=Awake
+Display Power: com.android.server.power.PowerManagerService$1@1a5d8b5
+  mCurrentFocus=Window{d9659bf u0 com.elsadek.car.debug/com.stradaos.launcher.BlackScreen}
