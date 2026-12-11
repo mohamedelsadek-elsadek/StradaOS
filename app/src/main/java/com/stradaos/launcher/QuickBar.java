@@ -260,6 +260,10 @@ public class QuickBar extends Service {
 
         // الصف الكبير: رجوع، صوت أوطى، وقف/تشغيل، صوت أعلى، وزرار الصف التاني
         SyuSound.init(this);
+        SyuSound.onSysChange = new Runnable() { public void run() {   // زرار الشاشة نفسه
+            int v = SyuSound.level;
+            if (v >= 0) showLevel(v, SyuSound.MAX);
+        };
         rowMain = new LinearLayout(this);
         rowMain.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2);
@@ -529,22 +533,27 @@ public class QuickBar extends Service {
      * بعد ما نرسل الأمر للناقل، بنستنى مستوى جديد يرجع من الشاشة ونطلع الرقم بتاعها هي
      * (مقياس الأمبليفاير، مش مقياس أندرويد 0..25). مفيش رقم مزيف: لو مافيش رد خالص مابنكتبش حاجة.
      */
-    private void showSyu(final int tries, final int was, final int wasAm, final boolean up) {
+    /**
+     * بعد الأمر: مستوى الأمبليفاير بيتقرا من إعدادات الشاشة (volume_music_speaker، 0..25).
+     * الرقم بيظهر بس لو شفناه بيتحرك — دلوقتي أو في مرة قبل كده. لو ثابت مابنخترعش رقم،
+     * بنعرض اتجاه بس.
+     */
+    private void showSys(final int tries, final int was, final int wasAm, final boolean up) {
         h.postDelayed(new Runnable() { public void run() {
-            int lv = SyuSound.level;
+            int v = SyuSound.readSys(QuickBar.this);
             int am = androidVol();
-            if (lv >= 0 && (lv != was || tries == 0)) showLevel(lv, SyuSound.maxGuess());
-            else if (am >= 0 && am != wasAm) showLevel(am, 25);   // أندرويد اتحرك مع الأمر: رقمه هو الحقيقي
-            else if (tries > 0) showSyu(tries - 1, was, wasAm, up);
-            else {
-                Guard.log("barra: syu مفيش رقم مقروء · syu=" + lv + " · أندرويد=" + am
-                    + " · مقياس معروف=" + SyuSound.scaleKnown());
-                showGlyph(up);
-            }
-        } }, 300);
+            if (v >= 0 && (v != was || SyuSound.isLive())) {
+                if (v != was) { SyuSound.markLive(); Guard.log("barra: sys " + was + " → " + v); }
+                SyuSound.level = v;
+                showLevel(v, SyuSound.MAX);
+            } else if (am >= 0 && am != wasAm) {
+                showLevel(am, SyuSound.MAX);
+            } else if (tries > 0) showSys(tries - 1, was, wasAm, up);
+            else { Guard.log("barra: sys ثابت " + v + " · أندرويد=" + am); showGlyph(up); }
+        } }, 250);
     }
 
-    /** مافيش رقم مقروء من الشاشة: بنقول الاتجاه بس — أحسن من رقم مخترع. */
+    /** مافيش رقم مقروء: بنقول الاتجاه بس — أحسن من رقم مخترع. */
     private void showGlyph(boolean up) {
         if (volTv == null) return;
         volTv.setText(up ? "\u25B2" : "\u25BC");
@@ -563,12 +572,8 @@ public class QuickBar extends Service {
 
     private void volume(boolean up) {
         // المسار الحقيقي على الشاشة دي: ناقل الشركة (com.syu.ms) — أندرويد عندهم بيعلن الصوت ثابت
-        int wasSyu = SyuSound.level, wasAm = androidVol();
-        if (SyuSound.send(up)) {
-            Guard.log("barra: syu بعد الأمر · أندرويد=" + androidVol() + " · syu=" + SyuSound.level);
-            showSyu(4, wasSyu, wasAm, up);
-            return;
-        }
+        int wasSys = SyuSound.readSys(this), wasAm = androidVol();
+        if (SyuSound.send(up)) { showSys(4, wasSys, wasAm, up); return; }
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;
