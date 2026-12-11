@@ -171,6 +171,7 @@ final class Obd {
     private static void close() {
         connected = false;
         sess = null;
+        voltCarLast = Float.NaN;   // عربية تانية: مانورّثش فولتها
         stRpm = stCoolant = stSpeed = stFuel = stLoad = stVolt = -1;
         try { if (sock != null) sock.close(); } catch (Throwable ignored) { }
         sock = null; in = null; out = null;
@@ -301,9 +302,17 @@ final class Obd {
         fire();
     }
 
+    /** آخر فولت جاي من كمبيوتر العربية (0142). لو العربية ردت عليه مرة، مانرجعش لقراية القطعة الغلط. */
+    static volatile float voltCarLast = Float.NaN;
+
     private static void publish(ObdProto.Session s, SharedPreferences p) {
-        // الفولت: 0142 لو بيرد (أدق)، وإلا ATRV + تصحيح المستخدم لو عاير
-        voltRaw = s.supplyVolt();
+        // الفولت: 0142 لو بيرد (أدق)، وإلا ATRV + تصحيح المستخدم لو عاير.
+        // ملاحظة: قطعة محمد بتقرا ATRV غلط (١٦.٤ على نظام ١٢ فولت)، فلما 0142 يغيب لحظة كنا بنرجع
+        // لقراية القطعة الغلط وده اللي كان بيشغّل تنبيه «شحن زيادة» والعربية سليمة.
+        float sv = s.supplyVolt();
+        if (s.voltFromCar() && !Float.isNaN(sv)) voltCarLast = sv;
+        else if (!Float.isNaN(voltCarLast)) sv = voltCarLast;
+        voltRaw = sv;
         float off = p.getFloat("obd_volt_off", 0f);
         voltCal = p.getBoolean("obd_volt_cal", false);
         voltFromCar = s.voltFromCar();

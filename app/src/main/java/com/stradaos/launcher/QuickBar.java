@@ -265,6 +265,15 @@ public class QuickBar extends Service {
         rowMain.addView(big("ic/arrow_back.png", 0x26FFFFFF, new Runnable() { public void run() { back(); } }, false, 1.00f));
         rowMain.addView(gap());
         rowMain.addView(big("ic/volume_down.png", 0x26FFFFFF, new Runnable() { public void run() { volume(false); } }, true, 1.00f));
+        // رقم الصوت بيظهر هنا جنب زرار الوطّي (بدل التوست) وبيختفي لوحده
+        volTv = new TextView(this);
+        volTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 15 * d);
+        volTv.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+        volTv.setGravity(Gravity.CENTER);
+        volTv.setTextColor(0xFF3DDC84);
+        volTv.setBackground(bg(0x1AFFFFFF));
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams((int) (34 * d), bigH);
+        rowMain.addView(volTv, vlp);
         rowMain.addView(gap());
         rowMain.addView(playButton());
         rowMain.addView(gap());
@@ -492,7 +501,18 @@ public class QuickBar extends Service {
      * 3) بنطلع رقم الصوت على الشاشة: لو الرقم بيتحرك والصوت مابيتغيرش يبقى الصوت متحكم فيه من
      *    شريحة الشاشة (MCU) مش من أندرويد — ودي معلومة تفرق معانا.
      */
-    private long volToastAt;
+    private TextView volTv;
+    private final Runnable volHide = new Runnable() { public void run() { if (volTv != null) volTv.setText(""); } };
+
+    /** رقم الصوت جنب زرار الوطّي، ملوّن: أخضر عالي، أصفر متوسط، أحمر واطي — وبيختفي بعد ثانية ونص. */
+    private void showLevel(int lvl, int max) {
+        if (volTv == null) return;
+        volTv.setText(String.valueOf(lvl));
+        float f = max <= 0 ? 1f : (float) lvl / max;
+        volTv.setTextColor(f <= 0.15f ? 0xFFFF5A5A : f <= 0.45f ? 0xFFFFC21A : 0xFF3DDC84);
+        h.removeCallbacks(volHide);
+        h.postDelayed(volHide, 1500);
+    }
 
     private void volume(boolean up) {
         try {
@@ -508,17 +528,19 @@ public class QuickBar extends Service {
             int before = am.getStreamVolume(st);
             am.adjustStreamVolume(st, dir, AudioManager.FLAG_SHOW_UI);
             int after = am.getStreamVolume(st);
-            if (after == before) {   // المسار الموسيقي ماحركش: نجرب المسار اللي شغال فعلاً
+            if (after == before) {
+                // المسار الموسيقي ماحركش: بنكتب القيمة اللي بعدها بنفسنا (بعض الشاشات بترفض LOWER بس)
+                int want = up ? Math.min(max, before + 1) : Math.max(0, before - 1);
+                try { am.setStreamVolume(st, want, AudioManager.FLAG_SHOW_UI); } catch (Throwable ignored) { }
+                after = am.getStreamVolume(st);
+            }
+            if (after == before) {   // لسه: نجرب المسار اللي شغال فعلاً
                 am.adjustSuggestedStreamVolume(dir, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
                 after = am.getStreamVolume(st);
             }
-            Guard.log("barra: صوت " + before + " → " + after + "/" + max
+            Guard.log("barra: صوت " + (up ? "↑" : "↓") + " " + before + " → " + after + "/" + max
                 + " · musicActive=" + am.isMusicActive() + " · mode=" + am.getMode());
-            long now = SystemClock.elapsedRealtime();
-            if (now - volToastAt > 500) {   // الضغطة الطويلة بتكرر: مش هنغرقه توستات
-                volToastAt = now;
-                Toast.makeText(this, "الصوت " + after + "/" + max, Toast.LENGTH_SHORT).show();
-            }
+            showLevel(after, max);
         } catch (Throwable e) { Guard.log("barra: volumen " + e); }
     }
 

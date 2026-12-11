@@ -2057,7 +2057,10 @@ public class Main extends Activity {
             badge.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { carLogoMenu(); } });
         } else place(card, carTv, 20, 16, 260, 26);
         // العداد بين شعار الماركة واسم العربية (الاسم في العربية بيتحاذى يمين، فالمساحة دي فاضية)
-        if (odoHead != null) place(card, odoHead, 96, 15, 76, 26);
+        if (odoHead != null) {
+            place(card, odoHead, 96, 13, 186, 30);
+            carTv.setVisibility(View.GONE);   // الشيب واخد مكان الاسم في الهيدر
+        }
         TextView chip = tv(prefs.getString("car_tag", ""), 11, Color.WHITE, true);
         chipTv = chip;
         chip.setPadding((int) (8 * s), (int) (3 * s), (int) (8 * s), (int) (3 * s));
@@ -6462,20 +6465,25 @@ public class Main extends Activity {
         obdTv.setTextColor(bad ? 0xFFFF5A5A : TEXT);
     }
 
+    private int obdLowN, obdOverN;   // قرايات ورا بعض بره المدى
+
     private void obdAlerts() {
         if (!Obd.connected) return;
         long now = SystemClock.elapsedRealtime();
         float v = Obd.volt; int c = Obd.coolant, r = Obd.rpm;
         if (r > 400) { if (obdEngAt == 0) obdEngAt = now; } else obdEngAt = 0;
         boolean eng = obdEngAt > 0 && now - obdEngAt > 60000;
-        if (eng && !Float.isNaN(v) && v < 13.0f) {
+        // التنبيه مايشتغلش على قراية واحدة غلط: لازم الشرط يفضل ٨ قرايات ورا بعض
+        if (eng && !Float.isNaN(v) && v < 13.0f) obdLowN++; else obdLowN = 0;
+        if (eng && !Float.isNaN(v) && v > 15.0f) obdOverN++; else obdOverN = 0;
+        if (eng && !Float.isNaN(v) && v < 13.0f && obdLowN >= 8) {
             if (obdLowAt == 0) obdLowAt = now;
             if (now - obdLowAt > 30000 && now - obdChargeWarn > 30 * 60000L) {
                 obdChargeWarn = now;
                 obdSay("الدينامو مش بيشحن كويس، فولت البطارية " + String.format(java.util.Locale.US, "%.1f", v) + ". اكشف عليه في أقرب فرصة.", "تنبيه: الدينامو مش بيشحن (" + v + " فولت)");
             }
         } else obdLowAt = 0;
-        if (eng && !Float.isNaN(v) && v > 15.0f && now - obdOverWarn > 30 * 60000L) {
+        if (eng && !Float.isNaN(v) && v > 15.0f && obdOverN >= 8 && now - obdOverWarn > 30 * 60000L) {
             obdOverWarn = now;
             obdSay("فيه شحن زيادة من الدينامو، الفولت " + String.format(java.util.Locale.US, "%.1f", v) + ". ده بيبوّظ البطارية، اكشف عليه.", "تنبيه: شحن زيادة (" + v + " فولت)");
         }
