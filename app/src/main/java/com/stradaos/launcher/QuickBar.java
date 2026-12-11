@@ -260,10 +260,6 @@ public class QuickBar extends Service {
 
         // الصف الكبير: رجوع، صوت أوطى، وقف/تشغيل، صوت أعلى، وزرار الصف التاني
         SyuSound.init(this);
-        SyuSound.onSysChange = new Runnable() { public void run() {   // زرار الشاشة نفسه
-            int v = SyuSound.level;
-            if (v >= 0) showLevel(v, SyuSound.MAX);
-        } };
         rowMain = new LinearLayout(this);
         rowMain.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2);
@@ -533,47 +529,10 @@ public class QuickBar extends Service {
      * بعد ما نرسل الأمر للناقل، بنستنى مستوى جديد يرجع من الشاشة ونطلع الرقم بتاعها هي
      * (مقياس الأمبليفاير، مش مقياس أندرويد 0..25). مفيش رقم مزيف: لو مافيش رد خالص مابنكتبش حاجة.
      */
-    /**
-     * بعد الأمر: مستوى الأمبليفاير بيتقرا من إعدادات الشاشة (volume_music_speaker، 0..25).
-     * الرقم بيظهر بس لو شفناه بيتحرك — دلوقتي أو في مرة قبل كده. لو ثابت مابنخترعش رقم،
-     * بنعرض اتجاه بس.
-     */
-    private void showSys(final int tries, final int was, final int wasAm, final boolean up) {
-        h.postDelayed(new Runnable() { public void run() {
-            int v = SyuSound.readSys(QuickBar.this);
-            int am = androidVol();
-            if (v >= 0 && (v != was || SyuSound.isLive())) {
-                if (v != was) { SyuSound.markLive(); Guard.log("barra: sys " + was + " → " + v); }
-                SyuSound.level = v;
-                showLevel(v, SyuSound.MAX);
-            } else if (am >= 0 && am != wasAm) {
-                showLevel(am, SyuSound.MAX);
-            } else if (tries > 0) showSys(tries - 1, was, wasAm, up);
-            else { Guard.log("barra: sys ثابت " + v + " · أندرويد=" + am); showGlyph(up); }
-        } }, 250);
-    }
-
-    /** مافيش رقم مقروء: بنقول الاتجاه بس — أحسن من رقم مخترع. */
-    private void showGlyph(boolean up) {
-        if (volTv == null) return;
-        volTv.setText(up ? "\u25B2" : "\u25BC");
-        volTv.setTextColor(0xFF9FD8FF);
-        h.removeCallbacks(volHide);
-        h.postDelayed(volHide, 1200);
-    }
-
-    /** مؤشر أندرويد للموسيقى (0..25) — للقراءة بس، مش بنغيّره من هنا. */
-    private int androidVol() {
-        try {
-            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
-            return am == null ? -1 : am.getStreamVolume(AudioManager.STREAM_MUSIC);
-        } catch (Throwable e) { return -1; }
-    }
-
     private void volume(boolean up) {
-        // المسار الحقيقي على الشاشة دي: ناقل الشركة (com.syu.ms) — أندرويد عندهم بيعلن الصوت ثابت
-        int wasSys = SyuSound.readSys(this), wasAm = androidVol();
-        if (SyuSound.send(up)) { showSys(4, wasSys, wasAm, up); return; }
+        // المسار الحقيقي على الشاشة دي: ناقل الشركة (com.syu.ms) — أندرويد عندهم بيعلن الصوت ثابت.
+        // المستوى مش بنعرضه هنا: الشاشة مابتوريش رقمها لأي تطبيق، فبنسيبها هي تعرض شريطها.
+        if (SyuSound.send(up)) return;
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;
