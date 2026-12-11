@@ -71,13 +71,14 @@ public class OdoView extends View {
         if (w <= 0 || h <= 0) return;
         float commaW = w * 0.05f;
         float cw = (w - commaW) / DIGITS;
-        float pad = Math.max(1f, h * 0.05f);
+        float pad = Math.max(1f, h * 0.06f);
         float radius = h * 0.16f;
         long now = SystemClock.uptimeMillis();
         float t = animT0 == 0 ? 1f : Math.min(1f, (now - animT0) / (float) ANIM_MS);
         if (t < 1f) postInvalidateDelayed(16);
 
-        digit.setTextSize(h * 0.72f);
+        // حجم الرقم من عرض الخانة الأول (monospace عرضه ~0.62 من الحجم) عشان مايتقصّش، وبعدين من الارتفاع
+        digit.setTextSize(Math.min(h * 0.66f, (cw - 2f * pad) / 0.66f));
         float x = 0;
         for (int i = 0; i < DIGITS; i++) {
             cell.set(x + pad, pad, x + cw - pad, h - pad);
