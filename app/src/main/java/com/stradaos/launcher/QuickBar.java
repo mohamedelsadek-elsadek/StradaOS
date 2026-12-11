@@ -263,7 +263,7 @@ public class QuickBar extends Service {
         SyuSound.onSysChange = new Runnable() { public void run() {   // زرار الشاشة نفسه
             int v = SyuSound.level;
             if (v >= 0) showLevel(v, SyuSound.MAX);
-        };
+        } };
         rowMain = new LinearLayout(this);
         rowMain.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2);
