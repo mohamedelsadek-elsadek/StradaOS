@@ -525,19 +525,23 @@ public class QuickBar extends Service {
         h.postDelayed(volHide, 1500);
     }
 
-    /** بعد ما نرسل الأمر للناقل، بنستنى القيمة ترجع من الشاشة ونطلعها؛ مفيش رقم مزيف. */
-    private void showSyu(final int tries) {
+    /**
+     * بعد ما نرسل الأمر للناقل، بنستنى مستوى جديد يرجع من الشاشة ونطلع الرقم بتاعها هي
+     * (مقياس الأمبليفاير، مش مقياس أندرويد 0..25). مفيش رقم مزيف: لو مافيش رد خالص مابنكتبش حاجة.
+     */
+    private void showSyu(final int tries, final int was) {
         h.postDelayed(new Runnable() { public void run() {
             int lv = SyuSound.level;
-            if (lv >= 0) showLevel(lv, SyuSound.maxGuess());
-            else if (tries > 0) showSyu(tries - 1);
-            else Guard.log("barra: syu بعت الأمر ومفيش مستوى رجع");
-        } }, 220);
+            if (lv >= 0 && (lv != was || tries == 0)) showLevel(lv, SyuSound.maxGuess());
+            else if (tries > 0) showSyu(tries - 1, was);
+            else Guard.log("barra: syu مفيش مستوى جديد من الشاشة");
+        } }, 300);
     }
 
     private void volume(boolean up) {
         // المسار الحقيقي على الشاشة دي: ناقل الشركة (com.syu.ms) — أندرويد عندهم بيعلن الصوت ثابت
-        if (SyuSound.send(up)) { showSyu(2); return; }
+        int wasSyu = SyuSound.level;
+        if (SyuSound.send(up)) { showSyu(4, wasSyu); return; }
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;
