@@ -229,6 +229,11 @@ public class Main extends Activity {
             if ("dark".equals(prefs.getString("theme", "dark"))) e.putString("theme", "auto").putBoolean("auto_sun", true);
             e.apply();
         }
+        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init7", false)) {
+            // عداد العربية اللي جانب كلمة NISSAN: يبدأ من قراية العداد الحقيقية اللي قالها (١١ ديسمبر ٢٠٢٦)
+            prefs.edit().putBoolean("elsadek_init7", true)
+                .putFloat("odo_base_km", 480561f).putFloat("odo_gps_m", 0f).apply();
+        }
         if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init6", false)) {
             // 2.23.0.82: la barra de azulejos es la que Mohamed tiene que ver; se activa una vez sin tocar sus apps del dock
             prefs.edit().putBoolean("elsadek_init6", true).putString("dock_style", "bar").apply();
@@ -1374,6 +1379,8 @@ public class Main extends Activity {
             if (bt != null && bt.isConnected() && (++btPoll % 3 == 0 || curTitle == null)) bt.refresh();
             updatePlayIcon();
             updateStatusIcons();
+            odoObdStep();
+            updateOdoHead();
             if (++themeTick % 30 == 0) {
                 boolean was = LIGHT;
                 applyTheme();
@@ -2035,6 +2042,13 @@ public class Main extends Activity {
         final float gx = speedo > 0 ? 70 : 0;
         final float dy = cardH - 380 + (carSpeed ? 0 : 130) - gx;
         carTv = tv(prefs.getString("car_name", "Mi vehículo"), 20, TEXT, true);
+        // عداد العربية جانب كلمة الماركة: بيتحرك مع المسافة (GPS، ولما يغيب الـGPS من سرعة القطعة)
+        odoHeadTv = null;
+        if (extrasOn()) {
+            odoHeadTv = tv("", 11, SOFT, true);
+            odoHeadTv.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+            odoHeadTv.setSingleLine(true);
+        }
         View badge = extrasOn() ? carBadge() : null;
         if (badge instanceof TextView) {   // la marca ya está en la chapa: no repetirla en el nombre («NISSAN  Nissan»)
             String brand = prefs.getString("car_brand", "NISSAN").trim(), nm = carTv.getText().toString().trim();
@@ -2047,6 +2061,8 @@ public class Main extends Activity {
             else placeWrap(card, badge, 18, 14);
             badge.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { carLogoMenu(); } });
         } else place(card, carTv, 20, 16, 260, 26);
+        // العداد بين شعار الماركة واسم العربية (الاسم في العربية بيتحاذى يمين، فالمساحة دي فاضية)
+        if (odoHeadTv != null) place(card, odoHeadTv, 96, 18, 62, 24);
         TextView chip = tv(prefs.getString("car_tag", ""), 11, Color.WHITE, true);
         chipTv = chip;
         chip.setPadding((int) (8 * s), (int) (3 * s), (int) (8 * s), (int) (3 * s));
@@ -2272,6 +2288,38 @@ public class Main extends Activity {
     private Location odoLast;
     private float odoPending;
     private long odoSavedAt;
+    private long odoFixAt;      // آخر قراية GPS اتقبلت في العداد
+    private long odoObdAt;      // آخر مرة حسبنا مسافة من سرعة القطعة
+    private TextView odoHeadTv;  // عداد العربية جانب كلمة الماركة
+
+    /**
+     * مسافة من سرعة القطعة لما الـGPS يغيب (نفق، ساتر، أو مفيش قمر): بنجمع السرعة × الزمن.
+     * لو الـGPS شغال في آخر ١٠ ثواني مابنحسبش منها خالص عشان المسافة ماتتحسبش مرتين.
+     */
+    private void odoObdStep() {
+        long now = SystemClock.elapsedRealtime();
+        if (odoObdAt == 0) { odoObdAt = now; return; }
+        long dt = now - odoObdAt;
+        odoObdAt = now;
+        if (dt <= 0 || dt > 8000) return;
+        if (!odoNeeded()) return;
+        if (odoFixAt > 0 && now - odoFixAt < 10000) return;
+        if (!Obd.connected || Obd.speed < 3) return;
+        odoPending += Obd.speed / 3.6f * (dt / 1000f);
+        if (odoPending >= 200 || now - odoSavedAt > 60000) {
+            prefs.edit().putFloat("odo_gps_m", prefs.getFloat("odo_gps_m", 0) + odoPending).apply();
+            odoPending = 0;
+            odoSavedAt = now;
+            updateOilBadge();
+        }
+    }
+
+    /** العداد الصغير اللي جانب كلمة الماركة. */
+    private void updateOdoHead() {
+        if (odoHeadTv == null) return;
+        String t = I18n.integer(Math.round(toUnit(odoKm() + odoPending / 1000f)));
+        if (!t.contentEquals(odoHeadTv.getText())) odoHeadTv.setText(t);
+    }
 
     private float odoKm() { return prefs.getFloat("odo_base_km", 0) + prefs.getFloat("odo_gps_m", 0) / 1000f; }
     private boolean oilOn() { return prefs.getBoolean("oil_on", false); }
@@ -2332,6 +2380,7 @@ public class Main extends Activity {
         if (d / dt > 70) { odoLast = l; return; }           // salto imposible (> 250 km/h): se descarta
         odoLast = l;
         odoPending += d;
+        odoFixAt = SystemClock.elapsedRealtime();
         long now = SystemClock.elapsedRealtime();
         if (odoPending >= 200 || now - odoSavedAt > 60000) {
             prefs.edit().putFloat("odo_gps_m", prefs.getFloat("odo_gps_m", 0) + odoPending).apply();
