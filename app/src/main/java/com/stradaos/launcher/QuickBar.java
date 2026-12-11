@@ -484,11 +484,41 @@ public class QuickBar extends Service {
 
     // ───────────────────────── الأزرار ─────────────────────────
 
+    /**
+     * صوت أعلى/أوطى. محمد قال إنهم مش شغالين، فبقى فيه هنا تلات حاجات:
+     * 1) بنقيس مستوى الصوت قبل وبعد بدل ما نفترض إن الأمر اشتغل.
+     * 2) لو مسار الموسيقى ماحركش (راديو الشاشة بيلعب على مسار تاني)، بنجرب «المسار المقترح»
+     *    اللي أندرويد بيختاره من اللي شغال فعلاً.
+     * 3) بنطلع رقم الصوت على الشاشة: لو الرقم بيتحرك والصوت مابيتغيرش يبقى الصوت متحكم فيه من
+     *    شريحة الشاشة (MCU) مش من أندرويد — ودي معلومة تفرق معانا.
+     */
+    private long volToastAt;
+
     private void volume(boolean up) {
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null) return;
+            if (Build.VERSION.SDK_INT >= 21 && am.isVolumeFixed()) {
+                Toast.makeText(this, "الشاشة قافلة تغيير الصوت من التطبيقات", Toast.LENGTH_LONG).show();
+                return;
+            }
             int dir = up ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
-            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, AudioManager.FLAG_SHOW_UI);
+            int st = AudioManager.STREAM_MUSIC;
+            int max = am.getStreamMaxVolume(st);
+            int before = am.getStreamVolume(st);
+            am.adjustStreamVolume(st, dir, AudioManager.FLAG_SHOW_UI);
+            int after = am.getStreamVolume(st);
+            if (after == before) {   // المسار الموسيقي ماحركش: نجرب المسار اللي شغال فعلاً
+                am.adjustSuggestedStreamVolume(dir, AudioManager.USE_DEFAULT_STREAM_TYPE, AudioManager.FLAG_SHOW_UI);
+                after = am.getStreamVolume(st);
+            }
+            Guard.log("barra: صوت " + before + " → " + after + "/" + max
+                + " · musicActive=" + am.isMusicActive() + " · mode=" + am.getMode());
+            long now = SystemClock.elapsedRealtime();
+            if (now - volToastAt > 500) {   // الضغطة الطويلة بتكرر: مش هنغرقه توستات
+                volToastAt = now;
+                Toast.makeText(this, "الصوت " + after + "/" + max, Toast.LENGTH_SHORT).show();
+            }
         } catch (Throwable e) { Guard.log("barra: volumen " + e); }
     }
 
