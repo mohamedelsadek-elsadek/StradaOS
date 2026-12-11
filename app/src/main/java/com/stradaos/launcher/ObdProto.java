@@ -215,6 +215,10 @@ final class ObdProto {
         float voltCalOff;
 
         Answer rpmA, coolantA, speedA, fuelA, voltA, loadA;
+        /** ردود جداول القراءات (0100/0120/0140) زي ما جت بالحرف — للتقرير اللي محمد بيبعته. */
+        Answer pids00, pids20, pids40;
+        /** سؤال 012F مرة واحدة بنفسنا في كل مرة نكتشف فيها، حتى لو الجدول ماعلنش عنه: رد القطعة نفسه مش استنتاج. */
+        Answer fuelProbe;
         float volt = Float.NaN;      // من ATRV (كهربا القطعة نفسها)
         float voltMod = Float.NaN;   // من 0142 (كمبيوتر العربية) — بنفضّله
 
@@ -238,18 +242,24 @@ final class ObdProto {
             pids.clear();
             pidsKnown = false;
             Answer a = ask(0x00, 15000);   // أول مرة بتدوّر على بروتوكول العربية
+            pids00 = a;
             if (a.kind != OK) { discoverFails++; return; }
             pids.addAll(supportedSet(a, 0x00));
             if (pids.contains(0x20)) {
                 Answer b = ask(0x20, 5000);
+                pids20 = b;
                 if (b.kind == OK) {
                     pids.addAll(supportedSet(b, 0x20));
                     if (pids.contains(0x40)) {
                         Answer c = ask(0x40, 5000);
+                        pids40 = c;
                         if (c.kind == OK) pids.addAll(supportedSet(c, 0x40));
                     }
                 }
             }
+            // فحص الوقود: بنسأل 012F مباشرة مرة واحدة في كل اكتشاف، حتى لو الجدول ماعلنش عنه،
+            // عشان يبقى عندنا رد القطعة نفسه («مش مدعوم» / «مفيش رد» / رقم) مش استنتاج من الجدول.
+            fuelProbe = ask(P_FUEL, 3000);
             // قطعة ردّت جدول فاضي (كل البتات صفر): دي مش معلومة، مش «العربية مش بتدي حاجة».
             // بنسأل القرايات كلها ونشوف الرد بدل ما نقفل الباب على المستخدم، ومنفضلش نسأل 0100 كل ثانية.
             if (pids.isEmpty()) { pidsKnown = false; discoverFails++; return; }

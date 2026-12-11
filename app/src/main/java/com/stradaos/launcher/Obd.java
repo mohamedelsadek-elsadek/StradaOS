@@ -108,6 +108,7 @@ final class Obd {
         b.append("البروتوكول: ").append(s.protocol.length() == 0 ? "—" : s.protocol)
             .append(s.forceProto == 0 ? " (تلقائي)" : " (متفرض: ATSP" + s.forceProto + ")").append('\n');
         b.append("القراءات اللي بتديها القطعة: ").append(s.pidsText()).append('\n');
+        b.append(tablesText(s));
         float off = s.voltCalOff;
         b.append(pinLine("فولت من كمبيوتر العربية", "0142", s.voltA, s.pidsKnown && !s.pids.contains(ObdProto.P_VOLT)));
         b.append("   فولت من القطعة (ATRV): ").append(Float.isNaN(s.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", s.volt))
@@ -128,8 +129,43 @@ final class Obd {
         else if (a == null) st = "—";
         else st = a.kind == ObdProto.OK ? "تمام" : a.kind == ObdProto.NO_DATA ? "مفيش رد من العربية"
             : a.kind == ObdProto.UNSUPPORTED ? "مش مدعومة" : a.kind == ObdProto.ERROR ? "خطأ" : "رد فاضي";
-        String raw = a == null || a.raw.length() == 0 ? "" : " · آخر رد: " + a.raw;
-        return "   " + name + " (" + cmd + "): " + st + raw + '\n';
+        String val = a != null && a.kind == ObdProto.OK && "012F".equals(cmd) && a.data != null && a.data.length > 0
+            ? " = " + ObdProto.fuel(a) + "%" : "";
+        String raw = a == null || a.raw.length() == 0 ? "" : " · آخر رد: " + oneLine(a.raw);
+        return "   " + name + " (" + cmd + "): " + st + val + raw + '\n';
+    }
+
+    /** رد خام في سطر واحد (التقرير بيتنسخ ويتبعت في واتساب). */
+    private static String oneLine(String s) {
+        return s == null ? "" : s.replace('\r', ' ').replace('\n', ' ').trim();
+    }
+
+    private static String kindAr(int k) {
+        return k == ObdProto.OK ? "رد بأرقام" : k == ObdProto.NO_DATA ? "مفيش رد من العربية"
+            : k == ObdProto.UNSUPPORTED ? "مش مدعوم" : k == ObdProto.ERROR ? "خطأ" : "رد فاضي";
+    }
+
+    /**
+     * دليل الوقود: جداول القراءات (0100/0120/0140) زي ما العربية بعتتها، وهل 2F معلن فيها،
+     * ورد سؤال 012F المباشر. ده اللي بيحسم «العربية مش بتدي وقود» من غيره.
+     */
+    private static String tablesText(ObdProto.Session s) {
+        StringBuilder b = new StringBuilder();
+        b.append("   جدول 0100: ").append(rawOrDash(s.pids00)).append('\n');
+        if (s.pids20 != null) b.append("   جدول 0120: ").append(rawOrDash(s.pids20)).append('\n');
+        if (s.pids40 != null) b.append("   جدول 0140: ").append(rawOrDash(s.pids40)).append('\n');
+        b.append("   مستوى الوقود 2F معلن في الجدول؟ ").append(
+            !s.pidsKnown ? "الجدول مش وصل" : s.pids.contains(ObdProto.P_FUEL) ? "أيوه" : "لأ").append('\n');
+        if (s.fuelProbe != null)
+            b.append("   سؤال 012F مباشرة: ").append(kindAr(s.fuelProbe.kind))
+                .append(s.fuelProbe.raw.length() == 0 ? "" : " · الرد: " + oneLine(s.fuelProbe.raw)).append('\n');
+        return b.toString();
+    }
+
+    private static String rawOrDash(ObdProto.Answer a) {
+        if (a == null) return "—";
+        String r = oneLine(a.raw);
+        return r.length() == 0 ? "— (" + kindAr(a.kind) + ")" : r + " (" + kindAr(a.kind) + ")";
     }
 
     private static void close() {
@@ -239,6 +275,7 @@ final class Obd {
         b.append("البروتوكول: ").append(protocol.length() == 0 ? "—" : protocol)
             .append(s.forceProto == 0 ? " (تلقائي)" : " (متفرض ATSP" + s.forceProto + ")").append('\n');
         b.append("جدول القراءات المدعومة (0100): ").append(s.pidsText()).append("\n\n");
+        b.append(tablesText(s)).append('\n');
         int n = 0, total = ObdProto.SCAN_PIDS.length;
         for (int i = 0; i < total; i++) {
             int pid = ObdProto.SCAN_PIDS[i];
