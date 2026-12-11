@@ -259,6 +259,7 @@ public class QuickBar extends Service {
         bar.addView(rowMore, new LinearLayout.LayoutParams(-2, -2));
 
         // الصف الكبير: رجوع، صوت أوطى، وقف/تشغيل، صوت أعلى، وزرار الصف التاني
+        SyuSound.init(this);
         rowMain = new LinearLayout(this);
         rowMain.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2);
@@ -524,7 +525,19 @@ public class QuickBar extends Service {
         h.postDelayed(volHide, 1500);
     }
 
+    /** بعد ما نرسل الأمر للناقل، بنستنى القيمة ترجع من الشاشة ونطلعها؛ مفيش رقم مزيف. */
+    private void showSyu(final int tries) {
+        h.postDelayed(new Runnable() { public void run() {
+            int lv = SyuSound.level;
+            if (lv >= 0) showLevel(lv, SyuSound.maxGuess());
+            else if (tries > 0) showSyu(tries - 1);
+            else Guard.log("barra: syu بعت الأمر ومفيش مستوى رجع");
+        } }, 220);
+    }
+
     private void volume(boolean up) {
+        // المسار الحقيقي على الشاشة دي: ناقل الشركة (com.syu.ms) — أندرويد عندهم بيعلن الصوت ثابت
+        if (SyuSound.send(up)) { showSyu(2); return; }
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;
