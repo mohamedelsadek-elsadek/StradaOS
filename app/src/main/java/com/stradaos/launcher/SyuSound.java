@@ -8,6 +8,9 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /**
  * الصوت الحقيقي للشاشة: ناقل الشركة (FYT / com.syu.ms).
  *
@@ -17,9 +20,11 @@ import android.os.Parcel;
  *
  * C_VOL = 0 بالقيم الخاصة: -1 أعلى، -2 أوطى، -3 كتم، -4 فك الكتم، -5 تبديل الكتم،
  *                          -6 إظهار شريط الصوت بتاع الشاشة، -7 إخفاؤه
- * U_VOL = 2  بيوصل بالقيمة الحالية أول ما تسجل، وبعد كده مع كل تغيير.
  *
- * ملاحظة مهمة: رقم U_VOL ده مقياس الشاشة نفسها (أمبليفاير)، مش مقياس أندرويد 0..25.
+ * المستوى: مش معروف عندنا أي كود هو اللي شايله ولا شكل الرسالة بالظبط، فبنعمله معايرة بنفسه:
+ * بنسجل على أكواد الصوت (1..12)، وبعد كل أمر بنقرا القيم تاني، والكود اللي قيمته اتحركت
+ * خطوة واحدة في اتجاه الزرار هو المستوى — ومن ساعتها بنقرا منه على طول. مفيش رقم مخترع:
+ * لو ماعرفناهوش، الشريط بيقول اتجاه بس (فوق/تحت) بدل ما يدّعي رقم.
  */
 public class SyuSound {
     private static final String PKG = "com.syu.ms";
@@ -30,23 +35,32 @@ public class SyuSound {
 
     private static final int MODULE_SOUND = 4;
     private static final int C_VOL = 0;
-    private static final int U_VOL = 2;
     private static final int VOL_UP = -1, VOL_DOWN = -2, VOL_HIDE_UI = -7;
-    /** بنسجل على أكواد الصوت القريبة كمان: عشان السجل الخام يورينا أي كود هو المستوى الحقيقي. */
-    private static final int[] WATCH = {1, U_VOL, 3};
+    /** أكواد موديول الصوت اللي بنسجل عليها؛ الكود 0 (سبكترم) مستثنى لأنه بيبعت 10 مرات في الثانية. */
+    private static final int[] WATCH = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12};
+    private static final int CB_LOG = 20;
 
-    /** آخر مستوى وصله من الشاشة، -1 = لسه ماعرفناهوش. */
+    /** آخر مستوى معروف من الشاشة، -1 = لسه ماعرفناهوش. */
     static volatile int level = -1;
+    /** الكود (والخانة جواه) اللي اتأكدنا إنه المستوى. -1 = لسه. */
+    private static volatile int volCode = -1, volIdx = -1;
     /** الناقل موجود ومربوط. */
     static volatile boolean ready;
     private static volatile IBinder sound;
     private static volatile boolean started;
     private static Context app;
-    /** كام رسالة وصلت من الكولباك، وكام واحدة منها اتسجلت خام (أول كام واحدة بس). */
     private static volatile int cbCount;
-    private static final int CB_LOG = 14;
+    /** آخر قيمة شوفناها لكل كود، عشان نعرف مين اللي اتحرك بعد الأمر. */
+    private static final Map<Integer, int[]> LAST = new HashMap<Integer, int[]>();
+    /** الاتجاه اللي مستنيين حركة بعده: +1 فوق، -1 تحت، 0 مفيش. */
+    private static volatile int pendingDir;
+    private static volatile long pendingAt;
 
-    /** كولباك U_VOL: الشاشة بتنادي update() علينا مع كل تغيير. */
+    static boolean scaleKnown() { return volCode >= 0; }
+
+    /** بنقول للناقل إننا مستنيين حركة في الاتجاه ده بعد الأمر. */
+    static void expect(int dir) { pendingDir = dir; pendingAt = System.currentTimeMillis(); }
+
     private static final Binder CB = new Binder() {
         @Override
         public boolean onTransact(int code, Parcel d, Parcel r, int flags) {
@@ -59,7 +73,8 @@ public class SyuSound {
 
     /**
      * بنقرا الرسالة بطريقتين: مرة بافتراض إن اسم الواجهة مكتوب في أولها (زي أي AIDL عادي)،
-     * ومرة بافتراض إنها أرقام صافية. اللي تطلع منها قيمة معقولة هي اللي بنمشي عليها.
+     * ومرة بافتراض إنها أرقام صافية. اللي تطلع منها قيمة معقولة هي اللي بنمشي عليها،
+     * ومفيش استثناء بيطلع بره الدالة دي.
      */
     private static void onUpdate(Parcel d) {
         for (int mode = 0; mode < 2; mode++) {
@@ -71,18 +86,35 @@ public class SyuSound {
                 }
                 int c = d.readInt();
                 int[] i = readInts(d);
-                float[] f = readFloats(d);
-                String[] s = readStrings(d);
-                dump(c, i, f, s);
-                if (c == U_VOL && i != null && i.length > 0) {
-                    int v = i[i.length - 1];
-                    if (v != level) Guard.log("barra: syu مستوى " + level + " → " + v);
-                    level = v;
-                }
+                readFloats(d);
+                readStrings(d);
+                dump(c, i);
+                if (i != null && i.length > 0) note(c, i);
                 return;
             } catch (Throwable e) {
                 if (mode == 1) Guard.log("barra: syu cb " + e);
             }
+        }
+    }
+
+    /** بيسجل القيمة، ولو ده أول مرة نشوف كود بيتحرك في الاتجاه اللي طلبناه بنعتبره هو المستوى. */
+    private static void note(int c, int[] i) {
+        int[] prev;
+        synchronized (LAST) { prev = LAST.put(c, i.clone()); }
+        int dir = pendingDir;
+        if (dir != 0 && System.currentTimeMillis() - pendingAt < 2500 && prev != null) {
+            for (int k = 0; k < i.length && k < prev.length; k++) {
+                if (i[k] - prev[k] == dir) {
+                    volCode = c; volIdx = k; pendingDir = 0;
+                    Guard.log("barra: syu المستوى = code " + c + " خانة " + k);
+                    break;
+                }
+            }
+        }
+        if (c == volCode && volIdx >= 0 && volIdx < i.length) {
+            int v = i[volIdx];
+            if (v != level) Guard.log("barra: syu مستوى " + level + " → " + v);
+            level = v;
         }
     }
 
@@ -99,7 +131,7 @@ public class SyuSound {
     }
 
     /** أول كام رسالة بنسجلها خام عشان نعرف شكل البيانات الحقيقي من سجلّ محمد. */
-    private static void dump(int c, int[] i, float[] f, String[] s) {
+    private static void dump(int c, int[] i) {
         if (cbCount > CB_LOG) return;
         StringBuilder b = new StringBuilder("barra: syu cb#").append(cbCount).append(" code=").append(c);
         if (i != null) {
@@ -107,8 +139,6 @@ public class SyuSound {
             for (int k = 0; k < i.length && k < 8; k++) { if (k > 0) b.append(','); b.append(i[k]); }
             b.append(']');
         }
-        if (f != null && f.length > 0) b.append(" f=").append(f.length);
-        if (s != null && s.length > 0) b.append(" s=").append(s.length);
         Guard.log(b.toString());
     }
 
@@ -125,8 +155,8 @@ public class SyuSound {
                 if (m == null) { Guard.log("barra: syu موديول الصوت رجع فاضي"); return; }
                 sound = m;
                 ready = true;
-                subscribe();                        // بنطلب القيمة الحالية
-                Guard.log("barra: syu اتوصل · موديول 4 · level=" + level);
+                subscribe();                        // بنطلب القيم الحالية
+                Guard.log("barra: syu اتوصل · موديول 4");
             } catch (Throwable e) {
                 Guard.log("barra: syu " + e);
             }
@@ -140,7 +170,7 @@ public class SyuSound {
 
     /**
      * التسجيل على أكواد الصوت: الشاشة بتبعت القيمة الحالية فورًا بعد التسجيل،
-     * فبنستدعيها كمان بعد كل أمر صوت عشان نضمن قراءة جديدة مش قيمة قديمة.
+     * فبنستدعيها كمان بعد كل أمر عشان القراءة تكون جديدة مش قيمة قديمة.
      */
     private static void subscribe() {
         IBinder m = sound;
@@ -185,6 +215,7 @@ public class SyuSound {
         IBinder m = sound;
         if (m == null || !ready) return false;
         try {
+            expect(up ? 1 : -1);   // بنستنى حركة في الاتجاه ده عشان نعرف مين شايل المستوى
             cmd(m, up ? VOL_UP : VOL_DOWN);
             cmd(m, VOL_HIDE_UI);   // من غير شريط الصوت بتاع الشاشة فوق شريطنا
             Guard.log("barra: syu صوت " + (up ? "↑" : "↓") + " · كان level=" + level);

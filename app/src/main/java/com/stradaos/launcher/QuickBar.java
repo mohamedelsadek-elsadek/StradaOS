@@ -529,15 +529,28 @@ public class QuickBar extends Service {
      * بعد ما نرسل الأمر للناقل، بنستنى مستوى جديد يرجع من الشاشة ونطلع الرقم بتاعها هي
      * (مقياس الأمبليفاير، مش مقياس أندرويد 0..25). مفيش رقم مزيف: لو مافيش رد خالص مابنكتبش حاجة.
      */
-    private void showSyu(final int tries, final int was, final int wasAm) {
+    private void showSyu(final int tries, final int was, final int wasAm, final boolean up) {
         h.postDelayed(new Runnable() { public void run() {
             int lv = SyuSound.level;
             int am = androidVol();
             if (lv >= 0 && (lv != was || tries == 0)) showLevel(lv, SyuSound.maxGuess());
-            else if (am >= 0 && am != wasAm) showLevel(am, 25);   // الشاشة بترجّع مقياسها هي، وأندرويد ممكن يتحرك معاه
-            else if (tries > 0) showSyu(tries - 1, was, wasAm);
-            else Guard.log("barra: syu مفيش مستوى جديد · syu=" + lv + " · أندرويد=" + am);
+            else if (am >= 0 && am != wasAm) showLevel(am, 25);   // أندرويد اتحرك مع الأمر: رقمه هو الحقيقي
+            else if (tries > 0) showSyu(tries - 1, was, wasAm, up);
+            else {
+                Guard.log("barra: syu مفيش رقم مقروء · syu=" + lv + " · أندرويد=" + am
+                    + " · مقياس معروف=" + SyuSound.scaleKnown());
+                showGlyph(up);
+            }
         } }, 300);
+    }
+
+    /** مافيش رقم مقروء من الشاشة: بنقول الاتجاه بس — أحسن من رقم مخترع. */
+    private void showGlyph(boolean up) {
+        if (volTv == null) return;
+        volTv.setText(up ? "\u25B2" : "\u25BC");
+        volTv.setTextColor(0xFF9FD8FF);
+        h.removeCallbacks(volHide);
+        h.postDelayed(volHide, 1200);
     }
 
     /** مؤشر أندرويد للموسيقى (0..25) — للقراءة بس، مش بنغيّره من هنا. */
@@ -553,7 +566,7 @@ public class QuickBar extends Service {
         int wasSyu = SyuSound.level, wasAm = androidVol();
         if (SyuSound.send(up)) {
             Guard.log("barra: syu بعد الأمر · أندرويد=" + androidVol() + " · syu=" + SyuSound.level);
-            showSyu(4, wasSyu, wasAm);
+            showSyu(4, wasSyu, wasAm, up);
             return;
         }
         try {
