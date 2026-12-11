@@ -2043,12 +2043,7 @@ public class Main extends Activity {
         final float dy = cardH - 380 + (carSpeed ? 0 : 130) - gx;
         carTv = tv(prefs.getString("car_name", "Mi vehículo"), 20, TEXT, true);
         // عداد العربية جانب كلمة الماركة: بيتحرك مع المسافة (GPS، ولما يغيب الـGPS من سرعة القطعة)
-        odoHeadTv = null;
-        if (extrasOn()) {
-            odoHeadTv = tv("", 11, SOFT, true);
-            odoHeadTv.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
-            odoHeadTv.setSingleLine(true);
-        }
+        odoHead = extrasOn() ? new OdoView(this, s) : null;
         View badge = extrasOn() ? carBadge() : null;
         if (badge instanceof TextView) {   // la marca ya está en la chapa: no repetirla en el nombre («NISSAN  Nissan»)
             String brand = prefs.getString("car_brand", "NISSAN").trim(), nm = carTv.getText().toString().trim();
@@ -2062,7 +2057,7 @@ public class Main extends Activity {
             badge.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { carLogoMenu(); } });
         } else place(card, carTv, 20, 16, 260, 26);
         // العداد بين شعار الماركة واسم العربية (الاسم في العربية بيتحاذى يمين، فالمساحة دي فاضية)
-        if (odoHeadTv != null) place(card, odoHeadTv, 96, 18, 62, 24);
+        if (odoHead != null) place(card, odoHead, 96, 15, 76, 26);
         TextView chip = tv(prefs.getString("car_tag", ""), 11, Color.WHITE, true);
         chipTv = chip;
         chip.setPadding((int) (8 * s), (int) (3 * s), (int) (8 * s), (int) (3 * s));
@@ -2290,7 +2285,7 @@ public class Main extends Activity {
     private long odoSavedAt;
     private long odoFixAt;      // آخر قراية GPS اتقبلت في العداد
     private long odoObdAt;      // آخر مرة حسبنا مسافة من سرعة القطعة
-    private TextView odoHeadTv;  // عداد العربية جانب كلمة الماركة
+    private OdoView odoHead;      // عداد العربية (3D) جانب كلمة الماركة
 
     /**
      * مسافة من سرعة القطعة لما الـGPS يغيب (نفق، ساتر، أو مفيش قمر): بنجمع السرعة × الزمن.
@@ -2316,9 +2311,8 @@ public class Main extends Activity {
 
     /** العداد الصغير اللي جانب كلمة الماركة. */
     private void updateOdoHead() {
-        if (odoHeadTv == null) return;
-        String t = I18n.integer(Math.round(toUnit(odoKm() + odoPending / 1000f)));
-        if (!t.contentEquals(odoHeadTv.getText())) odoHeadTv.setText(t);
+        if (odoHead == null) return;
+        odoHead.setValue(Math.round(toUnit(odoKm() + odoPending / 1000f)));
     }
 
     private float odoKm() { return prefs.getFloat("odo_base_km", 0) + prefs.getFloat("odo_gps_m", 0) / 1000f; }
