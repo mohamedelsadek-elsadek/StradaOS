@@ -154,6 +154,8 @@ public class SyuSound {
             d.writeInt(-1);           // String[] = null
             m.transact(1, d, r, 0);
             if (r.dataSize() > 0) { try { r.readException(); } catch (Throwable ignored) { } }
+        } catch (Throwable e) {
+            throw new IllegalStateException("syu transact", e);
         } finally {
             d.recycle(); r.recycle();
         }
