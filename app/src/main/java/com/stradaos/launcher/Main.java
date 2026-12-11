@@ -3388,7 +3388,7 @@ public class Main extends Activity {
         boolean wx = nBtn < 2 && prefs.getBoolean("weather_on", true);
         boolean hasPanel = nBtn > 0 || wx;
         // الكاميرا بتركز العربية في اللي بيبان من الخريطة، مش في الكارت كله (اللوحة بتغطي 96 تحت)
-        LiveMapView.bottomInset = hasPanel ? 96 * s : 0;
+        LiveMapView.bottomInset = hasPanel && prefs.getBoolean("aa_panel_open", true) ? 96 * s : 0;
         final float panelY = hasPanel ? mapH - 96 : mapH, panelW = mapW - 24 - insL - insR;
         final FrameLayout panel = new FrameLayout(this);
         panel.setBackground(round((CARD & 0x00FFFFFF) | 0xEB000000, 16));
