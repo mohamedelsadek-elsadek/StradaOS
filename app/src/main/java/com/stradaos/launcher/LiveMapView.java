@@ -581,7 +581,7 @@ public class LiveMapView extends View {
                 c.save();
                 c.rotate(-rotDeg, cx, cy);
             }
-            boolean anyFile = false;
+            boolean anyFile = false, centerRasterReady = false;
             String trTpl = trafficTpl();
             int trPv = trTpl != null ? trafficEpochPv() : 0;
             for (int tx = tx0; tx <= tx1; tx++) {
@@ -593,6 +593,7 @@ public class LiveMapView extends View {
                     boolean fromFile = fm != null && fm.coversFast(iz, wx, ty);
                     Bitmap b = get(iz, wx, ty, fromFile ? L_FILE : L_BASE);
                     if (b != null) {
+                        if (!fromFile && tx == (int) Math.floor(fx) && ty == (int) Math.floor(fy)) centerRasterReady = true;
                         tile.setFilterBitmap(rot || b.getWidth() != dst.width());
                         c.drawBitmap(b, null, dst, tile);
                         if (trTpl != null && iz >= 11) {
@@ -609,6 +610,20 @@ public class LiveMapView extends View {
                         c.drawLine(dst.left, dst.top, dst.left, dst.bottom, grid);
                     }
                 }
+            }
+            boolean has3d = false;
+            if (BUILDINGS && centerRasterReady && tiltOn && tilt > 18 && zf >= 16f && !fileHere) {
+                if (buildings == null) buildings = new LiveBuildings(getContext(), this);
+                tiltM.getValues(cameraValues);
+                // Return to screen coordinates only for the raised geometry; restore the ground transforms for the route.
+                c.restore();
+                c.restore();
+                has3d = buildings.draw(c, w, h, dLat, fx, fy, cx, cy, ts, n, rotDeg, tilt,
+                    cameraValues[android.graphics.Matrix.MPERSP_1], Main.LIGHT, !offline());
+                c.save();
+                c.concat(tiltM);
+                c.save();
+                c.rotate(-rotDeg, cx, cy);
             }
             // la flecha: en el centro, salvo mientras la cámara vuela
             float px = mapX(dLon, fx, cx, ts, n), py = mapY(dLat, fy, cy, ts, n);
@@ -648,7 +663,20 @@ public class LiveMapView extends View {
             }
             String attr = anyFile ? I18n.t("© colaboradores de OpenStreetMap") + " · mapsforge"
                     : provider == 5 ? "© Esri, HERE, Garmin, © OpenStreetMap" : provider == 4 ? "© OpenStreetMap, SRTM · © OpenTopoMap" : I18n.t("© colaboradores de OpenStreetMap");
-            c.drawText(attr, w - text.measureText(attr) - 10 * s, (Nav.active != null ? 96 : 14) * s, text);
+            float attrY = (Nav.active != null ? 96 : 14) * s;
+            if (has3d) {
+                // One line above the controls; avoid hiding the new provider behind the navigation buttons.
+                String combined = LiveBuildings.ATTRIBUTION;
+                if (provider == 4) combined += " · © OpenTopoMap, SRTM";
+                else if (provider == 5) combined += " · © Esri, HERE, Garmin";
+                text.setTextSize(10 * s);
+                float measured = text.measureText(combined);
+                if (measured > w - 20 * s) text.setTextSize(Math.max(6 * s, 10 * s * (w - 20 * s) / measured));
+                c.drawText(combined, Math.max(6 * s, w - text.measureText(combined) - 10 * s), attrY, text);
+                text.setTextSize(10 * s);
+            } else {
+                c.drawText(attr, w - text.measureText(attr) - 10 * s, attrY, text);
+            }
         }
         corner.setColor(Main.BG);
         c.drawPath(corners, corner);
@@ -656,7 +684,9 @@ public class LiveMapView extends View {
     }
 
     // ── Elsadek Car: vista 3D (mapa inclinado como en la navegación de los celulares) ──
-    static volatile boolean TILT;
+    static volatile boolean TILT, BUILDINGS;
+    private LiveBuildings buildings;
+    private final float[] cameraValues = new float[9];
     /** Píxeles de abajo del mapa que tapa la barra/panel (Elsadek Car): la cámara centra el carro en lo que se ve. */
     static volatile float bottomInset;
     static void clearMem() { mem.evictAll(); }

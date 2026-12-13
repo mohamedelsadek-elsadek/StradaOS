@@ -1745,8 +1745,15 @@ public class Main extends Activity {
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setGravity(Gravity.CENTER_VERTICAL);
-        topBar.addView(row);
-        topBar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        if (extrasOn()) {
+            // Give the trailing weather/controls their measured width first. The clock row takes the remainder.
+            row.setClipChildren(true);
+            row.setClipToPadding(true);
+            topBar.addView(row, new LinearLayout.LayoutParams(0, -2, 1f));
+        } else {
+            topBar.addView(row);
+            topBar.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        }
 
         LinearLayout right = new LinearLayout(this);
         right.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
@@ -1756,12 +1763,22 @@ public class Main extends Activity {
         weatherBox.addView(weatherIc, new LinearLayout.LayoutParams((int) (20 * s), (int) (20 * s)));
         weatherTv = tv("", 15, TEXT, true);
         weatherTv.setPadding((int) (6 * s), 0, 0, 0);
+        if (extrasOn()) {
+            weatherTv.setEllipsize(null);
+            if (android.os.Build.VERSION.SDK_INT >= 17) weatherTv.setTextDirection(View.TEXT_DIRECTION_LTR);
+        }
         weatherBox.addView(weatherTv);
         weatherCityTv = tv("", 13, MUTED, false);
         weatherCityTv.setPadding((int) (6 * s), 0, (int) (10 * s), 0);
         weatherCityTv.setSingleLine(true);
         weatherCityTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        weatherCityTv.setMaxWidth((int) (104 * s));
+        weatherCityTv.setMaxWidth((int) ((extrasOn() ? (vertical ? 142 : 183) : 104) * s));
+        if (extrasOn()) {
+            weatherCityTv.setSingleLine(false);
+            weatherCityTv.setHorizontallyScrolling(false);
+            weatherCityTv.setMaxLines(2);
+            weatherCityTv.setIncludeFontPadding(true);
+        }
         weatherBox.addView(weatherCityTv);
         View sep = new View(this);
         sep.setBackgroundColor(BTN);
@@ -1769,7 +1786,7 @@ public class Main extends Activity {
         if (!showCar || vertical) sep.setVisibility(View.GONE);   // sin saludo, sin separador
         if (vertical) {
             // en vertical no caben la ciudad ni el saludo: quedan la hora, la fecha corta, el clima y los íconos
-            weatherCityTv.setVisibility(View.GONE);
+            if (!extrasOn()) weatherCityTv.setVisibility(View.GONE);
             if (!showCar) dateTv.setVisibility(View.GONE);
         }
         if (extrasOn() && !vertical) {   // el clima también en su caja 3D, con letra más grande
@@ -1843,7 +1860,10 @@ public class Main extends Activity {
         // sin la tarjeta del vehículo, la velocidad y el aceite ocupan la barra de arriba: el saludo se oculta
         if (!showCar || vertical || prayerTv != null) greetTv.setVisibility(View.GONE);
         topBar.addView(right, new LinearLayout.LayoutParams(-2, -2));
-        place(board, topBar, ox + 24, 8, vertical ? 552 : 916 + ex, 54);
+        // Reserve a physical gap before the first separately placed icon, also when the dock is hidden.
+        float topW = (noDock ? 914 : 964) + ex - 24 - 12;
+        if (extrasOn()) place(board, topBar, ox + 24, 5, topW, 56);
+        else place(board, topBar, ox + 24, 8, vertical ? 552 : 916 + ex, 54);
         if (noDock) {
             View appsBtn = circleIcon("apps", 40, 22, CIRCLE);
             place(board, appsBtn, ox + 914 + ex, 12, 40, 40);
@@ -3233,6 +3253,7 @@ public class Main extends Activity {
         if (!prefs.getBoolean("map_live", true)) { liveMap = null; seedLastLocation(); buildAaCardRest(card); return; }
         OfflineMap.NEON = extrasOn() && prefs.getBoolean("map_neon", true);
         LiveMapView.TILT = extrasOn() && prefs.getBoolean("map_3d", true);
+        LiveMapView.BUILDINGS = extrasOn() && prefs.getBoolean("map_live_buildings", true);
         liveMap = new LiveMapView(this, s, 20 * s);
         // الخريطة بتملأ الكارت بالكامل، ولوحة الطقس/الأندرويد أوتو بتتعوّم فوق الجزء اللي تحتها.
         // قبل كده كان ارتفاع الخريطة «mapH − 96» بوحدات التصميم كأنها بكسلات (من غير ×s)، فالخريطة
@@ -3834,6 +3855,14 @@ public class Main extends Activity {
         ex2.setPadding(0, (int) (4 * s), 0, 0);
         hc.addView(ex2);
         head.addView(hc, new LinearLayout.LayoutParams(0, -2, 1));
+        if (extrasOn() && n.city != null && !n.city.trim().isEmpty()) {
+            TextView city = tv(n.city.trim(), 17, TEXT, true);
+            city.setSingleLine(false);
+            city.setEllipsize(null);
+            city.setIncludeFontPadding(true);
+            city.setPadding(0, 0, 0, (int) (5 * s));
+            box.addView(city, new LinearLayout.LayoutParams(-1, -2));
+        }
         box.addView(head);
 
         if (!n.hours.isEmpty()) {
@@ -4126,6 +4155,14 @@ public class Main extends Activity {
 
     private void buildAudioCard() {
         final FrameLayout card = card(audX, rowY, audW, cardH, CARD);
+        if (extrasOn()) {
+            GradientDrawable deck = new GradientDrawable(GradientDrawable.Orientation.TL_BR, LIGHT
+                ? new int[]{0xFFF6F9FF, 0xFFE6ECF7, 0xFFD5DDEA}
+                : new int[]{0xFF26334E, 0xFF151D30, 0xFF101622});
+            deck.setCornerRadius(20 * s);
+            deck.setStroke(Math.max(1, (int) (1.15f * s)), LIGHT ? 0xFFA4B2CA : 0xFF475A79);
+            card.setBackground(deck);
+        }
         // contenido centrado: la tarjeta es más ancha sin la del vehículo y más alta con la barra compacta
         final float dx = (audW - 248) / 2, dy = (cardH - 380) / 2;
         final TextView audioLbl = tv("AUDIO", 11, MUTED, true);
@@ -4214,10 +4251,15 @@ public class Main extends Activity {
         place(card, play, 87 + dx, 293 + dy, 74, 74);
         place(card, next, 168 + dx, 300 + dy, 60, 60);
         }
-        if (extrasOn()) {   // Elsadek Car: botones de vidrio en relieve (el ▶ grande con el color de acento)
-            glassBtn((FrameLayout) prev, 0xFF2B3A66);
-            glassBtn((FrameLayout) play, RED);
-            glassBtn((FrameLayout) next, 0xFF2B3A66);
+        if (extrasOn()) {
+            int transport = LIGHT ? 0xFFD0DCED : 0xFF354866;
+            styleTransport((FrameLayout) prev, transport, LIGHT ? 0xFF172945 : Color.WHITE);
+            styleTransport((FrameLayout) play, RED, Color.WHITE);
+            styleTransport((FrameLayout) next, transport, LIGHT ? 0xFF172945 : Color.WHITE);
+            trackTv.setSingleLine(true);
+            trackTv.setEllipsize(TextUtils.TruncateAt.END);
+            artistTv.setSingleLine(true);
+            artistTv.setEllipsize(TextUtils.TruncateAt.END);
         }
         playIc = (ImageView) ((FrameLayout) play).getChildAt(0);
         final View.OnClickListener goPrev = mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS), goNext = mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -5945,6 +5987,12 @@ public class Main extends Activity {
         lp.gravity = Gravity.CENTER;
         f.addView(iv, lp);
         return f;
+    }
+
+    private void styleTransport(FrameLayout button, int color, int ink) {
+        button.setBackground(bar3d(color, 14 * s));
+        ((ImageView) button.getChildAt(0)).setColorFilter(ink);
+        pressFx(button);
     }
 
     /** Botón redondo de vidrio: luz arriba, sombra abajo, aro brillante y brillo en forma de media luna. */
@@ -8524,7 +8572,6 @@ public class Main extends Activity {
             playerArt.setProgress(-1);
             playingState = NetRadio.state == 2;
             if (playIc != null) playIc.setImageBitmap(asset("ic/" + (NetRadio.state == 2 ? "pause" : "play_arrow") + ".png"));
-            playerArt.setPlaying(NetRadio.state == 2);
             return;
         }
         if (curTitle == null && curArtist == null) {
@@ -8547,7 +8594,6 @@ public class Main extends Activity {
             boolean on = playingState != null ? playingState
                     : ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
             playIc.setImageBitmap(asset(on ? "ic/pause.png" : "ic/play_arrow.png"));
-            playerArt.setPlaying(on && (curTitle != null || curArtist != null));
         }
     }
 
@@ -9512,7 +9558,9 @@ public class Main extends Activity {
         weatherTv.setText(Math.round(weatherNow.temp) + "°" + weatherNow.unit);
         // el geocoder a veces devuelve el nombre vacío: sin ciudad se pone el estado del cielo, no un hueco
         String wc = weatherNow.city;
-        weatherCityTv.setText(shortCity(wc != null && wc.trim().length() > 0 ? wc : I18n.t(Weather.describe(weatherNow.code))));
+        String label = wc != null && !wc.trim().isEmpty() ? wc.trim() : I18n.t(Weather.describe(weatherNow.code));
+        weatherCityTv.setText(extrasOn() ? label : shortCity(label));
+        if (extrasOn()) weatherBox.setContentDescription(label + ", " + weatherTv.getText());
     }
 
     // ───────────────────────── panel de ajustes ─────────────────────────
@@ -10455,6 +10503,9 @@ public class Main extends Activity {
             }});
             toggle(m, "Mapa en 3D", "El mapa inclinado, como en la navegación del celular", prefs.getBoolean("map_3d", true), new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("map_3d", i == 1).apply(); rebuild();
+            }});
+            toggle(m, "مباني مجسّمة على الخريطة المباشرة", "بتظهر لما الخريطة تكون مائلة ومقرّبة وفيه بيانات مباني من OpenFreeMap", prefs.getBoolean("map_live_buildings", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("map_live_buildings", i == 1).apply(); rebuild();
             }});
         }
         if (navIn) {

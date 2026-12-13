@@ -262,11 +262,12 @@ public class QuickBar extends Service {
         SyuSound.init(this);
         rowMain = new LinearLayout(this);
         rowMain.setOrientation(LinearLayout.HORIZONTAL);
+        rowMain.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2);
         mp.topMargin = more ? gapPx : 0;
         rowMain.addView(big("ic/arrow_back.png", 0x26FFFFFF, new Runnable() { public void run() { back(); } }, false, 1.00f));
         rowMain.addView(gap());
-        rowMain.addView(big("ic/volume_down.png", 0x26FFFFFF, new Runnable() { public void run() { volume(false); } }, true, 1.00f));
+        rowMain.addView(volumeButton("ic/volume_down.png", 0xFF2572C2, new Runnable() { public void run() { volume(false); } }));
         // رقم الصوت بيظهر هنا جنب زرار الوطّي (بدل التوست) وبيختفي لوحده
         volTv = new TextView(this);
         volTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 15 * d);
@@ -279,7 +280,7 @@ public class QuickBar extends Service {
         rowMain.addView(gap());
         rowMain.addView(playButton());
         rowMain.addView(gap());
-        rowMain.addView(big("ic/volume_up.png", 0x26FFFFFF, new Runnable() { public void run() { volume(true); } }, true, 1.00f));
+        rowMain.addView(volumeButton("ic/volume_up.png", 0xFF078878, new Runnable() { public void run() { volume(true); } }));
         rowMain.addView(gap());
         rowMain.addView(big(more ? "ic/expand_more.png" : "ic/expand_less.png", 0x14FFFFFF, new Runnable() { public void run() { toggleMore(); } }, false, 0.42f));
         bar.addView(rowMain, mp);
@@ -318,6 +319,36 @@ public class QuickBar extends Service {
         f.setLayoutParams(new LinearLayout.LayoutParams((int) (unit * peso), bigH));
         drag(f, action, hold);
         return f;
+    }
+
+    private View volumeButton(String icon, int color, Runnable action) {
+        FrameLayout f = (FrameLayout) big(icon, color, action, true, 1.00f);
+        // Keep the 58dp width, add 10dp vertically. Same click, long-press and MCU path.
+        f.getLayoutParams().height = volumeH();
+        StateListDrawable states = new StateListDrawable();
+        states.addState(new int[]{android.R.attr.state_pressed}, volumeSurface(color, true));
+        states.addState(new int[]{}, volumeSurface(color, false));
+        f.setBackground(states);
+        return f;
+    }
+
+    private int volumeH() { return bigH + (int) (10 * d); }
+
+    private android.graphics.drawable.Drawable volumeSurface(int color, boolean pressed) {
+        float radius = 13 * d;
+        int depth = Math.max(1, (int) ((pressed ? 2 : 5) * d));
+        GradientDrawable bevel = new GradientDrawable();
+        bevel.setColor(mezcla(color, Color.BLACK, 0.68f));
+        bevel.setCornerRadius(radius);
+        int face = pressed ? mezcla(color, Color.BLACK, 0.12f) : color;
+        GradientDrawable cap = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{mezcla(face, Color.WHITE, 0.29f), face, mezcla(face, Color.BLACK, 0.24f)});
+        cap.setCornerRadius(radius);
+        cap.setStroke(Math.max(1, (int) d), mezcla(color, Color.WHITE, 0.45f));
+        android.graphics.drawable.LayerDrawable stack = new android.graphics.drawable.LayerDrawable(
+            new android.graphics.drawable.Drawable[]{bevel, cap});
+        stack.setLayerInset(1, 0, pressed ? (int) (2 * d) : 0, 0, depth);
+        return stack;
     }
 
     private View playButton() {
@@ -459,7 +490,7 @@ public class QuickBar extends Service {
         int w = getResources().getDisplayMetrics().widthPixels;
         int hh = getResources().getDisplayMetrics().heightPixels;
         more = p.getBoolean("qbar_more", false);
-        int barH = bigH + padPx * 2 + (more ? medH + gapPx : 0);
+        int barH = volumeH() + padPx * 2 + (more ? medH + gapPx : 0);
         baseX = p.getInt("qbar_x", -1);
         baseY = p.getInt("qbar_y", -1);
         if (baseX < 0) baseX = Math.max(0, (w - barW) / 2);
@@ -485,7 +516,7 @@ public class QuickBar extends Service {
         int w = getResources().getDisplayMetrics().widthPixels;
         int hh = getResources().getDisplayMetrics().heightPixels;
         int barW = bar.getWidth() > 0 ? bar.getWidth() : this.barW;
-        int barH = bar.getHeight() > 0 ? bar.getHeight() : bigH + padPx * 2;
+        int barH = bar.getHeight() > 0 ? bar.getHeight() : volumeH() + padPx * 2;
         if (baseX < 0) baseX = 0;
         if (baseY < 0) baseY = 0;
         if (baseX + barW > w) baseX = Math.max(0, w - barW);
