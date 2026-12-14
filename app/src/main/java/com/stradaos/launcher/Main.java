@@ -97,6 +97,12 @@ public class Main extends Activity {
     private final HashMap<String, Bitmap> iconCache = new HashMap<String, Bitmap>();
 
     private FrameLayout root;
+    /** Vistas del dock (fondo + botones): se ocultan mientras el teclado está abierto (2.23.1, Mohamed). */
+    private final java.util.ArrayList<View> dockViews = new java.util.ArrayList<View>();
+    private boolean kbOn, kbForceNav;
+    /** Aviso desde las ventanas (Dlg): el teclado se abrió o se cerró. */
+    interface ImeCb { void onIme(boolean on); }
+    static ImeCb imeCb;
     private FrameLayout board;
     private FrameLayout drawer;
     private float s = 1f;
@@ -264,6 +270,9 @@ public class Main extends Activity {
         };
         root.setBackgroundColor(BG);
         setContentView(root);
+        imeCb = new ImeCb() { public void onIme(final boolean on) {
+            runOnUiThread(new Runnable() { public void run() { imeChanged(on); } });
+        } };
         try {
             Location ll = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
             if (ll == null) ll = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
@@ -488,6 +497,7 @@ public class Main extends Activity {
         if (odoPending > 0) prefs.edit().putFloat("odo_gps_m", prefs.getFloat("odo_gps_m", 0) + odoPending).apply();
         Nav.shutdownTts();
         Guard.stopWatchdog();
+        imeCb = null;
         super.onDestroy();
     }
 
@@ -1092,7 +1102,7 @@ public class Main extends Activity {
         // 2.21.1 (PR #26 de wsx79): «Ocultar la barra del sistema» esconde también la barra de navegación (abajo o
         // al costado, como la del Ottocast P3), igual que Waze a pantalla completa; deslizando desde el borde vuelve
         // un momento. Solo desde Android 4.4: antes no existe el modo inmersivo y la barra volvería encima al tocar.
-        int nav = SDK >= 19 && prefs != null && prefs.getBoolean("hide_navbar", false)
+        int nav = SDK >= 19 && (kbForceNav || (prefs != null && prefs.getBoolean("hide_navbar", false)))
                 ? View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION : 0;
         try {
             getWindow().getDecorView().setSystemUiVisibility(
@@ -1101,6 +1111,26 @@ public class Main extends Activity {
         } catch (Exception ignored) { }
         // Android 11+: la barra de navegación y la barra de tareas se esconden (o vuelven) con el método nuevo
         if (SDK >= 30) try { Bars.navigation(getWindow(), nav != 0); } catch (Throwable ignored) { }
+    }
+
+    /**
+     * Teclado abierto (2.23.1, Mohamed): el dock de abajo se esconde y la barra del sistema también, para que la
+     * última fila del teclado (la del cambio de idioma) quede libre. Al cerrarlo vuelve todo como estaba.
+     */
+    private void imeChanged(boolean on) {
+        if (kbOn == on) return;
+        kbOn = on;
+        kbForceNav = on;
+        dockShown(!on);
+        try { immersive(); } catch (Throwable ignored) { }
+    }
+
+    private void dockShown(boolean on) {
+        for (int i = 0; i < dockViews.size(); i++) {
+            View v = dockViews.get(i);
+            if (v == null) continue;
+            try { v.setVisibility(on ? View.VISIBLE : View.GONE); } catch (Throwable ignored) { }
+        }
     }
 
     /**
@@ -1310,6 +1340,8 @@ public class Main extends Activity {
     // ───────────────────────── construcción de la UI ─────────────────────────
 
     private void build(int W, int H) {
+        dockViews.clear();
+        if (kbOn) kbOn = false;   // al reconstruir, el estado del teclado se vuelve a detectar
         root.removeAllViews();
         idleView = null; idleClock = idleDate = idleSpeedTv = null; idleGauge = null;
         // versión de prueba: simular otra pantalla (p. ej. una ancha de 1920x720 en una tablet)
@@ -1411,6 +1443,7 @@ public class Main extends Activity {
                     (int) (H - ((H - dh * s) / 2 + dockTop * s)) + 1);
             dlp.gravity = Gravity.BOTTOM;
             root.addView(dockBg, 0, dlp);
+            dockViews.add(dockBg);
         }
 
         buildTop();
@@ -4181,6 +4214,7 @@ public class Main extends Activity {
             String t = dockTarget(i);
             if (barStyle) { dockBar(i, t, n); continue; }
             LinearLayout b = new LinearLayout(this);
+            dockViews.add(b);
             b.setOrientation(LinearLayout.VERTICAL);
             b.setGravity(Gravity.CENTER_HORIZONTAL);
             Drawable appIc = t.startsWith("app:") ? appIcon(t.substring(4)) : appStyle ? fnAppIcon(t.substring(3)) : null;
@@ -4233,6 +4267,7 @@ public class Main extends Activity {
         float y = compactDock ? dockTop + 8 : dockTop + (boardH - dockTop - hgt) / 2;
         boolean wide = w >= 150;
         LinearLayout b = new LinearLayout(this);
+        dockViews.add(b);
         b.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
         int col = DOCK_COLORS[i % DOCK_COLORS.length];

@@ -50,6 +50,42 @@ class Dlg extends AlertDialog {
         if (p.onCancel != null) setOnCancelListener(p.onCancel);
     }
 
+    private android.view.ViewTreeObserver.OnGlobalLayoutListener imeL;
+
+    /**
+     * 2.23.1 (Mohamed): avisa al launcher cuando el teclado se abre o se cierra dentro de esta ventana, para que
+     * esconda su dock y la barra del sistema y la ultima fila del teclado quede libre.
+     */
+    @Override
+    protected void onStart() {
+        super.onStart();
+        final android.view.View dv = getWindow() != null ? getWindow().getDecorView() : null;
+        if (dv == null) return;
+        imeL = new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            public void onGlobalLayout() {
+                try {
+                    android.graphics.Rect r = new android.graphics.Rect();
+                    dv.getWindowVisibleDisplayFrame(r);
+                    int h = dv.getRootView().getHeight();
+                    boolean on = h > 0 && (h - r.bottom) > h * 0.15;
+                    if (Main.imeCb != null) Main.imeCb.onIme(on);
+                } catch (Throwable ignored) { }
+            }
+        };
+        dv.getViewTreeObserver().addOnGlobalLayoutListener(imeL);
+    }
+
+    @Override
+    protected void onStop() {
+        try {
+            android.view.View dv = getWindow() != null ? getWindow().getDecorView() : null;
+            if (dv != null && imeL != null) dv.getViewTreeObserver().removeOnGlobalLayoutListener(imeL);
+        } catch (Throwable ignored) { }
+        imeL = null;
+        if (Main.imeCb != null) Main.imeCb.onIme(false);
+        super.onStop();
+    }
+
     @Override
     protected void onCreate(Bundle b) {
         // A propósito sin super.onCreate(): ahí AlertDialog instala su diseño del sistema; aquí el contenido es propio.
