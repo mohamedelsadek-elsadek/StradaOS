@@ -808,6 +808,7 @@ public class Main extends Activity {
                     applyTheme(); applyAccent(); rebuild();
                 }
                 else if ("nav-buscar".equals(v)) openNavSearch();
+                else if ("musica".equals(v)) openMusicSearch();
                 else if (v.startsWith("fondo:")) {   // fondo:stars|sunset|aurora|none
                     prefs.edit().putString("wallpaper", v.substring(6)).apply();
                     applyTheme(); applyAccent(); rebuild();
@@ -3272,6 +3273,114 @@ public class Main extends Activity {
         toast("اتحفظ موقع البيت من مكان العربية");
     }
 
+    // ───────────────────────── buscador de musica (Anghami dentro de la pantalla) ─────────────────────────
+
+    private View musicPanel;
+    private android.webkit.WebView musicWeb;
+
+    /** Busca canciones dentro de nuestra pantalla (WebView en play.anghami.com) y abre la cancion en Anghami. */
+    private void openMusicSearch() {
+        if (musicPanel != null || root == null) return;
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0xE6000000);
+        scrim.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeMusicPanel(); } });
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(0xF21A1D24, 24 * s));
+        int pad = (int) (18 * s);
+        card.setPadding(pad, pad, pad, pad);
+        card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { } });
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(tv("بحث الأغاني", 22, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView x = tv("✕", 18, TEXT, true);
+        x.setGravity(Gravity.CENTER);
+        x.setBackground(round(0x33FFFFFF, 18 * s));
+        x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeMusicPanel(); } });
+        head.addView(x, new LinearLayout.LayoutParams((int) (40 * s), (int) (40 * s)));
+        card.addView(head);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        final android.widget.EditText q = field();
+        q.setHint("اسم الأغنية أو الفنان");
+        q.setSingleLine(true);
+        row.addView(q, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView go = tv("بحث", 17, Color.WHITE, true);
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(bar3d(0xFF2D7FF9, 16 * s));
+        go.setPadding((int) (20 * s), (int) (10 * s), (int) (20 * s), (int) (12 * s));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, -2);
+        glp.leftMargin = (int) (10 * s);
+        row.addView(go, glp);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = (int) (12 * s);
+        card.addView(row, rlp);
+
+        musicWeb = new android.webkit.WebView(this);
+        musicWeb.setBackgroundColor(0xFF12141A);
+        try {
+            musicWeb.getSettings().setJavaScriptEnabled(true);
+            musicWeb.getSettings().setDomStorageEnabled(true);
+            musicWeb.getSettings().setUserAgentString(musicWeb.getSettings().getUserAgentString());
+        } catch (Throwable ignored) { }
+        musicWeb.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v, String url) { return openInAnghami(url); }
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v, android.webkit.WebResourceRequest r) {
+                return r != null && openInAnghami(r.getUrl().toString());
+            }
+        });
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        wlp.topMargin = (int) (10 * s);
+        card.addView(musicWeb, wlp);
+
+        int vw = root.getWidth() > 0 ? root.getWidth() : (int) (1024 * s);
+        int vh = root.getHeight() > 0 ? root.getHeight() : (int) (600 * s);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                Math.min((int) (720 * s), vw - (int) (40 * s)), Math.min(vh - (int) (30 * s), (int) (500 * s)));
+        clp.gravity = Gravity.CENTER;
+        scrim.addView(card, clp);
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        musicPanel = scrim;
+
+        go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { musicSearch(q.getText().toString()); } });
+        musicSearch("");
+    }
+
+    private void musicSearch(String text) {
+        if (musicWeb == null) return;
+        String t = text == null ? "" : text.trim();
+        if (t.length() == 0) { musicWeb.loadUrl("https://play.anghami.com/"); return; }
+        musicWeb.loadUrl("https://play.anghami.com/search?query=" + android.net.Uri.encode(t));
+    }
+
+    private void closeMusicPanel() {
+        if (musicPanel == null || root == null) return;
+        try { if (musicWeb != null) { musicWeb.stopLoading(); musicWeb.destroy(); } } catch (Throwable ignored) { }
+        musicWeb = null;
+        try { root.removeView(musicPanel); } catch (Throwable ignored) { }
+        musicPanel = null;
+    }
+
+    /** Si el enlace del WebView es una cancion/album/artista, se abre en la app de Anghami. */
+    private boolean openInAnghami(String url) {
+        if (url == null) return false;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("play\\.anghami\\.com/(song|album|artist|playlist)/([A-Za-z0-9_\\-]+)").matcher(url);
+        if (!m.find()) return false;
+        String deep = "anghami://" + m.group(1) + "/" + m.group(2);
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deep));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            closeMusicPanel();
+            return true;
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
     private void buildAaCardRest(FrameLayout card) {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -4090,6 +4199,14 @@ public class Main extends Activity {
         final float dx = (audW - 248) / 2, dy = (cardH - 380) / 2;
         final TextView audioLbl = tv("AUDIO", 11, MUTED, true);
         placeWrap(card, audioLbl, 18, 14);
+        // Elsadek Car: buscar musica sin abrir Anghami (mantener pulsada la tarjeta o el boton de la lupa)
+        card.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) { openMusicSearch(); return true; } });
+        TextView lupa = tv("\uD83D\uDD0D", 15, TEXT, true);
+        lupa.setGravity(Gravity.CENTER);
+        lupa.setBackground(round(0x33FFFFFF, 14 * s));
+        lupa.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openMusicSearch(); } });
+        place(card, lupa, 18, cardH - 42, 30, 30);
         sourceTv = tv("", 11, RED, true);
         sourceTv.setGravity(Gravity.RIGHT);
         sourceTv.setSingleLine(true);
