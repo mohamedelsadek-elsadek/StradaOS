@@ -3640,13 +3640,6 @@ public class Main extends Activity {
         try { Class.forName("com.stradaos.launcher.GlMap"); return true; } catch (Throwable e) { return false; }
     }
 
-    private void moveGlMap(double lat, double lon) {
-        try {
-            Class<?> c = Class.forName("com.stradaos.launcher.GlMap");
-            c.getMethod("moveTo", double.class, double.class).invoke(null, lat, lon);
-        } catch (Throwable ignored) { }
-    }
-
     private boolean openGlMap() {
         try {
             Class<?> c = Class.forName("com.stradaos.launcher.GlMap");
@@ -4304,7 +4297,6 @@ public class Main extends Activity {
     private void feedMap(Location l) {
         if (l != null) {
             wLat = l.getLatitude(); wLon = l.getLongitude();
-            moveGlMap(wLat, wLon);
             if (Nav.active != null) {
                 Nav.onLocation(this, l, useMph(), new Runnable() {
                     public void run() {

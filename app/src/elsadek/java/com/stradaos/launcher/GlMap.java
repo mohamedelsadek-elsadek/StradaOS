@@ -63,7 +63,6 @@ public class GlMap {
                                 m.setCameraPosition(new org.maplibre.android.camera.CameraPosition.Builder()
                                     .target(new org.maplibre.android.geometry.LatLng(hasFix ? lat : 30.0459, hasFix ? lon : 31.2357))
                                     .zoom(15.5).tilt(58).bearing(-20).build());
-                                drawRoute(st);
                             }
                         });
                 }
@@ -73,29 +72,6 @@ public class GlMap {
             close();
             return false;
         }
-    }
-
-    /** Dibuja la ruta activa (Nav.active) como una linea azul sobre el mapa 3D. */
-    private static void drawRoute(org.maplibre.android.maps.Style st) {
-        try {
-            Nav.Route r = Nav.active;
-            if (st == null || r == null || r.pts == null || r.pts.length < 4) return;
-            StringBuilder sb = new StringBuilder("{\"type\":\"Feature\",\"geometry\":{\"type\":\"LineString\",\"coordinates\":[");
-            for (int i = 0; i + 1 < r.pts.length; i += 2) {
-                if (i > 0) sb.append(',');
-                sb.append('[').append(r.pts[i + 1]).append(',').append(r.pts[i]).append(']');
-            }
-            sb.append("]},\"properties\":{}}");
-            st.addSource(new org.maplibre.android.style.sources.GeoJsonSource("strada-route", sb.toString()));
-            org.maplibre.android.style.layers.LineLayer line =
-                new org.maplibre.android.style.layers.LineLayer("strada-route-line", "strada-route");
-            line.setProperties(
-                org.maplibre.android.style.layers.PropertyFactory.lineColor("#2D7FF9"),
-                org.maplibre.android.style.layers.PropertyFactory.lineWidth(7f),
-                org.maplibre.android.style.layers.PropertyFactory.lineCap("round"),
-                org.maplibre.android.style.layers.PropertyFactory.lineJoin("round"));
-            st.addLayer(line);
-        } catch (Throwable ignored) { }
     }
 
     /** Centra el mapa en la posicion nueva (si esta abierto). */
