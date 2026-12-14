@@ -97,6 +97,12 @@ public class Main extends Activity {
     private final HashMap<String, Bitmap> iconCache = new HashMap<String, Bitmap>();
 
     private FrameLayout root;
+    /** Vistas del dock (fondo + botones): se ocultan mientras el teclado está abierto (2.23.1, Mohamed). */
+    private final java.util.ArrayList<View> dockViews = new java.util.ArrayList<View>();
+    private boolean kbOn, kbForceNav;
+    /** Aviso desde las ventanas (Dlg): el teclado se abrió o se cerró. */
+    interface ImeCb { void onIme(boolean on); }
+    static ImeCb imeCb;
     private FrameLayout board;
     private FrameLayout drawer;
     private float s = 1f;
@@ -281,6 +287,9 @@ public class Main extends Activity {
         };
         root.setBackgroundColor(BG);
         setContentView(root);
+        imeCb = new ImeCb() { public void onIme(final boolean on) {
+            runOnUiThread(new Runnable() { public void run() { imeChanged(on); } });
+        } };
         try {
             Location ll = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER);
             if (ll == null) ll = lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
@@ -505,6 +514,7 @@ public class Main extends Activity {
         if (odoPending > 0) prefs.edit().putFloat("odo_gps_m", prefs.getFloat("odo_gps_m", 0) + odoPending).apply();
         Nav.shutdownTts();
         Guard.stopWatchdog();
+        imeCb = null;
         super.onDestroy();
     }
 
@@ -843,6 +853,7 @@ public class Main extends Activity {
                     applyTheme(); applyAccent(); rebuild();
                 }
                 else if ("nav-buscar".equals(v)) openNavSearch();
+                else if ("musica".equals(v)) openMusicSearch();
                 else if (v.startsWith("fondo:")) {   // fondo:stars|sunset|aurora|none
                     prefs.edit().putString("wallpaper", v.substring(6)).apply();
                     applyTheme(); applyAccent(); rebuild();
@@ -1185,7 +1196,7 @@ public class Main extends Activity {
         // 2.21.1 (PR #26 de wsx79): «Ocultar la barra del sistema» esconde también la barra de navegación (abajo o
         // al costado, como la del Ottocast P3), igual que Waze a pantalla completa; deslizando desde el borde vuelve
         // un momento. Solo desde Android 4.4: antes no existe el modo inmersivo y la barra volvería encima al tocar.
-        int nav = SDK >= 19 && prefs != null && prefs.getBoolean("hide_navbar", false)
+        int nav = SDK >= 19 && (kbForceNav || (prefs != null && prefs.getBoolean("hide_navbar", false)))
                 ? View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION : 0;
         try {
             getWindow().getDecorView().setSystemUiVisibility(
@@ -1194,6 +1205,26 @@ public class Main extends Activity {
         } catch (Exception ignored) { }
         // Android 11+: la barra de navegación y la barra de tareas se esconden (o vuelven) con el método nuevo
         if (SDK >= 30) try { Bars.navigation(getWindow(), nav != 0); } catch (Throwable ignored) { }
+    }
+
+    /**
+     * Teclado abierto (2.23.1, Mohamed): el dock de abajo se esconde y la barra del sistema también, para que la
+     * última fila del teclado (la del cambio de idioma) quede libre. Al cerrarlo vuelve todo como estaba.
+     */
+    private void imeChanged(boolean on) {
+        if (kbOn == on) return;
+        kbOn = on;
+        kbForceNav = on;
+        dockShown(!on);
+        try { immersive(); } catch (Throwable ignored) { }
+    }
+
+    private void dockShown(boolean on) {
+        for (int i = 0; i < dockViews.size(); i++) {
+            View v = dockViews.get(i);
+            if (v == null) continue;
+            try { v.setVisibility(on ? View.VISIBLE : View.GONE); } catch (Throwable ignored) { }
+        }
     }
 
     /**
@@ -1405,6 +1436,8 @@ public class Main extends Activity {
     // ───────────────────────── construcción de la UI ─────────────────────────
 
     private void build(int W, int H) {
+        dockViews.clear();
+        if (kbOn) kbOn = false;   // al reconstruir, el estado del teclado se vuelve a detectar
         root.removeAllViews();
         idleView = null; idleClock = idleDate = idleSpeedTv = null; idleGauge = null;
         // versión de prueba: simular otra pantalla (p. ej. una ancha de 1920x720 en una tablet)
@@ -1515,6 +1548,7 @@ public class Main extends Activity {
                     (int) (H - ((H - dh * s) / 2 + dockTop * s)) + 1);
             dlp.gravity = Gravity.BOTTOM;
             root.addView(dockBg, 0, dlp);
+            dockViews.add(dockBg);
         }
 
         buildTop();
@@ -3277,6 +3311,7 @@ public class Main extends Activity {
 
         buildAaCardRest(card);
         if (extrasOn()) buildPinButton(card);
+        if (extrasOn()) buildGoButton(card);
     }
 
     /** Botón verde debajo del alfiler: empezar la ruta a ese punto (con ✕ para quitarlo). */
@@ -3330,6 +3365,289 @@ public class Main extends Activity {
     private String saveSlotKey;
     private long saveSlotAt;
 
+    // ───────────────────────── «رايح فين» (Elsadek Car) ─────────────────────────
+    // 2.23.1: panel de destinos, buscador de musica y teclado (Mohamed, 14 dic 2026)
+
+    /** Boton 3D sobre el mapa: abre la lista de destinos (no un desplegable del sistema). */
+    private void buildGoButton(FrameLayout card) {
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(bar3d(0xFF2D7FF9, 20 * s));
+        if (android.os.Build.VERSION.SDK_INT >= 21) b.setElevation(10 * s);
+        TextView ic = tv("➤", 17, Color.WHITE, true);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-2, -2);
+        ilp.rightMargin = (int) (9 * s);
+        b.addView(ic, ilp);
+        b.addView(tv("رايح فين", 19, Color.WHITE, true));
+        b.setPadding((int) (18 * s), (int) (11 * s), (int) (22 * s), (int) (14 * s));
+        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showGoPanel(); } });
+        pressFx(b);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.leftMargin = (int) (16 * s);
+        lp.topMargin = (int) (64 * s);
+        card.addView(b, lp);
+    }
+
+    private void closeGoPanel() {
+        if (goPanel == null || root == null) return;
+        try { root.removeView(goPanel); } catch (Throwable ignored) { }
+        goPanel = null;
+    }
+
+    private void showGoPanel() {
+        if (goPanel != null || root == null) return;
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0xB3000000);
+        scrim.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeGoPanel(); } });
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(0xF21A1D24, 24 * s));
+        int pad = (int) (18 * s);
+        card.setPadding(pad, pad, pad, pad);
+        card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { } });
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(tv("رايح فين؟", 22, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView x = tv("✕", 18, TEXT, true);
+        x.setGravity(Gravity.CENTER);
+        x.setBackground(round(0x33FFFFFF, 18 * s));
+        x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeGoPanel(); } });
+        head.addView(x, new LinearLayout.LayoutParams((int) (40 * s), (int) (40 * s)));
+        card.addView(head);
+
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        final Nav.Place home = Nav.savedPlace(this, "nav_home");
+        rows.addView(goRow("البيت", home != null ? home.name : "حدّد مكان البيت", new Runnable() { public void run() {
+            Nav.Place p = Nav.savedPlace(Main.this, "nav_home");
+            if (p != null) startInternalNav(p); else homeSetup();
+        } }));
+        final Nav.Place work = Nav.savedPlace(this, "nav_work");
+        rows.addView(goRow("العمل", work != null ? work.name : "حدّد مكان العمل", new Runnable() { public void run() {
+            Nav.Place p = Nav.savedPlace(Main.this, "nav_work");
+            if (p != null) startInternalNav(p);
+            else { saveSlotKey = "nav_work"; saveSlotAt = SystemClock.elapsedRealtime();
+                   toast("اختار مكان العمل: دبوس على الخريطة أو بحث"); openNavSearch(); }
+        } }));
+        for (final Nav.Place f : Nav.favorites(this)) {
+            rows.addView(goRow(f.name, "المفضلة", new Runnable() { public void run() { startInternalNav(f); } }));
+        }
+        int shown = 0;
+        for (final Nav.Place r : Nav.recents(this)) {
+            if (shown++ >= 3) break;
+            rows.addView(goRow(r.name, "آخر وجهة", new Runnable() { public void run() { startInternalNav(r); } }));
+        }
+        rows.addView(goRow("ابحث عن مكان", "اسم مكان أو عنوان", new Runnable() { public void run() { openNavSearch(); } }));
+        rows.addView(goRow("تغيير موقع البيت", "دبوس، إحداثيات، أو موقع العربية", new Runnable() { public void run() { homeSetup(); } }));
+
+        android.widget.ScrollView sc = new android.widget.ScrollView(this);
+        sc.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        slp.topMargin = (int) (10 * s);
+        card.addView(sc, slp);
+
+        int vw = root.getWidth() > 0 ? root.getWidth() : (int) (1024 * s);
+        int vh = root.getHeight() > 0 ? root.getHeight() : (int) (600 * s);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                Math.min((int) (520 * s), vw - (int) (40 * s)), Math.min(vh - (int) (40 * s), (int) (420 * s)));
+        clp.gravity = Gravity.CENTER;
+        scrim.addView(card, clp);
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        goPanel = scrim;
+    }
+
+    private LinearLayout goRow(String label, String sub, final Runnable action) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setBackground(round(0x26FFFFFF, 16 * s));
+        r.setPadding((int) (16 * s), (int) (11 * s), (int) (14 * s), (int) (13 * s));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(tv(label, 19, TEXT, true));
+        if (sub != null && sub.length() > 0) col.addView(tv(sub, 13, 0xFF9AA3B2, false));
+        r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(tv("‹", 22, 0xFF9AA3B2, false));
+        r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeGoPanel(); action.run(); } });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = (int) (8 * s);
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    /** Como se registra el sitio de casa: alfiler en el mapa, coordenadas a mano o la posicion del carro. */
+    private void homeSetup() {
+        final String[] opts = {"دبوس على الخريطة", "إدخال الإحداثيات", "استخدم موقع العربية"};
+        new TB(this, dlg()).setTitle("موقع البيت")
+            .setItems(opts, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                if (w == 0) {
+                    saveSlotKey = "nav_home";
+                    saveSlotAt = SystemClock.elapsedRealtime();
+                    toast("اضغط مطولًا على الخريطة لحد ما الدبوس يظهر، وبعدين «Empezar ruta»");
+                } else if (w == 1) homeManual();
+                else homeFromCar();
+            } }).show();
+    }
+
+    private void homeManual() {
+        final android.widget.EditText la = field();
+        la.setHint("خط العرض"); la.setSingleLine(true);
+        final android.widget.EditText lo = field();
+        lo.setHint("خط الطول"); lo.setSingleLine(true);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * s);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(la);
+        box.addView(lo);
+        new TB(this, dlg()).setTitle("إحداثيات البيت").setView(box)
+            .setPositiveButton("حفظ", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                try {
+                    double a = Double.parseDouble(la.getText().toString().trim().replace(',', '.'));
+                    double o = Double.parseDouble(lo.getText().toString().trim().replace(',', '.'));
+                    if (Math.abs(a) > 90 || Math.abs(o) > 180) { toast("الإحداثيات غلط"); return; }
+                    Nav.Place p = new Nav.Place();
+                    p.lat = a; p.lon = o; p.name = "البيت";
+                    Nav.setSavedPlace(Main.this, "nav_home", p);
+                    toast("اتحفظ موقع البيت");
+                } catch (Throwable e) { toast("الإحداثيات مش مفهومة"); }
+            } })
+            .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void homeFromCar() {
+        if (Double.isNaN(wLat) || Double.isNaN(wLon)) { toast("مفيش إشارة GPS دلوقتي"); return; }
+        Nav.Place p = new Nav.Place();
+        p.lat = wLat; p.lon = wLon; p.name = "البيت";
+        Nav.setSavedPlace(this, "nav_home", p);
+        toast("اتحفظ موقع البيت من مكان العربية");
+    }
+
+    // ───────────────────────── buscador de musica (Anghami dentro de la pantalla) ─────────────────────────
+
+    private View musicPanel;
+    private android.webkit.WebView musicWeb;
+
+    /** Busca canciones dentro de nuestra pantalla (WebView en play.anghami.com) y abre la cancion en Anghami. */
+    private void openMusicSearch() {
+        if (musicPanel != null || root == null) return;
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0xE6000000);
+        scrim.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeMusicPanel(); } });
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(0xF21A1D24, 24 * s));
+        int pad = (int) (18 * s);
+        card.setPadding(pad, pad, pad, pad);
+        card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { } });
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(tv("بحث الأغاني", 22, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView x = tv("✕", 18, TEXT, true);
+        x.setGravity(Gravity.CENTER);
+        x.setBackground(round(0x33FFFFFF, 18 * s));
+        x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeMusicPanel(); } });
+        head.addView(x, new LinearLayout.LayoutParams((int) (40 * s), (int) (40 * s)));
+        card.addView(head);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        final android.widget.EditText q = field();
+        q.setHint("اسم الأغنية أو الفنان");
+        q.setSingleLine(true);
+        row.addView(q, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView go = tv("بحث", 17, Color.WHITE, true);
+        go.setGravity(Gravity.CENTER);
+        go.setBackground(bar3d(0xFF2D7FF9, 16 * s));
+        go.setPadding((int) (20 * s), (int) (10 * s), (int) (20 * s), (int) (12 * s));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, -2);
+        glp.leftMargin = (int) (10 * s);
+        row.addView(go, glp);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, -2);
+        rlp.topMargin = (int) (12 * s);
+        card.addView(row, rlp);
+
+        musicWeb = new android.webkit.WebView(this);
+        musicWeb.setBackgroundColor(0xFF12141A);
+        try {
+            musicWeb.getSettings().setJavaScriptEnabled(true);
+            musicWeb.getSettings().setDomStorageEnabled(true);
+            musicWeb.getSettings().setUserAgentString(musicWeb.getSettings().getUserAgentString());
+        } catch (Throwable ignored) { }
+        musicWeb.setWebViewClient(new android.webkit.WebViewClient() {
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v, String url) { return openInAnghami(url); }
+            @Override public boolean shouldOverrideUrlLoading(android.webkit.WebView v, android.webkit.WebResourceRequest r) {
+                return r != null && openInAnghami(r.getUrl().toString());
+            }
+        });
+        LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        wlp.topMargin = (int) (10 * s);
+        card.addView(musicWeb, wlp);
+
+        int vw = root.getWidth() > 0 ? root.getWidth() : (int) (1024 * s);
+        int vh = root.getHeight() > 0 ? root.getHeight() : (int) (600 * s);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                Math.min((int) (720 * s), vw - (int) (40 * s)), Math.min(vh - (int) (30 * s), (int) (500 * s)));
+        clp.gravity = Gravity.CENTER;
+        scrim.addView(card, clp);
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        musicPanel = scrim;
+
+        go.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { musicSearch(q.getText().toString()); } });
+        musicSearch("");
+    }
+
+    private void musicSearch(String text) {
+        if (musicWeb == null) return;
+        String t = text == null ? "" : text.trim();
+        if (t.length() == 0) { musicWeb.loadUrl("https://play.anghami.com/"); return; }
+        musicWeb.loadUrl("https://play.anghami.com/search?query=" + android.net.Uri.encode(t));
+    }
+
+    private void closeMusicPanel() {
+        if (musicPanel == null || root == null) return;
+        try { if (musicWeb != null) { musicWeb.stopLoading(); musicWeb.destroy(); } } catch (Throwable ignored) { }
+        musicWeb = null;
+        try { root.removeView(musicPanel); } catch (Throwable ignored) { }
+        musicPanel = null;
+    }
+
+    /** Si el enlace del WebView es una cancion/album/artista, se abre en la app de Anghami. */
+    private boolean openInAnghami(String url) {
+        if (url == null) return false;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("play\\.anghami\\.com/(song|album|artist|playlist)/([A-Za-z0-9_\\-]+)").matcher(url);
+        if (!m.find()) return false;
+        String deep = "anghami://" + m.group(1) + "/" + m.group(2);
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deep));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            closeMusicPanel();
+            return true;
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    // mapa 3D (MapLibre) - la clase GlMap solo existe en la edicion Elsadek
+
+    private boolean glMapAvailable() {
+        try { Class.forName("com.stradaos.launcher.GlMap"); return true; } catch (Throwable e) { return false; }
+    }
+
+    private boolean openGlMap() {
+        try {
+            Class<?> c = Class.forName("com.stradaos.launcher.GlMap");
+            Object r = c.getMethod("open", android.app.Activity.class, double.class, double.class)
+                        .invoke(null, this, wLat, wLon);
+            return Boolean.TRUE.equals(r);
+        } catch (Throwable e) { return false; }
+    }
+
     private void buildAaCardRest(FrameLayout card) {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -3364,6 +3682,25 @@ public class Main extends Activity {
         });
         if (!prefs.getBoolean("map_live", true) || (!extrasOn() && !"internal".equals(prefs.getString("nav_app", null)))) goBtn.setVisibility(View.GONE);
         navSearchBtn = goBtn;
+        // «3D»: mapa MapLibre (solo existe en la edicion Elsadek; en StradaOS normal el boton no aparece)
+        if (extrasOn() && SDK >= 21 && glMapAvailable()) {
+            LinearLayout m3 = new LinearLayout(this);
+            m3.setGravity(Gravity.CENTER_VERTICAL);
+            m3.setBackground(round((CARD & 0x00FFFFFF) | 0xE0000000, 12));
+            m3.setPadding((int) (10 * s), (int) (7 * s), (int) (12 * s), (int) (7 * s));
+            ImageView mi = icon("public", 16);
+            mi.setColorFilter(RED);
+            m3.addView(mi, new LinearLayout.LayoutParams((int) (16 * s), (int) (16 * s)));
+            TextView mt = tv("3D", 13, TEXT, true);
+            mt.setPadding((int) (6 * s), 0, 0, 0);
+            m3.addView(mt);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, -2);
+            mlp.leftMargin = (int) (8 * s);
+            topRow.addView(m3, mlp);
+            m3.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (!openGlMap()) toast("الخريطة 3D مش متاحة");
+            } });
+        }
         if (extrasOn()) {   // video dentro de esta tarjeta
             FrameLayout vb = new FrameLayout(this);
             vb.setBackground(round((CARD & 0x00FFFFFF) | 0xE0000000, 12));
@@ -3655,6 +3992,8 @@ public class Main extends Activity {
     private float videoTestKmh;
     private long videoTestUntil;   // pruebas: velocidad fingida para el video (las capturas)
     private FrameLayout mapCardRef;
+    /** Panel «رايح فين» abierto (null = cerrado). */
+    private View goPanel;
 
     private void openVideo() {
         if (mapCardRef == null) { toast("Activa el mapa en la pantalla de inicio"); return; }
@@ -4167,6 +4506,14 @@ public class Main extends Activity {
         final float dx = (audW - 248) / 2, dy = (cardH - 380) / 2;
         final TextView audioLbl = tv("AUDIO", 11, MUTED, true);
         placeWrap(card, audioLbl, 18, 14);
+        // Elsadek Car: buscar musica sin abrir Anghami (mantener pulsada la tarjeta o el boton de la lupa)
+        card.setOnLongClickListener(new View.OnLongClickListener() {
+            public boolean onLongClick(View v) { openMusicSearch(); return true; } });
+        TextView lupa = tv("\uD83D\uDD0D", 15, TEXT, true);
+        lupa.setGravity(Gravity.CENTER);
+        lupa.setBackground(round(0x33FFFFFF, 14 * s));
+        lupa.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openMusicSearch(); } });
+        place(card, lupa, 18, cardH - 42, 30, 30);
         sourceTv = tv("", 11, RED, true);
         sourceTv.setGravity(Gravity.RIGHT);
         sourceTv.setSingleLine(true);
@@ -4469,6 +4816,7 @@ public class Main extends Activity {
             String t = dockTarget(i);
             if (barStyle) { dockBar(i, t, n); continue; }
             LinearLayout b = new LinearLayout(this);
+            dockViews.add(b);
             b.setOrientation(LinearLayout.VERTICAL);
             b.setGravity(Gravity.CENTER_HORIZONTAL);
             Drawable appIc = t.startsWith("app:") ? appIcon(t.substring(4)) : appStyle ? fnAppIcon(t.substring(3)) : null;
@@ -4725,6 +5073,7 @@ public class Main extends Activity {
             lb.addView(l, llp);
             b = lb;
         }
+        dockViews.add(b);
         place(board, b, dockX0 + bw * i + 4, y - (bh - hgt) / 2f, w, bh);
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { runDock(i); }
