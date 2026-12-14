@@ -3115,6 +3115,7 @@ public class Main extends Activity {
     private long saveSlotAt;
 
     // ───────────────────────── «رايح فين» (Elsadek Car) ─────────────────────────
+    // 2.23.1: panel de destinos, buscador de musica y teclado (Mohamed, 14 dic 2026)
 
     /** Boton 3D sobre el mapa: abre la lista de destinos (no un desplegable del sistema). */
     private void buildGoButton(FrameLayout card) {
