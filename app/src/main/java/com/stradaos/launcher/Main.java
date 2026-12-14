@@ -3382,6 +3382,21 @@ public class Main extends Activity {
         return false;
     }
 
+    // mapa 3D (MapLibre) - la clase GlMap solo existe en la edicion Elsadek
+
+    private boolean glMapAvailable() {
+        try { Class.forName("com.stradaos.launcher.GlMap"); return true; } catch (Throwable e) { return false; }
+    }
+
+    private boolean openGlMap() {
+        try {
+            Class<?> c = Class.forName("com.stradaos.launcher.GlMap");
+            Object r = c.getMethod("open", android.app.Activity.class, double.class, double.class)
+                        .invoke(null, this, wLat, wLon);
+            return Boolean.TRUE.equals(r);
+        } catch (Throwable e) { return false; }
+    }
+
     private void buildAaCardRest(FrameLayout card) {
         LinearLayout topRow = new LinearLayout(this);
         topRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -3416,6 +3431,25 @@ public class Main extends Activity {
         });
         if (!prefs.getBoolean("map_live", true) || (!extrasOn() && !"internal".equals(prefs.getString("nav_app", null)))) goBtn.setVisibility(View.GONE);
         navSearchBtn = goBtn;
+        // «3D»: mapa MapLibre (solo existe en la edicion Elsadek; en StradaOS normal el boton no aparece)
+        if (extrasOn() && SDK >= 21 && glMapAvailable()) {
+            LinearLayout m3 = new LinearLayout(this);
+            m3.setGravity(Gravity.CENTER_VERTICAL);
+            m3.setBackground(round((CARD & 0x00FFFFFF) | 0xE0000000, 12));
+            m3.setPadding((int) (10 * s), (int) (7 * s), (int) (12 * s), (int) (7 * s));
+            ImageView mi = icon("public", 16);
+            mi.setColorFilter(RED);
+            m3.addView(mi, new LinearLayout.LayoutParams((int) (16 * s), (int) (16 * s)));
+            TextView mt = tv("3D", 13, TEXT, true);
+            mt.setPadding((int) (6 * s), 0, 0, 0);
+            m3.addView(mt);
+            LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-2, -2);
+            mlp.leftMargin = (int) (8 * s);
+            topRow.addView(m3, mlp);
+            m3.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (!openGlMap()) toast("الخريطة 3D مش متاحة");
+            } });
+        }
         if (extrasOn()) {   // video dentro de esta tarjeta
             FrameLayout vb = new FrameLayout(this);
             vb.setBackground(round((CARD & 0x00FFFFFF) | 0xE0000000, 12));

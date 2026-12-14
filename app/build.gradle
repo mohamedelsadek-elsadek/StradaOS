@@ -21,7 +21,7 @@ android {
     defaultConfig {
         applicationId elsadek ? 'com.elsadek.car' : 'com.stradaos.launcher'
         // Android 4.1+: el objetivo del proyecto es revivir pantallas de carro antiguas.
-        minSdk 16
+        minSdk elsadek ? 21 : 16
         // 28 a propósito: mantiene el comportamiento probado en pantallas viejas y nuevas.
         targetSdk 28
         versionCode elsadek ? 1000 + buildNum : 56
@@ -76,8 +76,8 @@ android {
     // Elsadek Car: ícono y logo propios (src/elsadek). Van en los source sets de release/debug, que pisan a main.
     if (elsadek) {
         sourceSets {
-            release { res.srcDirs += 'src/elsadek/res'; assets.srcDirs += 'src/elsadek/assets' }
-            debug { res.srcDirs += 'src/elsadek/res'; assets.srcDirs += 'src/elsadek/assets' }
+            release { res.srcDirs += 'src/elsadek/res'; assets.srcDirs += 'src/elsadek/assets'; java.srcDirs += 'src/elsadek/java' }
+            debug { res.srcDirs += 'src/elsadek/res'; assets.srcDirs += 'src/elsadek/assets'; java.srcDirs += 'src/elsadek/java' }
         }
     }
 
@@ -140,5 +140,7 @@ tasks.named('preBuild') { dependsOn legacyJar }
 dependencies {
     // pantalla dividida (Elsadek Car): permite pedir «ventana libre» al abrir una app (Android 9+)
     implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
+    // Mapa 3D (solo edicion Elsadek): MapLibre con OpenGL. StradaOS normal no lo lleva.
+    if (elsadek) implementation 'org.maplibre.gl:android-sdk:11.5.1'
     implementation files(layout.buildDirectory.file('intermediates/hiddenapi/stradaos-legacy-rc.jar')).builtBy(legacyJar)
 }
