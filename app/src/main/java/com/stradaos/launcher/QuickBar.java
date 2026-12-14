@@ -61,6 +61,8 @@ public class QuickBar extends Service {
     private ImageView playIc;
     private WindowManager.LayoutParams lp;
     static volatile boolean blackFront;                   // الشاشة السودا قدام دلوقتي
+    /** 2.23.0.113 (Mohamed): el teclado esta abierto, el bar se aparta para no tapar su ultima fila. */
+    static volatile boolean typing;
     private float d = 1f;                                 // densidad
     private int baseX = -1, baseY = -1;                   // مكان الشريط اللي اختاره هو (بالبكسل)
     private boolean dragging;
@@ -96,6 +98,16 @@ public class QuickBar extends Service {
         try { return Settings.System.canWrite(c); } catch (Throwable e) { return false; }
     }
 
+    /** Oculta (o devuelve) el bar mientras el teclado esta abierto. */
+    static void setTyping(final boolean on) {
+        typing = on;
+        final QuickBar q = inst;
+        if (q == null) return;
+        q.h.post(new Runnable() { public void run() {
+            if (on) q.hide(); else if (enabled(q) && allowed(q)) q.show();
+        } });
+    }
+
     static void refresh(Context c) {
         try {
             if (enabled(c) && allowed(c)) start(c); else stop(c);
@@ -129,6 +141,7 @@ public class QuickBar extends Service {
 
     @Override
     public void onCreate() {
+        inst = this;
         super.onCreate();
         inst = this;
         d = getResources().getDisplayMetrics().density;
@@ -158,6 +171,7 @@ public class QuickBar extends Service {
 
     @Override
     public void onDestroy() {
+        if (inst == this) inst = null;
         destroyed = true;
         hideBlack();
         hide();
@@ -178,7 +192,7 @@ public class QuickBar extends Service {
     // ───────────────────────── الشريط ─────────────────────────
 
     private void show() {
-        if (showing || blackFront) return;
+        if (showing || blackFront || typing) return;
         try {
             wm = (WindowManager) getSystemService(WINDOW_SERVICE);
             build();

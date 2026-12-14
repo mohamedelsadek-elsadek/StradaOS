@@ -1216,6 +1216,7 @@ public class Main extends Activity {
         kbOn = on;
         kbForceNav = on;
         dockShown(!on);
+        try { QuickBar.setTyping(on); } catch (Throwable ignored) { }   // el bar flotante tambien se aparta
         try { immersive(); } catch (Throwable ignored) { }
     }
 
