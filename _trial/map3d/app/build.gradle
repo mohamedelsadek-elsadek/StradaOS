@@ -1,0 +1,8 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.stradaos.map3d'
+    compileSdk 35
+    defaultConfig { applicationId 'com.stradaos.map3d'; minSdk 21; targetSdk 29; versionCode 1; versionName '1.0' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}
+dependencies { implementation 'org.maplibre.gl:android-sdk:11.5.1' }
