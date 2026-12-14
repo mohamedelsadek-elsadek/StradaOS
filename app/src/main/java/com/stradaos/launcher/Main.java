@@ -3059,6 +3059,7 @@ public class Main extends Activity {
 
         buildAaCardRest(card);
         if (extrasOn()) buildPinButton(card);
+        if (extrasOn()) buildGoButton(card);
     }
 
     /** Botón verde debajo del alfiler: empezar la ruta a ese punto (con ✕ para quitarlo). */
@@ -3111,6 +3112,165 @@ public class Main extends Activity {
     /** Casa/Trabajo: «Cambiar (buscar)» guarda el próximo lugar que se elija (búsqueda o alfiler) en vez de ir. */
     private String saveSlotKey;
     private long saveSlotAt;
+
+    // ───────────────────────── «رايح فين» (Elsadek Car) ─────────────────────────
+
+    /** Boton 3D sobre el mapa: abre la lista de destinos (no un desplegable del sistema). */
+    private void buildGoButton(FrameLayout card) {
+        LinearLayout b = new LinearLayout(this);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(bar3d(0xFF2D7FF9, 20 * s));
+        if (android.os.Build.VERSION.SDK_INT >= 21) b.setElevation(10 * s);
+        TextView ic = tv("➤", 17, Color.WHITE, true);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(-2, -2);
+        ilp.rightMargin = (int) (9 * s);
+        b.addView(ic, ilp);
+        b.addView(tv("رايح فين", 19, Color.WHITE, true));
+        b.setPadding((int) (18 * s), (int) (11 * s), (int) (22 * s), (int) (14 * s));
+        b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showGoPanel(); } });
+        pressFx(b);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
+        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.leftMargin = (int) (16 * s);
+        lp.topMargin = (int) (64 * s);
+        card.addView(b, lp);
+    }
+
+    private void closeGoPanel() {
+        if (goPanel == null || root == null) return;
+        try { root.removeView(goPanel); } catch (Throwable ignored) { }
+        goPanel = null;
+    }
+
+    private void showGoPanel() {
+        if (goPanel != null || root == null) return;
+        FrameLayout scrim = new FrameLayout(this);
+        scrim.setBackgroundColor(0xB3000000);
+        scrim.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeGoPanel(); } });
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(round(0xF21A1D24, 24 * s));
+        int pad = (int) (18 * s);
+        card.setPadding(pad, pad, pad, pad);
+        card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { } });
+
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(tv("رايح فين؟", 22, TEXT, true), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView x = tv("✕", 18, TEXT, true);
+        x.setGravity(Gravity.CENTER);
+        x.setBackground(round(0x33FFFFFF, 18 * s));
+        x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeGoPanel(); } });
+        head.addView(x, new LinearLayout.LayoutParams((int) (40 * s), (int) (40 * s)));
+        card.addView(head);
+
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        final Nav.Place home = Nav.savedPlace(this, "nav_home");
+        rows.addView(goRow("البيت", home != null ? home.name : "حدّد مكان البيت", new Runnable() { public void run() {
+            Nav.Place p = Nav.savedPlace(Main.this, "nav_home");
+            if (p != null) startInternalNav(p); else homeSetup();
+        } }));
+        final Nav.Place work = Nav.savedPlace(this, "nav_work");
+        rows.addView(goRow("العمل", work != null ? work.name : "حدّد مكان العمل", new Runnable() { public void run() {
+            Nav.Place p = Nav.savedPlace(Main.this, "nav_work");
+            if (p != null) startInternalNav(p);
+            else { saveSlotKey = "nav_work"; saveSlotAt = SystemClock.elapsedRealtime();
+                   toast("اختار مكان العمل: دبوس على الخريطة أو بحث"); openNavSearch(); }
+        } }));
+        for (final Nav.Place f : Nav.favorites(this)) {
+            rows.addView(goRow(f.name, "المفضلة", new Runnable() { public void run() { startInternalNav(f); } }));
+        }
+        int shown = 0;
+        for (final Nav.Place r : Nav.recents(this)) {
+            if (shown++ >= 3) break;
+            rows.addView(goRow(r.name, "آخر وجهة", new Runnable() { public void run() { startInternalNav(r); } }));
+        }
+        rows.addView(goRow("ابحث عن مكان", "اسم مكان أو عنوان", new Runnable() { public void run() { openNavSearch(); } }));
+        rows.addView(goRow("تغيير موقع البيت", "دبوس، إحداثيات، أو موقع العربية", new Runnable() { public void run() { homeSetup(); } }));
+
+        android.widget.ScrollView sc = new android.widget.ScrollView(this);
+        sc.addView(rows, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        slp.topMargin = (int) (10 * s);
+        card.addView(sc, slp);
+
+        int vw = root.getWidth() > 0 ? root.getWidth() : (int) (1024 * s);
+        int vh = root.getHeight() > 0 ? root.getHeight() : (int) (600 * s);
+        FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
+                Math.min((int) (520 * s), vw - (int) (40 * s)), Math.min(vh - (int) (40 * s), (int) (420 * s)));
+        clp.gravity = Gravity.CENTER;
+        scrim.addView(card, clp);
+        root.addView(scrim, new FrameLayout.LayoutParams(-1, -1));
+        goPanel = scrim;
+    }
+
+    private LinearLayout goRow(String label, String sub, final Runnable action) {
+        LinearLayout r = new LinearLayout(this);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setBackground(round(0x26FFFFFF, 16 * s));
+        r.setPadding((int) (16 * s), (int) (11 * s), (int) (14 * s), (int) (13 * s));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(tv(label, 19, TEXT, true));
+        if (sub != null && sub.length() > 0) col.addView(tv(sub, 13, 0xFF9AA3B2, false));
+        r.addView(col, new LinearLayout.LayoutParams(0, -2, 1f));
+        r.addView(tv("‹", 22, 0xFF9AA3B2, false));
+        r.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeGoPanel(); action.run(); } });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = (int) (8 * s);
+        r.setLayoutParams(lp);
+        return r;
+    }
+
+    /** Como se registra el sitio de casa: alfiler en el mapa, coordenadas a mano o la posicion del carro. */
+    private void homeSetup() {
+        final String[] opts = {"دبوس على الخريطة", "إدخال الإحداثيات", "استخدم موقع العربية"};
+        new TB(this, dlg()).setTitle("موقع البيت")
+            .setItems(opts, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                if (w == 0) {
+                    saveSlotKey = "nav_home";
+                    saveSlotAt = SystemClock.elapsedRealtime();
+                    toast("اضغط مطولًا على الخريطة لحد ما الدبوس يظهر، وبعدين «Empezar ruta»");
+                } else if (w == 1) homeManual();
+                else homeFromCar();
+            } }).show();
+    }
+
+    private void homeManual() {
+        final android.widget.EditText la = field();
+        la.setHint("خط العرض"); la.setSingleLine(true);
+        final android.widget.EditText lo = field();
+        lo.setHint("خط الطول"); lo.setSingleLine(true);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (16 * s);
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(la);
+        box.addView(lo);
+        new TB(this, dlg()).setTitle("إحداثيات البيت").setView(box)
+            .setPositiveButton("حفظ", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                try {
+                    double a = Double.parseDouble(la.getText().toString().trim().replace(',', '.'));
+                    double o = Double.parseDouble(lo.getText().toString().trim().replace(',', '.'));
+                    if (Math.abs(a) > 90 || Math.abs(o) > 180) { toast("الإحداثيات غلط"); return; }
+                    Nav.Place p = new Nav.Place();
+                    p.lat = a; p.lon = o; p.name = "البيت";
+                    Nav.setSavedPlace(Main.this, "nav_home", p);
+                    toast("اتحفظ موقع البيت");
+                } catch (Throwable e) { toast("الإحداثيات مش مفهومة"); }
+            } })
+            .setNegativeButton("إلغاء", null).show();
+    }
+
+    private void homeFromCar() {
+        if (Double.isNaN(wLat) || Double.isNaN(wLon)) { toast("مفيش إشارة GPS دلوقتي"); return; }
+        Nav.Place p = new Nav.Place();
+        p.lat = wLat; p.lon = wLon; p.name = "البيت";
+        Nav.setSavedPlace(this, "nav_home", p);
+        toast("اتحفظ موقع البيت من مكان العربية");
+    }
 
     private void buildAaCardRest(FrameLayout card) {
         LinearLayout topRow = new LinearLayout(this);
@@ -3432,6 +3592,8 @@ public class Main extends Activity {
     private float videoTestKmh;
     private long videoTestUntil;   // pruebas: velocidad fingida para el video (las capturas)
     private FrameLayout mapCardRef;
+    /** Panel «رايح فين» abierto (null = cerrado). */
+    private View goPanel;
 
     private void openVideo() {
         if (mapCardRef == null) { toast("Activa el mapa en la pantalla de inicio"); return; }
