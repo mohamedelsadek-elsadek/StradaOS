@@ -52,6 +52,7 @@ public class GlMap {
 
             content.addView(box, new FrameLayout.LayoutParams(-1, -1));
             overlay = box;
+            try { QuickBar.setTyping(true); } catch (Throwable ignored) { }   // el bar no tapa el mapa 3D
 
             final boolean hasFix = !Double.isNaN(lat) && !Double.isNaN(lon);
             mapView.getMapAsync(new org.maplibre.android.maps.OnMapReadyCallback() {
@@ -95,5 +96,6 @@ public class GlMap {
                 ((ViewGroup) overlay.getParent()).removeView(overlay);
         } catch (Throwable ignored) { }
         overlay = null;
+        try { QuickBar.setTyping(false); } catch (Throwable ignored) { }   // vuelve el bar
     }
 }
