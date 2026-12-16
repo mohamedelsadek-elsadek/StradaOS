@@ -73,6 +73,27 @@ class Dlg extends AlertDialog {
             }
         };
         dv.getViewTreeObserver().addOnGlobalLayoutListener(imeL);
+        hookFields(dv);   // 2.23.0.114: el teclado tambien se detecta por el foco de los campos
+    }
+
+    private void hookFields(android.view.View v) {
+        try {
+            if (v instanceof android.widget.EditText) {
+                final android.widget.EditText et = (android.widget.EditText) v;
+                v.setOnFocusChangeListener(new android.view.View.OnFocusChangeListener() {
+                    public void onFocusChange(android.view.View f, boolean has) {
+                        if (Main.imeCb != null) Main.imeCb.onIme(has);
+                    }
+                });
+                // el campo ya puede tener el foco cuando se engancha el aviso: avisar ahora mismo
+                if (et.hasFocus() && Main.imeCb != null) Main.imeCb.onIme(true);
+                return;
+            }
+            if (v instanceof android.view.ViewGroup) {
+                android.view.ViewGroup g = (android.view.ViewGroup) v;
+                for (int i = 0; i < g.getChildCount(); i++) hookFields(g.getChildAt(i));
+            }
+        } catch (Throwable ignored) { }
     }
 
     @Override
