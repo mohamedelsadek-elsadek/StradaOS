@@ -3553,7 +3553,25 @@ public class Main extends Activity {
         x.setBackground(round(0x33FFFFFF, 18 * s));
         x.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeMusicPanel(); } });
         head.addView(x, new LinearLayout.LayoutParams((int) (40 * s), (int) (40 * s)));
+        // Atajo a Anghami desde el propio buscador (es el reproductor que usa Mohamed)
+        TextView anghamiBtn = tv("أنغامي", 15, Color.WHITE, true);
+        anghamiBtn.setGravity(Gravity.CENTER);
+        anghamiBtn.setBackground(bar3d(0xFF8B5CF6, 16 * s));
+        anghamiBtn.setPadding((int) (14 * s), (int) (6 * s), (int) (14 * s), (int) (8 * s));
+        anghamiBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeMusicPanel(); openMusicApp(); } });
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(-2, -2);
+        alp.rightMargin = (int) (10 * s);
+        head.addView(anghamiBtn, alp);
         card.addView(head);
+
+        if (!notifAccess()) {
+            TextView noAcc = tv("لعرض الأغنية الشغالة: اسمح بالوصول إلى الإشعارات (اضغط هنا)", 13, 0xFFFFC857, false);
+            noAcc.setPadding(0, (int) (8 * s), 0, 0);
+            noAcc.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                try { startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); }
+                catch (Throwable e) { toast("مش لاقي شاشة الوصول إلى الإشعارات"); } } });
+            card.addView(noAcc);
+        }
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -3615,6 +3633,15 @@ public class Main extends Activity {
         musicWeb = null;
         try { root.removeView(musicPanel); } catch (Throwable ignored) { }
         musicPanel = null;
+    }
+
+    /** true si la app puede leer las sesiones de musica (acceso a notificaciones concedido). */
+    private boolean notifAccess() {
+        if (MediaListener.connected) return true;
+        try {
+            String s = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+            return s != null && s.contains(new ComponentName(this, MediaListener.class).flattenToString());
+        } catch (Throwable e) { return false; }
     }
 
     /** Si el enlace del WebView es una cancion/album/artista, se abre en la app de Anghami. */
@@ -5257,7 +5284,8 @@ public class Main extends Activity {
 
     // ── apps preferidas ──
 
-    static final String[] MUSIC_PKGS = {"com.spotify.music", "in.krosbits.musicolet", "com.google.android.apps.youtube.music",
+    // Anghami va primero: es el reproductor de Mohamed (el boton «musica» del dock abre el primero instalado)
+    static final String[] MUSIC_PKGS = {"com.anghami", "com.spotify.music", "in.krosbits.musicolet", "com.google.android.apps.youtube.music",
         "com.maxrave.simpmusic", "com.maxmpz.audioplayer", "org.videolan.vlc", "deezer.android.app", "com.amazon.mp3",
         "com.apple.android.music", "com.soundcloud.android", "com.google.android.youtube", "com.aspiro.tidal", "com.zionhuang.music",
         "it.vfsfitvnm.vimusic", "app.vitune.android", "com.kapp.youtube.final"};
