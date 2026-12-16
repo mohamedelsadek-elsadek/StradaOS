@@ -50,6 +50,14 @@ public class CyberDash extends View {
     private float oilFrac = -1;
     private int oilColor = GOLD;
 
+    /** Toque en la caja del aceite: false = toque normal, true = mantener pulsado. */
+    interface OilTap { void onOil(boolean longPress); }
+    private OilTap oilTap;
+    private final RectF oilRect = new RectF();
+    private boolean oilDown;
+    private long oilDownAt;
+    public void setOilTap(OilTap t) { oilTap = t; }
+
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG), stroke = new Paint(Paint.ANTI_ALIAS_FLAG),
         txt = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF r = new RectF();
@@ -214,7 +222,7 @@ public class CyberDash extends View {
             txt.clearShadowLayer();
         }
 
-        int nTiles = 4;
+        int nTiles = oilFrac >= 0 ? 5 : 4;
         float tilesH = 62 * k, ty = h - pad - tilesH, tg = 6 * k, tw = (w - pad * 2 - tg * (nTiles - 1)) / nTiles;
 
         // ── velocímetro en relieve ──
@@ -308,7 +316,11 @@ public class CyberDash extends View {
             String lbl, v; float fr; int col;
             showRange = false;
             final String na = i < obdMsg.length && obdMsg[i].length() > 0 ? obdMsg[i] : "—";
-            if (i == 0) {
+            if (i == 4) {                       // aceite: sale del kilometraje, no de la pieza OBD
+                lbl = oilLabel.length() > 0 ? oilLabel : I18n.t("Aceite");
+                v = oilText.length() > 0 ? oilText : na;
+                fr = oilFrac; col = oilColor;
+            } else if (i == 0) {
                 lbl = I18n.t("Revoluciones"); v = obd && rpm >= 0 ? String.valueOf(rpm) : na; fr = rpm / 7000f;
                 col = rpm > 5500 ? HOT : ORANGE;
             } else if (i == 1) {
@@ -325,9 +337,10 @@ public class CyberDash extends View {
                 lbl = I18n.t("Carga"); v = obd && load >= 0 ? load + "%" : na; fr = load / 100f;
                 col = load > 85 ? HOT : load > 60 ? WARN : ORANGE;
             }
-            boolean none = !obd || "—".equals(v);
+            boolean none = i == 4 ? false : (!obd || "—".equals(v));
             if (none) fr = 0;
             float tx = pad + i * (tw + tg), mx = tx + tw / 2;
+            if (i == 4) oilRect.set(tx, ty, tx + tw, ty + tilesH);   // zona del toque
             box3d(tx, ty, tx + tw, ty + tilesH - 4 * k, none ? BLUE : col, 10 * k);
             col = ac(col);
             txt.setTypeface(Typeface.DEFAULT_BOLD); txt.setColor(dc(LABEL, 0xFF263044));
@@ -350,6 +363,27 @@ public class CyberDash extends View {
             }
         }
 
+    }
+
+    /** Toque en la caja del aceite; fuera de ella el toque sigue siendo del tablero (pulsación larga = ajustes). */
+    @Override public boolean onTouchEvent(android.view.MotionEvent e) {
+        if (oilTap != null && oilFrac >= 0 && oilRect.width() > 0) {
+            int a = e.getAction();
+            if (a == android.view.MotionEvent.ACTION_DOWN && oilRect.contains(e.getX(), e.getY())) {
+                oilDown = true; oilDownAt = android.os.SystemClock.uptimeMillis();
+                return true;
+            }
+            if (oilDown) {
+                if (a == android.view.MotionEvent.ACTION_UP) {
+                    oilDown = false;
+                    oilTap.onOil(android.os.SystemClock.uptimeMillis() - oilDownAt >= 550);
+                    return true;
+                }
+                if (a == android.view.MotionEvent.ACTION_CANCEL) { oilDown = false; return true; }
+                return true;
+            }
+        }
+        return super.onTouchEvent(e);
     }
 
     /** Blanco sin depender de android.graphics.Color (para que se lea claro arriba). */

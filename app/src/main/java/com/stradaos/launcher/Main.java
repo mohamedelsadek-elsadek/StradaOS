@@ -769,7 +769,14 @@ public class Main extends Activity {
                 else if ("radio".equals(v)) showRadio();
                 else if ("odo-demo".equals(v)) {   // odómetro y aceite de ejemplo (como los de Mohamed)
                     prefs.edit().putFloat("odo_base_km", 479596f).putFloat("odo_gps_m", 0).putBoolean("oil_on", true)
-                        .putFloat("oil_last_km", 477596f).putFloat("oil_interval_km", 5000f).putFloat("oil_warn_km", 4000f).apply();
+                        .putFloat("oil_last_km", 477596f).putFloat("oil_interval_km", 5000f).remove("oil_warn_km").apply();
+                    rebuild();
+                }
+                else if (v.startsWith("aceite-demo")) {   // pruebas: la caja del aceite en sus tres estados
+                    float base = 480561f;
+                    float since = v.endsWith("-cerca") ? 4600f : v.endsWith("-toca") ? 5200f : 2000f;
+                    prefs.edit().putBoolean("oil_on", true).putFloat("odo_base_km", base).putFloat("odo_gps_m", 0)
+                        .putFloat("oil_interval_km", 5000f).putFloat("oil_last_km", base - since).remove("oil_warn_km").apply();
                     rebuild();
                 }
                 else if ("dividir-demo".equals(v)) {   // emulador: Ajustes como «navegador» y Chrome como app de video
@@ -2220,6 +2227,10 @@ public class Main extends Activity {
         if (extrasOn() && carSpeed && prefs.getBoolean("cyber_dash", true)) {
             cyberDash = new CyberDash(this, s);
             cyberDash.setUnit(useMph());
+            // caja del aceite: un toque da el cambio por hecho (con confirmación), mantener pulsado abre los ajustes
+            cyberDash.setOilTap(new CyberDash.OilTap() { public void onOil(boolean longPress) {
+                if (longPress) oilMenu(); else oilReset();
+            }});
             place(card, cyberDash, 10, 58, 280, cardH - 68);
             cyberDash.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
                 new TB(Main.this, dlg()).setTitle("Tablero cyber")
@@ -2256,9 +2267,10 @@ public class Main extends Activity {
         if (oilOn() && prefs.contains("odo_base_km")) {
             float every = Math.max(1, prefs.getFloat("oil_interval_km", 5000)), left = oilNextKm() - odoKm(), fr = 1 - left / every;
             boolean due = Math.round(toUnit(left)) <= 0;
-            cyberDash.setOil(Math.max(0, Math.min(1, fr)), I18n.t("Aceite") + (due ? "" : " · " + unit()),
+            float warnLeft = every - oilWarnKm();        // p. ej. 500 km antes del cambio se pone naranja
+            cyberDash.setOil(Math.max(0, Math.min(1, fr)), I18n.t("Aceite"),
                 due ? I18n.t("¡Cambiar!") : I18n.integer(Math.round(toUnit(left))),
-                fr >= 1 ? CyberDash.HOT : fr >= 0.9f ? CyberDash.WARN : CyberDash.GOLD);
+                fr >= 1 ? CyberDash.HOT : left <= warnLeft ? CyberDash.WARN : CyberDash.GOLD);
         } else cyberDash.setOil(-1, "", "", 0);
         cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.volt, Obd.load);
         obdTileMsgs();
@@ -2375,6 +2387,11 @@ public class Main extends Activity {
 
     private float odoKm() { return prefs.getFloat("odo_base_km", 0) + prefs.getFloat("odo_gps_m", 0) / 1000f; }
     private boolean oilOn() { return prefs.getBoolean("oil_on", false); }
+    /** Kilómetros recorridos a los que avisa: 500 km antes del cambio si nadie lo ha cambiado. */
+    private float oilWarnKm() {
+        float iv = Math.max(1, prefs.getFloat("oil_interval_km", 5000));
+        return prefs.contains("oil_warn_km") ? prefs.getFloat("oil_warn_km", iv) : Math.max(0, iv - 500);
+    }
     private float oilNextKm() { return prefs.getFloat("oil_last_km", 0) + prefs.getFloat("oil_interval_km", 5000); }
     private float toUnit(float km) { return useMph() ? km * 0.621371f : km; }
     private float fromUnit(float v) { return useMph() ? v / 0.621371f : v; }
@@ -2687,6 +2704,22 @@ public class Main extends Activity {
     }
 
     /** «Ya lo hice»: confirma el kilometraje real y reinicia el conteo. */
+    /** Un toque en la caja del aceite: el cambio está hecho; reinicia el contador en el kilometraje actual. */
+    private void oilReset() {
+        if (!oilOn() || !prefs.contains("odo_base_km")) { oilSetup(); return; }
+        new TB(this, dlg())
+            .setTitle(I18n.t("Cambio de aceite"))
+            .setMessage(I18n.t("Kilometraje estimado") + ": " + fmtDist(odoKm()) + "\n"
+                + I18n.t("Próximo cambio") + ": " + fmtDist(oilNextKm()))
+            .setPositiveButton(I18n.t("Ya hice el cambio de aceite"), new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                prefs.edit().putFloat("oil_last_km", odoKm()).putFloat("oil_snooze_km", 0).apply();
+                updateOilBadge();
+                toast(I18n.t("Próximo cambio") + ": " + fmtDist(oilNextKm()));
+            }})
+            .setNegativeButton(I18n.t("Cancelar"), null)
+            .show();
+    }
+
     private void oilDone() {
         askNumber(I18n.t("Kilometraje del tablero al hacer el cambio") + " (" + unit() + ")", toUnit(odoKm()), new NumCb() { public void on(float v) {
             float km = fromUnit(v);
@@ -2706,7 +2739,7 @@ public class Main extends Activity {
         if (oilLater || (oilDlg != null && oilDlg.isShowing())) return false;
         if (!oilOn() || !prefs.contains("odo_base_km")) return false;
         float now = odoKm();
-        float warnAt = prefs.getFloat("oil_last_km", 0) + prefs.getFloat("oil_warn_km", prefs.getFloat("oil_interval_km", 5000));
+        float warnAt = prefs.getFloat("oil_last_km", 0) + oilWarnKm();
         if (now < Math.min(oilNextKm(), warnAt) || now < prefs.getFloat("oil_snooze_km", 0)) return false;
         boolean early = now < oilNextKm();
         oilDlg = new TB(this, dlg())
@@ -6617,7 +6650,7 @@ public class Main extends Activity {
             odoSubTv.setText(left > 0 ? "فاضل " + nf.format(Math.round(toUnit(left))) + " " + unit + " على التغيير" : "معاد التغيير عدّى!");
             odoBar.setVisibility(View.VISIBLE); odoBarBg.setVisibility(View.VISIBLE);
             float frac = Math.max(0, Math.min(1, since / every));
-            int col = frac >= 1 ? 0xFFE3262F : frac >= prefs.getFloat("oil_warn_km", every) / every ? 0xFFF2A61D : 0xFF2DBE6C;
+            int col = frac >= 1 ? 0xFFE3262F : frac >= oilWarnKm() / every ? 0xFFF2A61D : 0xFF2DBE6C;
             odoBar.setBackground(round(col, 4));
             ViewGroup.LayoutParams lp = odoBar.getLayoutParams();
             lp.width = (int) (odoBarBg.getLayoutParams().width * frac);
@@ -8120,7 +8153,7 @@ public class Main extends Activity {
              .append("، بعد ").append(Voice.durWords(n[1])).append(". ");
             if (oilOn()) {
                 float left = oilNextKm() - odoKm();
-                float warnLeft = prefs.getFloat("oil_interval_km", 5000) - prefs.getFloat("oil_warn_km", prefs.getFloat("oil_interval_km", 5000));
+                float warnLeft = prefs.getFloat("oil_interval_km", 5000) - oilWarnKm();
                 if (left <= 0) t.append("معاد تغيير الزيت عدّى، ياريت تغيره قريب. ");
                 else if (left < Math.max(500, warnLeft)) t.append("باقي ").append(Math.round(left)).append(" كيلو على تغيير الزيت. ");
             }
