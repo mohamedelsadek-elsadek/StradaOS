@@ -2397,7 +2397,7 @@ public class Main extends Activity {
     private float fromUnit(float v) { return useMph() ? v / 0.621371f : v; }
     private String unit() { return useMph() ? "mi" : "km"; }
     private String fmtDist(float km) {
-        return I18n.integer(Math.round(toUnit(km))) + " " + unit();
+        return I18n.integer(Math.round(toUnit(km))) + " " + I18n.t(unit());
     }
 
     /** العربية وقفت: مكان الركنة يتسجل ويتبعت لـ «سجل العربية» على طول. */
@@ -2588,22 +2588,10 @@ public class Main extends Activity {
         if (!oilOn()) { oilSetup(); return; }
         float left = oilNextKm() - odoKm();
         String head = I18n.t("Kilometraje estimado") + ": ≈ " + fmtDist(odoKm()) + "\n"
-            + I18n.t("Último cambio") + ": " + fmtDist(prefs.getFloat("oil_last_km", 0)) + "\n"
-            + I18n.t("Próximo cambio") + ": " + fmtDist(oilNextKm())
-            + "\n" + (Math.round(toUnit(left)) > 0 ? I18n.t("Faltan " + fmtDist(left)) : I18n.t("¡Ya toca!"));
-        LinearLayout ht = new LinearLayout(this);
-        ht.setOrientation(LinearLayout.VERTICAL);
-        int hp = (int) (22 * s);
-        ht.setPadding(hp, hp, hp, (int) (6 * s));
-        ht.addView(tv("Cambio de aceite", 19, TEXT, true));
-        TextView hs = tv(head, 14, MUTED, false);
-        hs.setSingleLine(false);
-        hs.setMaxLines(5);
-        hs.setLineSpacing(3 * s, 1f);
-        hs.setPadding(0, (int) (6 * s), 0, 0);
-        ht.addView(hs);
+            + I18n.t("Próximo cambio") + ": " + fmtDist(oilNextKm());
         new TB(this, dlg())
-            .setCustomTitle(ht)
+            .setTitle("Cambio de aceite")
+            .setMessage(head)
             .setItems(new String[]{"Ya hice el cambio de aceite", "Corregir el kilometraje actual", "Corregir el último cambio", "Cambiar cada cuánto se hace", "Desactivar el recordatorio"},
                 new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                     if (w == 0) oilDone();
@@ -3143,27 +3131,9 @@ public class Main extends Activity {
         if (taskDays(o) > 0 && o.optLong("ld", 0) > 0)
             head.append(o.optDouble("km", 0) > 0 ? " · " : "\n" + I18n.t("Última vez") + ": ").append(I18n.sdf("d MMM yyyy").format(new Date(o.optLong("ld", 0))));
         head.append("\n").append(taskFrac(o) <= 0 ? I18n.t("¡Ya toca!") : I18n.t("Faltan " + taskLeftText(o)));
-        LinearLayout ht = new LinearLayout(this);
-        ht.setOrientation(LinearLayout.VERTICAL);
-        int hp = (int) (22 * s);
-        ht.setPadding(hp, hp, hp, (int) (6 * s));
-        LinearLayout tt = new LinearLayout(this);
-        tt.setGravity(Gravity.CENTER_VERTICAL);
-        ImageView ti = icon(taskIcon(o), 24);
-        ti.setColorFilter(RED);
-        tt.addView(ti, new LinearLayout.LayoutParams((int) (24 * s), (int) (24 * s)));
-        TextView tn = tv(taskName(o), 19, TEXT, true);
-        tn.setPadding((int) (10 * s), 0, 0, 0);
-        tt.addView(tn);
-        ht.addView(tt);
-        TextView hs = tv(head.toString(), 14, MUTED, false);
-        hs.setSingleLine(false);
-        hs.setMaxLines(5);
-        hs.setLineSpacing(3 * s, 1f);
-        hs.setPadding(0, (int) (6 * s), 0, 0);
-        ht.addView(hs);
         new TB(this, dlg())
-            .setCustomTitle(ht)
+            .setTitle(taskName(o))
+            .setMessage(head.toString())
             .setItems(new String[]{"Ya lo hice", "Cambiar cada cuánto", "Corregir la última vez", "Cambiar el nombre", "Cambiar el ícono", "Borrar"},
                 new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
                     if (w == 0) taskDone(idx, null);
