@@ -904,7 +904,7 @@ public class LiveMapView extends View {
             routeGlow.setStrokeWidth((rw + 44f) * s);
             routeGlow.setColor(Main.LIGHT ? 0x4D22C08A : 0x5C23E39B);
             c.drawPath(routePath, routeGlow);
-            c.drawColor(Main.LIGHT ? 0x8CF4F6FA : 0x99070A12);
+            c.drawColor(Main.LIGHT ? 0xA6F4F6FA : 0xB3070A12);
             drawLabelsOverVeil(c);
         }
         routeOut.setColor(Main.LIGHT ? 0xCC0B1220 : 0xE60A0D12);

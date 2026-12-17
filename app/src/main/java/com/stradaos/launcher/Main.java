@@ -161,7 +161,7 @@ public class Main extends Activity {
     private NowPlaying nowPlaying;
     private Boolean playingState;
     private TextView sourceTv, timePosTv, mapTagTv, cpSubTv;
-    private View mapTagBox, navSearchBtn, navHud, navLaneBox, topNavPill;
+    private View mapTagBox, navSearchBtn, navHud, navLaneBox, topNavPill, goBtnView;
     private Nav.ManeuverView navTurnIc, topNavIc;
     private Nav.LaneStripView navLaneView;
     private TextView navDistTv, navStepTv, navEtaTv, speedSignTv, camBadgeTv, topNavDistTv;
@@ -783,10 +783,24 @@ public class Main extends Activity {
                     Nav.Route rr = new Nav.Route();
                     int N = 40;
                     rr.pts = new double[N * 2];
+                    rr.cumDistM = new double[N];
+                    rr.segMaxSpeedKmh = new short[N - 1];
                     for (int i = 0; i < N; i++) {
-                        rr.pts[i * 2] = 37.4225 + (i % 2 == 0 ? 0.00002 : -0.00002);
+                        rr.pts[i * 2] = 37.4225;
                         rr.pts[i * 2 + 1] = -122.0880 + i * (0.0100 / (N - 1));
+                        rr.cumDistM[i] = i * (880.0 / (N - 1));
+                        if (i < N - 1) rr.segMaxSpeedKmh[i] = 60;
                     }
+                    rr.stepPtIdx = new int[]{0, 18, N - 1};
+                    Nav.Step s1 = new Nav.Step();
+                    s1.lat = rr.pts[18 * 2]; s1.lon = rr.pts[18 * 2 + 1];
+                    s1.distM = 400; s1.durS = 40; s1.icon = 6;
+                    s1.street = "Charleston Rd"; s1.instruction = "انحرف يسارًا";
+                    Nav.Step s2 = new Nav.Step();
+                    s2.lat = rr.pts[(N - 1) * 2]; s2.lon = rr.pts[(N - 1) * 2 + 1];
+                    s2.distM = 480; s2.durS = 50; s2.icon = 9;
+                    s2.street = "Demo"; s2.instruction = "وصلت";
+                    rr.steps.add(s1); rr.steps.add(s2);
                     rr.totalDistM = 880; rr.totalDurS = 90;
                     rr.destName = "Demo"; rr.destLat = rr.pts[(N - 1) * 2]; rr.destLon = rr.pts[(N - 1) * 2 + 1];
                     rr.source = "demo";
@@ -3409,6 +3423,7 @@ public class Main extends Activity {
         b.setPadding((int) (18 * s), (int) (11 * s), (int) (22 * s), (int) (14 * s));
         b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showGoPanel(); } });
         pressFx(b);
+        goBtnView = b;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2);
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.leftMargin = (int) (16 * s);
@@ -4455,6 +4470,18 @@ public class Main extends Activity {
         else mapTagTv.setText(I18n.t(live ? "Mapa en vivo" : "Sin señal GPS · última posición"));
     }
 
+    /** «رايح فين» baja cuando hay ruta: si no, el segundo renglón de la indicación le pasaba por debajo. */
+    private void updateGoBtnPos() {
+        if (goBtnView == null) return;
+        ViewGroup.LayoutParams lp = goBtnView.getLayoutParams();
+        if (!(lp instanceof FrameLayout.LayoutParams)) return;
+        FrameLayout.LayoutParams f = (FrameLayout.LayoutParams) lp;
+        int want = (int) ((Nav.active != null ? 92 : 64) * s);
+        if (f.topMargin == want) return;
+        f.topMargin = want;
+        goBtnView.setLayoutParams(f);
+    }
+
     private void updateNavHud() {
         Nav.Route r = Nav.active;
         boolean mph = useMph();
@@ -4473,6 +4500,7 @@ public class Main extends Activity {
             }
         }
         if (navHud == null || mapTagBox == null) return;
+        updateGoBtnPos();
         if (r == null) {
             navHud.setVisibility(View.GONE);
             if (navLaneBox != null) navLaneBox.setVisibility(View.GONE);
