@@ -779,6 +779,29 @@ public class Main extends Activity {
                         .putFloat("oil_interval_km", 5000f).putFloat("oil_last_km", base - since).remove("oil_warn_km").apply();
                     rebuild();
                 }
+                else if ("ruta-fake".equals(v)) {   // pruebas: camino recto sobre Charleston Rd para ver el estilo
+                    Nav.Route rr = new Nav.Route();
+                    int N = 40;
+                    rr.pts = new double[N * 2];
+                    for (int i = 0; i < N; i++) {
+                        rr.pts[i * 2] = 37.4225 + (i % 2 == 0 ? 0.00002 : -0.00002);
+                        rr.pts[i * 2 + 1] = -122.0880 + i * (0.0100 / (N - 1));
+                    }
+                    rr.totalDistM = 880; rr.totalDurS = 90;
+                    rr.destName = "Demo"; rr.destLat = rr.pts[(N - 1) * 2]; rr.destLon = rr.pts[(N - 1) * 2 + 1];
+                    rr.source = "demo";
+                    prefs.edit().putString("nav_app", "internal").apply();   // si no, build() corta la ruta
+                    Nav.active = rr; Nav.curPtIdx = 6; Nav.curStepIdx = 0;
+                    Nav.remDistM = 600; Nav.remDurS = 70; Nav.distToStepM = 120;
+                    rebuild();
+                }
+                else if ("ruta-demo".equals(v)) {   // pruebas: ruta real desde el coche hasta un punto cercano
+                    Nav.Place dm = new Nav.Place();
+                    dm.name = "Demo"; dm.lat = 37.4235; dm.lon = -122.0975;
+                    startInternalNav(dm);
+                }
+                else if ("sin-foco".equals(v)) { prefs.edit().putBoolean("route_focus", false).apply(); rebuild(); }
+                else if ("con-foco".equals(v)) { prefs.edit().putBoolean("route_focus", true).apply(); rebuild(); }
                 else if ("dividir-demo".equals(v)) {   // emulador: Ajustes como «navegador» y Chrome como app de video
                     Intent ns = getPackageManager().getLaunchIntentForPackage("com.android.settings");
                     if (ns != null && ns.getComponent() != null) prefs.edit().putString("nav_app", ns.getComponent().flattenToString()).putString("split_apps", "com.android.chrome\n").apply();

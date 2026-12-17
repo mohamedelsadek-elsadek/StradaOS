@@ -105,6 +105,7 @@ public class LiveMapView extends View {
     private float aBr, dBr = Float.NaN;
     private long aStart, aDur = 1, lastFixAt;
     private int zoom = 16;
+    private float speedKmh;   // última velocidad conocida (para el grosor del camino)
     private int netErrors;
 
     private final Paint tile = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -115,6 +116,13 @@ public class LiveMapView extends View {
     private final Paint corner = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint routeOut = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint routeIn = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Halo del camino: se dibuja debajo del velo para que el corredor quede iluminado. */
+    private final Paint routeGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // rango de teselas del cuadro actual, para volver a dibujar los nombres encima del velo
+    private boolean lblReady;
+    private int lblIz, lblN, lblTx0, lblTx1, lblTy0, lblTy1;
+    private double lblFx, lblFy;
+    private float lblCx, lblCy, lblTs;
     private final Paint routeBack = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint destPin = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path corners = new Path();
@@ -142,6 +150,9 @@ public class LiveMapView extends View {
         routeOut.setStrokeCap(Paint.Cap.ROUND);
         routeOut.setStrokeJoin(Paint.Join.ROUND);
         routeOut.setStrokeWidth(11 * s);
+        routeGlow.setStyle(Paint.Style.STROKE);
+        routeGlow.setStrokeCap(Paint.Cap.ROUND);
+        routeGlow.setStrokeJoin(Paint.Join.ROUND);
         routeIn.setStyle(Paint.Style.STROKE);
         routeIn.setStrokeCap(Paint.Cap.ROUND);
         routeIn.setStrokeJoin(Paint.Join.ROUND);
@@ -284,6 +295,7 @@ public class LiveMapView extends View {
     }
 
     public void setPosition(double la, double lo, float br, float speedKmh) {
+        this.speedKmh = speedKmh;
         long now = SystemClock.uptimeMillis();
         step(now);
         boolean snap = Double.isNaN(dLat) || now - lastFixAt > 5000
@@ -582,6 +594,8 @@ public class LiveMapView extends View {
                 c.rotate(-rotDeg, cx, cy);
             }
             boolean anyFile = false, centerRasterReady = false;
+            lblReady = true; lblIz = iz; lblN = n; lblFx = fx; lblFy = fy; lblCx = cx; lblCy = cy; lblTs = ts;
+            lblTx0 = tx0; lblTx1 = tx1; lblTy0 = ty0; lblTy1 = ty1;
             String trTpl = trafficTpl();
             int trPv = trTpl != null ? trafficEpochPv() : 0;
             for (int tx = tx0; tx <= tx1; tx++) {
@@ -801,6 +815,24 @@ public class LiveMapView extends View {
         return cy + (float) ((py - fy) * ts);
     }
 
+    /** Vuelve a dibujar los nombres de las calles encima del velo (las teselas ya están en memoria). */
+    private void drawLabelsOverVeil(Canvas c) {
+        if (!lblReady || LABELS[provider] == null) return;
+        OfflineMap fm = fileMap;
+        for (int tx = lblTx0; tx <= lblTx1; tx++) {
+            for (int ty = lblTy0; ty <= lblTy1; ty++) {
+                if (ty < 0 || ty >= lblN) continue;
+                int wx = ((tx % lblN) + lblN) % lblN;
+                if (fm != null && fm.coversFast(lblIz, wx, ty)) continue;   // el archivo no trae nombres
+                Bitmap l = get(lblIz, wx, ty, L_LABELS);
+                if (l == null) continue;
+                float left = lblCx + (float) ((tx - lblFx) * lblTs), top = lblCy + (float) ((ty - lblFy) * lblTs);
+                dst.set(Math.round(left), Math.round(top), Math.round(left + lblTs) + 1, Math.round(top + lblTs) + 1);
+                c.drawBitmap(l, null, dst, tile);
+            }
+        }
+    }
+
     private void drawRoute(Canvas c, double fx, double fy, float cx, float cy, float ts, int n, float carX, float carY) {
         java.util.List<Nav.Route> alts = Nav.altRoutes;
         if (alts != null && alts.size() > 1) {
@@ -862,8 +894,21 @@ public class LiveMapView extends View {
                 lastY = sy;
             }
         }
-        routeOut.setColor(Main.LIGHT ? 0x66000000 : 0xCC0D0E11);
-        routeIn.setColor(Main.RED);
+        // Elsadek Car: el camino que se sigue tiene que verse de un golpe. Halo, velo sobre el resto del mapa
+        // y nombres por encima del velo (si no, se queda sin calles ni referencias).
+        boolean focus = sp == null || sp.getBoolean("route_focus", true);
+        float rw = focus ? 12f + Math.min(8f, Math.max(0f, speedKmh) / 14f) : 6f;   // más grueso cuanto más rápido va
+        routeIn.setStrokeWidth(rw * s);
+        routeOut.setStrokeWidth((focus ? rw + 6f : 11f) * s);
+        if (focus) {
+            routeGlow.setStrokeWidth((rw + 44f) * s);
+            routeGlow.setColor(Main.LIGHT ? 0x4D22C08A : 0x5C23E39B);
+            c.drawPath(routePath, routeGlow);
+            c.drawColor(Main.LIGHT ? 0x8CF4F6FA : 0x99070A12);
+            drawLabelsOverVeil(c);
+        }
+        routeOut.setColor(Main.LIGHT ? 0xCC0B1220 : 0xE60A0D12);
+        routeIn.setColor(focus ? 0xFF19C37D : Main.RED);
         c.drawPath(routePath, routeOut);
         c.drawPath(routePath, routeIn);
 
