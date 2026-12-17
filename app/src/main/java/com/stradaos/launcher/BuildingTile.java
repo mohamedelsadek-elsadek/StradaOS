@@ -45,6 +45,9 @@ final class BuildingTile {
             else if ("housenumber".equals(name)) readNumbers(layer, numbers, texts);
         }
         attachNumbers(out, numbers, texts);
+        int with = 0;
+        for (int i = 0; i < out.size(); i++) if (out.get(i).number != null) with++;
+        android.util.Log.d("LiveBuildings", "tile buildings=" + out.size() + " numbers=" + texts.size() + " attached=" + with);
         return new BuildingTile(out.toArray(new Footprint[out.size()]));
     }
 
@@ -130,6 +133,7 @@ final class BuildingTile {
             for (int j = 0; j < buildings.size(); j++) {
                 Footprint b = buildings.get(j);
                 if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) continue;
+                if (!inside(b.rings[0], x, y)) continue;
                 float area = (b.maxX - b.minX) * (b.maxY - b.minY);
                 if (area < bestArea) { bestArea = area; best = b; }
             }
@@ -193,7 +197,7 @@ final class BuildingTile {
             if (k == ih && n > 0 && n <= 1000) h = (float) n;
             if (k == ib && n > 0 && n < 1000) base = (float) n;
         }
-        if (h <= base) return;
+        if (h < base) return;   // h=0: sin altura en los datos; se guarda plano (lleva su numero)
         ArrayList<float[]> rings = new ArrayList<float[]>();
         float[] tmp = new float[1024];
         int x = 0, y = 0, len = 0, total = 0;
@@ -230,6 +234,16 @@ final class BuildingTile {
                 from = end;
             }
         }
+    }
+
+    /** Punto dentro del anillo exterior (ray casting). */
+    private static boolean inside(float[] ring, float x, float y) {
+        boolean in = false;
+        for (int i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+            float xi = ring[i], yi = ring[i + 1], xj = ring[j], yj = ring[j + 1];
+            if (((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) in = !in;
+        }
+        return in;
     }
 
     private static boolean clockwise(float[] ring) {

@@ -50,6 +50,7 @@ final class LiveBuildings {
     private final float dens;
     private boolean showNumbers;
     private int labelsDrawn;
+    private long lastDiag;
     private final Path roofs = new Path(), wallNear = new Path(), wallSide = new Path();
     private final float[] points = new float[4];
     private final float[] transformed = new float[4];
@@ -108,6 +109,16 @@ final class LiveBuildings {
         canvas.clipRect(0, 0, w, h);
         for (int i = 0; i < visibleCount; i++) drawBuilding(canvas, visible[i], light);
         canvas.restore();
+        long nowMs = SystemClock.elapsedRealtime();
+        if (nowMs - lastDiag > 4000) {
+            lastDiag = nowMs;
+            int withNum = 0;
+            for (int i = 0; i < visibleCount; i++) if (visible[i].b.number != null) withNum++;
+            android.util.Log.d("LiveBuildings", "draw visible=" + visibleCount + " withNum=" + withNum
+                + " labels=" + labelsDrawn + " showNumbers=" + showNumbers
+                + " zoomCalc=" + (Math.log(Math.max(1f, tileSize * groundN / 256f)) / Math.log(2))
+                + " tilt=" + pitch + " unitM=" + unitM);
+        }
         return true;
     }
 
@@ -126,9 +137,13 @@ final class LiveBuildings {
             float d = 1 + pY * ry;
             if (d <= 0.3f) continue;
             float sx = ccx + rx / d, sy = ccy + cs * ry / d;
-            if (sx < -w * .24f || sx > w * 1.24f || sy < h * .10f || sy > h * 1.22f) continue;
             float ext = Math.max(building.maxX - building.minX, building.maxY - building.minY) * sz / d;
-            if (ext < 5f || building.height * unitM * sn / d < 1.45f) continue;
+            // El recorte se mide por el tamano del edificio: uno grande puede tapar la pantalla con el centro fuera.
+            float margin = ext + 32f;
+            if (sx < -margin || sx > w + margin || sy < h * .10f - margin || sy > h * 1.22f + margin) continue;
+            if (ext < 5f) continue;
+            // Con los números activos también entran los edificios bajos: se dibujan planos y su portal se ve igual.
+            if (building.height * unitM * sn / d < 1.45f && !(showNumbers && ext >= 20f)) continue;
             if (visibleCount == LIMIT) break;
             DrawItem item = visible[visibleCount++];
             item.b = building; item.ox = ox; item.oy = oy; item.sz = sz; item.depth = ry;
@@ -152,7 +167,13 @@ final class LiveBuildings {
     private void drawBuilding(Canvas c, DrawItem d, boolean light) {
         float cap = Math.min(w, h) * 0.17f;
         float top = Math.min(cap, d.b.height * unitM), base = Math.min(cap, d.b.base * unitM);
-        if (top - base < 0.65f) return;
+        boolean flat = top - base < 0.65f;
+        if (flat) {
+            // Edificio bajo: sin paredes, pero el tejado (y su número) sí se ve.
+            float ext0 = Math.max(d.b.maxX - d.b.minX, d.b.maxY - d.b.minY) * d.sz;
+            if (!showNumbers || ext0 < 20f) return;
+            top = base;
+        }
         // Validate all corners before emitting walls; never join points clipped by the camera plane.
         for (float[] ring : d.b.rings) for (int i = 0; i < ring.length; i += 2) {
             float x = d.ox + ring[i] * d.sz, y = d.oy + ring[i + 1] * d.sz;
