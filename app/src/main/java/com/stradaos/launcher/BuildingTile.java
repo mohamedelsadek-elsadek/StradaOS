@@ -7,7 +7,8 @@ import java.util.Arrays;
 /** Bounded reader for the building polygon layer of a Mapbox vector tile (MVT v2). */
 final class BuildingTile {
     static final int MAX_BYTES = 4 * 1024 * 1024;
-    static final int MAX_BUILDINGS = 900;
+    static final int MAX_BUILDINGS = 1800;
+    static final int MAX_NUMBERS = 700;
     static final BuildingTile EMPTY = new BuildingTile(new Footprint[0]);
     final Footprint[] buildings;
     BuildingTile(Footprint[] buildings) { this.buildings = buildings; }
@@ -15,6 +16,8 @@ final class BuildingTile {
     static final class Footprint {
         final float[][] rings; // normalized x/y pairs, in tile coordinates (y increases toward south)
         final float height, base, minX, minY, maxX, maxY, centerX, centerY;
+        /** House number of the address point inside this footprint, or null. */
+        String number;
         Footprint(float[][] rings, float height, float base) {
             this.rings = rings; this.height = height; this.base = base;
             float x0 = Float.MAX_VALUE, y0 = x0, x1 = -x0, y1 = -x0;
@@ -30,25 +33,111 @@ final class BuildingTile {
     static BuildingTile decode(byte[] data) throws IOException {
         if (data.length > MAX_BYTES) throw new IOException("Oversize MVT");
         Proto t = new Proto(data, 0, data.length);
+        ArrayList<Footprint> out = new ArrayList<Footprint>();
+        ArrayList<float[]> numbers = new ArrayList<float[]>();   // x, y pairs of address points
+        ArrayList<String> texts = new ArrayList<String>();
         while (t.more()) {
             int tag = t.tag();
             if (tag != 26) { t.skip(tag); continue; }
             Proto layer = t.message();
-            if (isBuilding(layer.copy())) return readLayer(layer);
+            String name = layerName(layer.copy());
+            if ("building".equals(name)) readLayer(layer, out);
+            else if ("housenumber".equals(name)) readNumbers(layer, numbers, texts);
         }
-        return EMPTY;
+        attachNumbers(out, numbers, texts);
+        return new BuildingTile(out.toArray(new Footprint[out.size()]));
     }
 
-    private static boolean isBuilding(Proto layer) throws IOException {
+    private static String layerName(Proto layer) throws IOException {
         while (layer.more()) {
             int tag = layer.tag();
-            if (tag == 10) return "building".equals(layer.message().string());
+            if (tag == 10) return layer.message().string();
             layer.skip(tag);
         }
-        return false;
+        return null;
     }
 
-    private static BuildingTile readLayer(Proto p) throws IOException {
+    /** Address points: each one sits inside the footprint it belongs to. */
+    private static void readNumbers(Proto p, ArrayList<float[]> points, ArrayList<String> texts) throws IOException {
+        ArrayList<Proto> features = new ArrayList<Proto>();
+        ArrayList<String> keys = new ArrayList<String>();
+        ArrayList<String> values = new ArrayList<String>();
+        int extent = 4096;
+        while (p.more()) {
+            int tag = p.tag();
+            if (tag == 18) { Proto f = p.message(); if (features.size() < MAX_NUMBERS) features.add(f); }
+            else if (tag == 26) keys.add(p.message().string());
+            else if (tag == 34) values.add(readText(p.message()));
+            else if (tag == 40) extent = p.integer();
+            else p.skip(tag);
+            if (keys.size() > 256 || values.size() > 10000) throw new IOException("Oversize MVT dictionary");
+        }
+        if (extent < 64 || extent > 16384) throw new IOException("Invalid MVT extent");
+        int ik = keys.indexOf("housenumber");
+        if (ik < 0) return;
+        for (Proto f : features) {
+            Proto tags = null, geom = null;
+            int type = 0;
+            while (f.more()) {
+                int t = f.tag();
+                if (t == 18) tags = f.message();
+                else if (t == 24) type = f.integer();
+                else if (t == 34) geom = f.message();
+                else f.skip(t);
+            }
+            if (type != 1 || tags == null || geom == null) continue;
+            String text = null;
+            while (tags.more()) {
+                int k = tags.integer(), v = tags.integer();
+                if (k == ik && v < values.size()) { text = values.get(v); break; }
+            }
+            if (text == null || text.length() == 0 || text.length() > 8) continue;
+            int x = 0, y = 0;
+            boolean any = false;
+            while (geom.more()) {
+                int command = geom.integer(), code = command & 7, cnt = command >>> 3;
+                if (code != 1 || cnt < 1 || cnt > 4096) return;
+                for (int i = 0; i < cnt; i++) {
+                    x += geom.delta(); y += geom.delta();
+                    if (Math.abs((long) x) > extent * 4L || Math.abs((long) y) > extent * 4L) continue;
+                    points.add(new float[]{x / (float) extent, y / (float) extent});
+                    texts.add(text);
+                    any = true;
+                    if (points.size() >= MAX_NUMBERS) break;
+                }
+                if (points.size() >= MAX_NUMBERS) break;
+            }
+            if (!any) continue;
+        }
+    }
+
+    private static String readText(Proto p) throws IOException {
+        while (p.more()) {
+            int tag = p.tag();
+            if (tag == 10) return p.message().string();   // Value.string_value
+            p.skip(tag);
+        }
+        return null;
+    }
+
+    /** Puts each address number on the smallest footprint that contains its point. */
+    private static void attachNumbers(ArrayList<Footprint> buildings, ArrayList<float[]> points, ArrayList<String> texts) {
+        if (buildings.isEmpty() || points.isEmpty()) return;
+        for (int i = 0; i < points.size(); i++) {
+            float x = points.get(i)[0], y = points.get(i)[1];
+            Footprint best = null;
+            float bestArea = Float.MAX_VALUE;
+            for (int j = 0; j < buildings.size(); j++) {
+                Footprint b = buildings.get(j);
+                if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) continue;
+                float area = (b.maxX - b.minX) * (b.maxY - b.minY);
+                if (area < bestArea) { bestArea = area; best = b; }
+            }
+            if (best != null && best.number == null) best.number = texts.get(i);
+        }
+    }
+
+    private static BuildingTile readLayer(Proto p, ArrayList<Footprint> out) throws IOException {
         ArrayList<Proto> features = new ArrayList<Proto>();
         ArrayList<String> keys = new ArrayList<String>();
         ArrayList<Double> values = new ArrayList<Double>();
@@ -64,12 +153,11 @@ final class BuildingTile {
         }
         if (extent < 64 || extent > 16384) throw new IOException("Invalid MVT extent");
         int ih = keys.indexOf("render_height"), ib = keys.indexOf("render_min_height"), ix = keys.indexOf("hide_3d");
-        ArrayList<Footprint> out = new ArrayList<Footprint>();
         for (Proto f : features) {
             readFeature(f, extent, ih, ib, ix, values, out);
             if (out.size() >= MAX_BUILDINGS) break;
         }
-        return new BuildingTile(out.toArray(new Footprint[out.size()]));
+        return EMPTY;
     }
 
     private static double readValue(Proto p) throws IOException {
@@ -109,6 +197,7 @@ final class BuildingTile {
         ArrayList<float[]> rings = new ArrayList<float[]>();
         float[] tmp = new float[1024];
         int x = 0, y = 0, len = 0, total = 0;
+        final int maxPoints = 40000;
         while (geom.more()) {
             int command = geom.integer(), code = command & 7, cnt = command >>> 3;
             if (cnt < 1 || cnt > 4096) return;
@@ -117,7 +206,12 @@ final class BuildingTile {
                 len = 0;
             } else if ((code == 1 && cnt == 1 && len == 0) || (code == 2 && len > 0)) {
                 for (int i = 0; i < cnt; i++) {
-                    if (len + 2 > tmp.length || ++total > 1200) return;
+                    if (len + 2 > tmp.length) {
+                        float[] bigger = new float[tmp.length * 2];
+                        System.arraycopy(tmp, 0, bigger, 0, len);
+                        tmp = bigger;
+                    }
+                    if (++total > maxPoints) return;
                     x += geom.delta(); y += geom.delta();
                     if (Math.abs((long) x) > extent * 4L || Math.abs((long) y) > extent * 4L) return;
                     tmp[len++] = x / (float) extent; tmp[len++] = y / (float) extent;

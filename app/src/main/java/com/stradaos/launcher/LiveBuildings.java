@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Typeface;
 import android.os.SystemClock;
 import android.util.LruCache;
 import android.view.View;
@@ -45,6 +46,10 @@ final class LiveBuildings {
     private final View target;
     private final File directory;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint label = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final float dens;
+    private boolean showNumbers;
+    private int labelsDrawn;
     private final Path roofs = new Path(), wallNear = new Path(), wallSide = new Path();
     private final float[] points = new float[4];
     private final float[] transformed = new float[4];
@@ -55,6 +60,9 @@ final class LiveBuildings {
     LiveBuildings(Context c, View target) {
         this.target = target;
         directory = new File(c.getCacheDir(), "live_buildings_v1");
+        dens = c.getResources().getDisplayMetrics().density;
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        label.setTextAlign(Paint.Align.CENTER);
         for (int i = 0; i < visible.length; i++) visible[i] = new DrawItem();
         roofs.setFillType(Path.FillType.EVEN_ODD);
     }
@@ -63,6 +71,9 @@ final class LiveBuildings {
     boolean draw(Canvas canvas, float width, float height, double lat, double fx, double fy, float cx, float cy,
                  float tileSize, int groundN, float angle, float pitch, float perspectiveY, boolean light, boolean fetch) {
         this.w = width; this.h = height; ccx = cx; ccy = cy;
+        // Los números de portal sólo se dibujan de cerca: a partir de zoom 16.4 y sin llenar la pantalla.
+        showNumbers = Math.log(Math.max(1f, tileSize * groundN / 256f)) / Math.log(2) >= 16.2f;
+        labelsDrawn = 0;
         double a = Math.toRadians(pitch);
         sn = (float) Math.sin(a); cs = (float) Math.cos(a);
         double r = Math.toRadians(-angle);
@@ -185,6 +196,25 @@ final class LiveBuildings {
         paint.setStrokeWidth(1);
         paint.setColor(light ? 0xDDF8FCFF : 0xDDAECEF1);
         c.drawPath(roofs, paint);
+        if (showNumbers && d.b.number != null && labelsDrawn < 24) drawNumber(c, d, top);
+    }
+
+    /** Número de portal encima del tejado, sólo en edificios que ya se ven grandes en pantalla. */
+    private void drawNumber(Canvas c, DrawItem d, float top) {
+        float ext = Math.max(d.b.maxX - d.b.minX, d.b.maxY - d.b.minY) * d.sz;
+        if (ext < 22f) return;
+        if (!point(d.ox + d.b.centerX * d.sz, d.oy + d.b.centerY * d.sz, top, transformed, 0)) return;
+        labelsDrawn++;
+        float size = Math.max(8f * dens, Math.min(14f * dens, ext * 0.30f));
+        label.setTextSize(size);
+        float ty = transformed[1] + size * 0.36f;
+        label.setStyle(Paint.Style.STROKE);
+        label.setStrokeWidth(2.6f * dens);
+        label.setColor(0xC4000000);
+        c.drawText(d.b.number, transformed[0], ty, label);
+        label.setStyle(Paint.Style.FILL);
+        label.setColor(0xFFFFFFFF);
+        c.drawText(d.b.number, transformed[0], ty, label);
     }
 
     private BuildingTile get(final int x, final int y, final boolean fetch) {
