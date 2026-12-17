@@ -779,6 +779,21 @@ public class Main extends Activity {
                         .putFloat("oil_interval_km", 5000f).putFloat("oil_last_km", base - since).remove("oil_warn_km").apply();
                     rebuild();
                 }
+                else if ("odo".equals(v)) { prefs.edit().putString("car_slot", "odo").putInt("odo_view", 1).apply(); rebuild(); }
+                else if (v.startsWith("park-demo")) {   // pruebas: tres lugares de aparcamiento guardados cerca
+                    try {
+                        double la = lastFixLoc != null ? lastFixLoc.getLatitude() : 30.5877;
+                        double lo = lastFixLoc != null ? lastFixLoc.getLongitude() : 31.5020;
+                        long now = System.currentTimeMillis();
+                        org.json.JSONArray arr = new org.json.JSONArray();
+                        arr.put(new org.json.JSONObject().put("n", "بيت ماما").put("a", la + 0.0042).put("o", lo - 0.0031).put("t", now - 40L * 60000L));
+                        arr.put(new org.json.JSONObject().put("n", "الشغل").put("a", la - 0.0120).put("o", lo + 0.0085).put("t", now - 26L * 3600000L));
+                        arr.put(new org.json.JSONObject().put("n", "الجامعة").put("a", la + 0.0210).put("o", lo + 0.0170).put("t", now - 3L * 24 * 3600000L));
+                        prefs.edit().putString("park_saved", arr.toString()).apply();
+                        parkOpenPanel();
+                    } catch (Throwable ignored) { }
+                }
+
                 else if ("ruta-fake".equals(v)) {   // pruebas: camino recto sobre Charleston Rd para ver el estilo
                     Nav.Route rr = new Nav.Route();
                     int N = 40;
@@ -2719,13 +2734,25 @@ public class Main extends Activity {
     }
 
     private void askInterval(final Runnable next) {
-        float def = prefs.contains("oil_interval_km") ? toUnit(prefs.getFloat("oil_interval_km", 5000)) : (useMph() ? 3000 : 5000);
-        askNumber(I18n.t("¿Cada cuántos " + unit() + " cambias el aceite?"), def, new NumCb() { public void on(float v) {
-            if (v < 100) { toast("Escribe un número válido"); return; }
-            prefs.edit().putFloat("oil_interval_km", fromUnit(v)).putFloat("oil_snooze_km", 0).apply();
-            updateOilBadge();
-            if (next != null) next.run(); else if (settingsView != null) showSettings(settingsCat);
-        }});
+        final String[] opts = {"3,000", "5,000", "7,000", "10,000"};
+        new TB(this, dlg())
+            .setTitle(I18n.t("Cambiar cada cuánto se hace"))
+            .setItems(opts, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                prefs.edit().putFloat("oil_interval_km", Float.parseFloat(opts[w].replace(",", ""))).putFloat("oil_snooze_km", 0).apply();
+                updateOilBadge();
+                if (next != null) next.run(); else if (settingsView != null) showSettings(settingsCat);
+            }})
+            .setNeutralButton("رقم آخر", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                float def = prefs.contains("oil_interval_km") ? toUnit(prefs.getFloat("oil_interval_km", 5000)) : (useMph() ? 3000 : 5000);
+                askNumber(I18n.t("¿Cada cuántos " + unit() + " cambias el aceite?"), def, new NumCb() { public void on(float v) {
+                    if (v < 100) { toast("Escribe un número válido"); return; }
+                    prefs.edit().putFloat("oil_interval_km", fromUnit(v)).putFloat("oil_snooze_km", 0).apply();
+                    updateOilBadge();
+                    if (next != null) next.run(); else if (settingsView != null) showSettings(settingsCat);
+                }});
+            }})
+            .setNegativeButton(I18n.t("Cancelar"), null)
+            .show();
     }
 
     /** «Ya lo hice»: confirma el kilometraje real y reinicia el conteo. */
@@ -2767,6 +2794,11 @@ public class Main extends Activity {
         float warnAt = prefs.getFloat("oil_last_km", 0) + oilWarnKm();
         if (now < Math.min(oilNextKm(), warnAt) || now < prefs.getFloat("oil_snooze_km", 0)) return false;
         boolean early = now < oilNextKm();
+        if (!early) {   // ya toca: se recuerda una vez al día hasta que diga que lo cambió
+            String today = Extras.day(System.currentTimeMillis());
+            if (today.equals(prefs.getString("oil_alert_day", ""))) return false;
+            prefs.edit().putString("oil_alert_day", today).apply();
+        }
         oilDlg = new TB(this, dlg())
             .setTitle(early ? "Se acerca el cambio de aceite" : "Es hora del cambio de aceite")
             .setMessage((early ? I18n.f("Faltan unos %s para el cambio de aceite.", fmtDist(oilNextKm() - now))
@@ -2774,7 +2806,7 @@ public class Main extends Activity {
                 + "\n\n" + I18n.t("¿Ya lo hiciste?"))
             .setPositiveButton("Ya lo hice", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { oilDone(); } })
             .setNegativeButton("Aún no", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
-                prefs.edit().putFloat("oil_snooze_km", odoKm() + (useMph() ? 60 / 0.621371f : 100)).apply();
+                if (early) prefs.edit().putFloat("oil_snooze_km", odoKm() + (useMph() ? 60 / 0.621371f : 100)).apply();
             }})
             .setOnCancelListener(new DialogInterface.OnCancelListener() { public void onCancel(DialogInterface d) { oilLater = true; } })
             .show();
@@ -3769,6 +3801,19 @@ public class Main extends Activity {
             m3.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
                 if (!openGlMap()) toast("الخريطة 3D مش متاحة");
             } });
+        }
+        if (extrasOn()) {   // «P»: أماكن الركن المحفوظة
+            LinearLayout pk = new LinearLayout(this);
+            pk.setGravity(Gravity.CENTER_VERTICAL);
+            pk.setBackground(round((CARD & 0x00FFFFFF) | 0xE0000000, 12));
+            pk.setPadding((int) (11 * s), (int) (5 * s), (int) (11 * s), (int) (5 * s));
+            TextView pt = tv("P", 17, RED, true);
+            pk.addView(pt);
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(-2, -2);
+            plp.leftMargin = (int) (8 * s);
+            topRow.addView(pk, plp);
+            pk.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { parkOpenPanel(); } });
+            pk.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { parkSaveHere(); return true; } });
         }
         if (extrasOn()) {   // video dentro de esta tarjeta
             FrameLayout vb = new FrameLayout(this);
@@ -5558,6 +5603,109 @@ public class Main extends Activity {
     // ── Elsadek Car: «أماكني» زي البيت والشغل (بيت ماما، المزارع…) ──
     // my_places = [{k: مفتاح الحفظ nav_p_…, n: الاسم}]؛ المكان نفسه محفوظ زي البيت بـ Nav.setSavedPlace(k)
 
+    // ── Elsadek Car: «أماكن الركن» — زر P في كارت الخريطة ──
+    // park_saved = [{n: الاسم, a: lat, o: lon, t: وقت الحفظ بالمللي}]، الأحدث الأول، بحد أقصى 20
+
+    private org.json.JSONArray parkSaved() {
+        try { return new org.json.JSONArray(prefs.getString("park_saved", "[]")); } catch (Throwable e) { return new org.json.JSONArray(); }
+    }
+
+    private String parkAgo(long ms) {
+        long min = Math.max(0, System.currentTimeMillis() - ms) / 60000L;
+        if (min < 60) return "من " + Math.max(1, min) + " دقيقة";
+        long hrs = min / 60;
+        if (hrs < 24) return "من " + hrs + " ساعة";
+        long days = hrs / 24;
+        if (days == 1) return "من إمبارح";
+        if (days < 30) return "من " + days + " يوم";
+        return "من " + (days / 30) + " شهر";
+    }
+
+    /** المسافة من مكان الركن للمكان اللي إحنا فيه دلوقتي (فاضي لو مفيش GPS). */
+    private String parkDist(double lat, double lon) {
+        if (lastFixLoc == null) return "";
+        float[] d = new float[1];
+        Location.distanceBetween(lat, lon, lastFixLoc.getLatitude(), lastFixLoc.getLongitude(), d);
+        return d[0] < 1000 ? Math.round(d[0]) + " م" : String.format(java.util.Locale.US, "%.1f كم", d[0] / 1000f);
+    }
+
+    private void parkSaveHere() {
+        final Location l = lastFixLoc;
+        if (l == null) { toast("مفيش GPS دلوقتي، استنى ثانية وجرب تاني"); return; }
+        final String[] pre = new String[]{"البيت", "الشغل", "الجامعة", "اسم تاني"};
+        new TB(this, dlg()).raw().setTitle("اسم مكان الركن")
+            .setItems(pre, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                if (w == 3) askText("اسم مكان الركن", "", new TextCb() { public void on(String v) { parkSave(l, v); } });
+                else parkSave(l, pre[w]);
+            }}).setNegativeButton("إلغاء", null).show();
+    }
+
+    private void parkSave(Location l, String name) {
+        name = name == null ? "" : name.trim();
+        if (name.length() == 0) return;
+        try {
+            org.json.JSONArray old = parkSaved(), out = new org.json.JSONArray();
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("n", name); o.put("a", l.getLatitude()); o.put("o", l.getLongitude()); o.put("t", System.currentTimeMillis());
+            out.put(o);
+            for (int i = 0; i < old.length() && out.length() < 20; i++) out.put(old.opt(i));
+            prefs.edit().putString("park_saved", out.toString()).apply();
+            toast("اتحفظ مكان الركن: " + name);
+            parkOpenPanel();
+        } catch (Throwable ignored) { }
+    }
+
+    private void parkDelete(int idx) {
+        try {
+            org.json.JSONArray old = parkSaved(), out = new org.json.JSONArray();
+            for (int i = 0; i < old.length(); i++) if (i != idx) out.put(old.opt(i));
+            prefs.edit().putString("park_saved", out.toString()).apply();
+            parkOpenPanel();
+        } catch (Throwable ignored) { }
+    }
+
+    private void parkGo(org.json.JSONObject o) {
+        Nav.Place p = new Nav.Place();
+        p.lat = o.optDouble("a"); p.lon = o.optDouble("o");
+        p.name = o.optString("n");
+        p.sub = String.format(java.util.Locale.US, "%.5f, %.5f", p.lat, p.lon);
+        startInternalNav(p);
+    }
+
+    /** نافذة أماكن الركن: قائمة بالأسماء + الوقت + المسافة، ودوسة واحدة = مشوار ليها. */
+    private void parkOpenPanel() {
+        final org.json.JSONArray a = parkSaved();
+        int n = a.length();
+        String[] items = new String[n + 1];
+        for (int i = 0; i < n; i++) {
+            org.json.JSONObject o = a.optJSONObject(i);
+            String dist = parkDist(o.optDouble("a"), o.optDouble("o"));
+            items[i] = "P  " + o.optString("n") + "   ·   " + parkAgo(o.optLong("t")) + (dist.length() > 0 ? "   ·   " + dist : "");
+        }
+        items[n] = n == 0 ? "لسه مفيش أماكن محفوظة" : "🗑  امسح مكان محفوظ…";
+        new TB(this, dlg()).raw().setTitle("أماكن الركن")
+            .setItems(items, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                if (w < a.length()) { parkGo(a.optJSONObject(w)); return; }
+                if (a.length() == 0) { parkSaveHere(); return; }
+                parkAskDelete();
+            }})
+            .setPositiveButton("＋ احفظ مكان الركن الحالي", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { parkSaveHere(); } })
+            .setNegativeButton("إغلاق", null).show();
+    }
+
+    private void parkAskDelete() {
+        final org.json.JSONArray a = parkSaved();
+        String[] names = new String[a.length()];
+        for (int i = 0; i < a.length(); i++) names[i] = a.optJSONObject(i).optString("n");
+        new TB(this, dlg()).raw().setTitle("امسح أنهي مكان؟")
+            .setItems(names, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, final int w) {
+                new TB(Main.this, dlg()).raw().setTitle("امسح «" + a.optJSONObject(w).optString("n") + "»؟")
+                    .setPositiveButton("امسح", new DialogInterface.OnClickListener() { public void onClick(DialogInterface dd, int x) { parkDelete(w); } })
+                    .setNegativeButton("إلغاء", null).show();
+            }})
+            .setNegativeButton("إلغاء", null).show();
+    }
+
     private org.json.JSONArray myPlaces() {
         try { return new org.json.JSONArray(prefs.getString("my_places", "[]")); } catch (Throwable e) { return new org.json.JSONArray(); }
     }
@@ -6559,7 +6707,7 @@ public class Main extends Activity {
     private TextView prayerTv, tripTv;
 
     // ───────────────────────── العداد مكان صورة العربية (Elsadek Car) ─────────────────────────
-    private TextView odoBigTv, odoUnitTv, odoSubTv, odoTitleTv;
+    private TextView odoBigTv, odoUnitTv, odoSubTv, odoTitleTv, oilTripTv;
     private View odoBar, odoBarBg;
     private final TextView[] odoTabs = new TextView[2];
 
@@ -6611,6 +6759,13 @@ public class Main extends Activity {
         odoSubTv = tv("", 11, SOFT, false);
         odoSubTv.setGravity(Gravity.CENTER);
         place(p, odoSubTv, 0, hh - 22, w, 17);
+        // Elsadek Car: recordatorio de aceite también en la pestaña del viaje (una pastilla pequeña arriba a la derecha)
+        oilTripTv = tv("", 9, 0xFF7BE3A8, true);
+        oilTripTv.setGravity(Gravity.CENTER);
+        oilTripTv.setBackground(round(0x33FFFFFF, 9 * s));
+        oilTripTv.setSingleLine(true);
+        place(p, oilTripTv, w - 66, 3, 62, 18);
+        oilTripTv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { oilMenu(); } });
         p.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
             prefs.edit().putInt("odo_view", (prefs.getInt("odo_view", 0) + 1) % 2).apply(); updateOdoPanel(); } });
         p.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
@@ -6643,6 +6798,16 @@ public class Main extends Activity {
             odoTabs[i].setBackground(i == v ? round(RED, 10) : null);
         }
         String unit = useMph() ? "ميل" : "كم";
+        if (oilTripTv != null) {
+            boolean showOil = v == 1 && oilOn() && prefs.contains("odo_base_km");
+            oilTripTv.setVisibility(showOil ? View.VISIBLE : View.GONE);
+            if (showOil) {
+                float every = Math.max(1, prefs.getFloat("oil_interval_km", 5000)), left = oilNextKm() - odoKm();
+                boolean due = Math.round(toUnit(left)) <= 0;
+                oilTripTv.setText(due ? "الزيت: غيّره" : "الزيت " + I18n.integer(Math.round(toUnit(left))));
+                oilTripTv.setTextColor(due ? 0xFFFF6B6B : left <= every - oilWarnKm() ? 0xFFFFC857 : 0xFF7BE3A8);
+            }
+        }
         java.text.NumberFormat nf = java.text.NumberFormat.getIntegerInstance(java.util.Locale.US);
         odoBar.setVisibility(View.GONE); odoBarBg.setVisibility(View.GONE);
         if (v == 0) {
@@ -6651,8 +6816,7 @@ public class Main extends Activity {
             odoBigTv.setText(nf.format(Math.round(toUnit(odoKm())))); odoUnitTv.setText(unit);
             odoSubTv.setText("تقديري: آخر قراية + المسافة بالـ GPS");
         } else if (v == 1) {
-            float km = Extras.tripKm(prefs);
-            long st0 = Extras.tripStartMs(prefs);
+            float km = Extras.tripKm(prefs);            long st0 = Extras.tripStartMs(prefs);
             odoTitleTv.setText(st0 == 0 ? "مفيش رحلة دلوقتي" : "الرحلة الحالية");
             odoBigTv.setText(String.format(java.util.Locale.US, "%.2f", toUnit(km))); odoUnitTv.setText(unit);
             float lk = prefs.getFloat("last_trip_m", 0) / 1000f;
