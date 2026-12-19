@@ -17,7 +17,8 @@ final class BuildingTile {
     static final class Street {
         final float[] xy;
         final int oneway;
-        Street(float[] xy, int oneway) { this.xy = xy; this.oneway = oneway; }
+        final String name;
+        Street(float[] xy, int oneway, String name) { this.xy = xy; this.oneway = oneway; this.name = name; }
     }
 
     final Street[] streets;
@@ -146,6 +147,7 @@ final class BuildingTile {
         }
         if (extent < 64 || extent > 16384) throw new IOException("Invalid MVT extent");
         int io = keys.indexOf("oneway"), ic = keys.indexOf("class");
+        int iName = keys.indexOf("name"), iRef = keys.indexOf("ref");
         for (Proto f : features) {
             Proto tags = null, geom = null;
             int type = 0;
@@ -158,7 +160,7 @@ final class BuildingTile {
             }
             if (type != 2 || geom == null || tags == null) continue;
             int oneway = 0;
-            String cls = null;
+            String cls = null, nm = null;
             while (tags.more()) {
                 int k = tags.integer(), v = tags.integer();
                 if (v >= nums.size()) continue;
@@ -166,6 +168,7 @@ final class BuildingTile {
                     double d = nums.get(v);
                     if (d == 1) oneway = 1; else if (d == -1) oneway = -1;
                 } else if (k == ic) cls = strs.get(v);
+                else if (k == iName || k == iRef) { String t2 = strs.get(v); if (t2 != null && t2.length() > 0) nm = t2; }
             }
             if (oneway == 0) continue;          // sin dato de sentido: se queda con su color normal
             if (!isRoad(cls)) continue;         // aceras, rampas de garaje y vías de tren no se pintan
@@ -175,7 +178,7 @@ final class BuildingTile {
                 int command = geom.integer(), code = command & 7, cnt = command >>> 3;
                 if (cnt < 1 || cnt > 4096) break;
                 if (code == 1) {
-                    if (len >= 4) out.add(new Street(Arrays.copyOf(tmp, len), oneway));
+                    if (len >= 4) out.add(new Street(Arrays.copyOf(tmp, len), oneway, nm));
                     len = 0;
                 } else if (code != 2) break;
                 for (int i = 0; i < cnt; i++) {
@@ -189,7 +192,7 @@ final class BuildingTile {
                     tmp[len++] = x / (float) extent; tmp[len++] = y / (float) extent;
                 }
             }
-            if (len >= 4) out.add(new Street(Arrays.copyOf(tmp, len), oneway));
+            if (len >= 4) out.add(new Street(Arrays.copyOf(tmp, len), oneway, nm));
             if (out.size() >= 3000) return;
         }
         android.util.Log.d("LiveBuildings", "streets=" + out.size() + " feats=" + features.size() + " io=" + io);

@@ -801,8 +801,8 @@ public class Main extends Activity {
                     rr.cumDistM = new double[N];
                     rr.segMaxSpeedKmh = new short[N - 1];
                     for (int i = 0; i < N; i++) {
-                        rr.pts[i * 2] = 37.4225;
-                        rr.pts[i * 2 + 1] = -122.0880 + i * (0.0100 / (N - 1));
+                        rr.pts[i * 2] = 37.7897;
+                        rr.pts[i * 2 + 1] = -122.4035 + i * (0.0100 / (N - 1));
                         rr.cumDistM[i] = i * (880.0 / (N - 1));
                         if (i < N - 1) rr.segMaxSpeedKmh[i] = 60;
                     }
@@ -810,7 +810,7 @@ public class Main extends Activity {
                     Nav.Step s1 = new Nav.Step();
                     s1.lat = rr.pts[18 * 2]; s1.lon = rr.pts[18 * 2 + 1];
                     s1.distM = 400; s1.durS = 40; s1.icon = 6;
-                    s1.street = "Charleston Rd"; s1.instruction = "انحرف يسارًا";
+                    s1.street = "Bush St"; s1.instruction = "انحرف يسارًا";
                     Nav.Step s2 = new Nav.Step();
                     s2.lat = rr.pts[(N - 1) * 2]; s2.lon = rr.pts[(N - 1) * 2 + 1];
                     s2.distM = 480; s2.durS = 50; s2.icon = 9;

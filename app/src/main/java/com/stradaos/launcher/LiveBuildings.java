@@ -53,7 +53,12 @@ final class LiveBuildings {
     private long lastDiag;
     /** Rumbo del camino en grados (0 = norte); lo pone la vista en cada cuadro. */
     static volatile float routeBearing = Float.NaN;
-    private final Path streetsSame = new Path(), streetsOpp = new Path();
+    /** Calles agrupadas por nombre: se pintan enteras, no por trozos sueltos. */
+    private static final class StreetGroup {
+        final Path line = new Path();
+        float sameLen, oppLen, totalLen;
+    }
+    private final java.util.HashMap<String, StreetGroup> streetGroups = new java.util.HashMap<String, StreetGroup>();
     private boolean hasStreets;
     private int dbgStreetFeats, dbgSame, dbgOpp;
     private final Path roofs = new Path(), wallNear = new Path(), wallSide = new Path();
@@ -80,7 +85,7 @@ final class LiveBuildings {
         // Los números de portal sólo se dibujan de cerca: a partir de zoom 16.4 y sin llenar la pantalla.
         showNumbers = Math.log(Math.max(1f, tileSize * groundN / 256f)) / Math.log(2) >= 16.2f;
         labelsDrawn = 0;
-        streetsSame.rewind(); streetsOpp.rewind(); hasStreets = false;
+        streetGroups.clear(); hasStreets = false;
         dbgStreetFeats = 0; dbgSame = 0; dbgOpp = 0;
         double a = Math.toRadians(pitch);
         sn = (float) Math.sin(a); cs = (float) Math.cos(a);
@@ -131,38 +136,46 @@ final class LiveBuildings {
         return true;
     }
 
-    /** Calles de un solo sentido del teselado, en coordenadas de pantalla, separadas por sentido. */
+    /**
+     * Calles de un solo sentido: se agrupan por nombre y se pintan enteras. Cada trozo con sentido
+     * declarado vota a favor o en contra del rumbo del camino; el grupo entero toma el color ganador.
+     */
     private void collectStreets(BuildingTile tile, float ox, float oy, float sz) {
         dbgStreetFeats += tile.streets.length;
         if (tile.streets.length == 0 || Float.isNaN(routeBearing)) return;
-        int added = 0;
+        float maxM = 170f;
         for (BuildingTile.Street st : tile.streets) {
-            for (int i = 2; i < st.xy.length; i += 2) {
-                if (added >= 1500) { hasStreets = true; return; }
-                float ax = ox + st.xy[i - 2] * sz, ay = oy + st.xy[i - 1] * sz;
-                float bx = ox + st.xy[i] * sz, by = oy + st.xy[i + 1] * sz;
-                float mx = (ax + bx) * 0.5f, my = (ay + by) * 0.5f;
-                float rx = rc * mx - rs * my, ry = rs * mx + rc * my;
+            if (st.name == null || st.name.length() == 0) continue;
+            StreetGroup g = streetGroups.get(st.name);
+            if (g == null) { g = new StreetGroup(); streetGroups.put(st.name, g); }
+            int n = st.xy.length / 2;
+            float prevX = 0, prevY = 0;
+            boolean have = false;
+            for (int i = 0; i < n; i++) {
+                float wx = ox + st.xy[i * 2] * sz, wy = oy + st.xy[i * 2 + 1] * sz;
+                float rx = rc * wx - rs * wy, ry = rs * wx + rc * wy;
                 float d = 1 + pY * ry;
-                if (d <= 0.3f) continue;
+                if (d <= 0.3f) { have = false; continue; }
                 float sx = ccx + rx / d, sy = ccy + cs * ry / d;
-                if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) continue;
-                // rumbo del tramo en el plano del mapa (norte = -y)
-                float bx2 = rc * bx - rs * by, by2 = rs * bx + rc * by;
-                float ax2 = rc * ax - rs * ay, ay2 = rs * ax + rc * ay;
-                float deg = (float) Math.toDegrees(Math.atan2(bx2 - ax2, -(by2 - ay2)));
+                if (!have) { prevX = sx; prevY = sy; have = true; continue; }
+                float mx2 = (prevX + sx) * 0.5f, my2 = (prevY + sy) * 0.5f;
+                float len = (float) Math.hypot(sx - prevX, sy - prevY);
+                float dm = (float) Math.hypot(mx2 - ccx, my2 - ccy) * unitM;
+                float deg = (float) Math.toDegrees(Math.atan2(sx - prevX, -(sy - prevY)));
+                g.line.moveTo(prevX, prevY);
+                g.line.lineTo(sx, sy);
+                prevX = sx; prevY = sy;
+                if (sx < -80 || sx > w + 80 || sy < -80 || sy > h + 80) continue;
+                if (dm > maxM) continue;
                 if (st.oneway < 0) deg += 180f;
                 deg = (deg + 360f) % 360f;
                 float diff = Math.abs(deg - routeBearing) % 360f;
                 if (diff > 180f) diff = 360f - diff;
-                if (diff >= 50f && diff <= 130f) continue;   // perpendicular: ni fu ni fa
-                Path target = diff < 50f ? streetsSame : streetsOpp;
-                if (diff < 50f) dbgSame++; else dbgOpp++;
-                target.moveTo(sx, sy);
-                target.lineTo(ccx + (rc * bx - rs * by) / d, ccy + cs * (rs * bx + rc * by) / d);
-                added++;
-                hasStreets = true;
+                if (diff >= 50f && diff <= 130f) continue;
+                g.totalLen += len;
+                if (diff < 50f) g.sameLen += len; else g.oppLen += len;
             }
+            if (g.totalLen > 0) hasStreets = true;
         }
     }
 
@@ -170,12 +183,17 @@ final class LiveBuildings {
     void drawStreets(Canvas c, Paint p) {
         if (!hasStreets) return;
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(4.2f * dens);
+        p.setStrokeWidth(5.2f * dens);
         p.setStrokeCap(Paint.Cap.ROUND);
-        p.setColor(0xFF6FE0A6);
-        c.drawPath(streetsSame, p);
-        p.setColor(0xFFE2803F);
-        c.drawPath(streetsOpp, p);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        for (StreetGroup g : streetGroups.values()) {
+            if (g.totalLen < 36f) continue;
+            boolean same = g.sameLen > g.oppLen * 1.25f, opp = g.oppLen > g.sameLen * 1.25f;
+            if (!same && !opp) continue;
+            p.setColor(same ? 0xFF8FE9BE : 0xFFD08A55);
+            c.drawPath(g.line, p);
+            if (same) dbgSame++; else dbgOpp++;
+        }
     }
 
     private void collect(int x, int y, double cx, double cy, float sz, boolean fetch) {
