@@ -9,9 +9,18 @@ final class BuildingTile {
     static final int MAX_BYTES = 4 * 1024 * 1024;
     static final int MAX_BUILDINGS = 1800;
     static final int MAX_NUMBERS = 700;
-    static final BuildingTile EMPTY = new BuildingTile(new Footprint[0]);
+    static final BuildingTile EMPTY = new BuildingTile(new Footprint[0], new Street[0]);
     final Footprint[] buildings;
-    BuildingTile(Footprint[] buildings) { this.buildings = buildings; }
+    BuildingTile(Footprint[] buildings, Street[] streets) { this.buildings = buildings; this.streets = streets; }
+
+    /** Calle del mismo teselado: polilínea en coordenadas de tesela y sentido permitido (1, -1 o 0 sin dato). */
+    static final class Street {
+        final float[] xy;
+        final int oneway;
+        Street(float[] xy, int oneway) { this.xy = xy; this.oneway = oneway; }
+    }
+
+    final Street[] streets;
 
     static final class Footprint {
         final float[][] rings; // normalized x/y pairs, in tile coordinates (y increases toward south)
@@ -36,6 +45,7 @@ final class BuildingTile {
         ArrayList<Footprint> out = new ArrayList<Footprint>();
         ArrayList<float[]> numbers = new ArrayList<float[]>();   // x, y pairs of address points
         ArrayList<String> texts = new ArrayList<String>();
+        ArrayList<Street> streetOut = new ArrayList<Street>();
         while (t.more()) {
             int tag = t.tag();
             if (tag != 26) { t.skip(tag); continue; }
@@ -43,12 +53,13 @@ final class BuildingTile {
             String name = layerName(layer.copy());
             if ("building".equals(name)) readLayer(layer, out);
             else if ("housenumber".equals(name)) readNumbers(layer, numbers, texts);
+            else if ("transportation".equals(name)) readStreets(layer, streetOut);
         }
         attachNumbers(out, numbers, texts);
         int with = 0;
         for (int i = 0; i < out.size(); i++) if (out.get(i).number != null) with++;
         android.util.Log.d("LiveBuildings", "tile buildings=" + out.size() + " numbers=" + texts.size() + " attached=" + with);
-        return new BuildingTile(out.toArray(new Footprint[out.size()]));
+        return new BuildingTile(out.toArray(new Footprint[out.size()]), streetOut.toArray(new Street[streetOut.size()]));
     }
 
     private static String layerName(Proto layer) throws IOException {
@@ -112,6 +123,97 @@ final class BuildingTile {
             }
             if (!any) continue;
         }
+    }
+
+    /** Calles: polilíneas de la capa «transportation»; sólo las vías de verdad y con sentido declarado. */
+    private static void readStreets(Proto p, ArrayList<Street> out) throws IOException {
+        ArrayList<Proto> features = new ArrayList<Proto>();
+        ArrayList<String> keys = new ArrayList<String>();
+        ArrayList<Double> nums = new ArrayList<Double>();
+        ArrayList<String> strs = new ArrayList<String>();
+        int extent = 4096;
+        while (p.more()) {
+            int tag = p.tag();
+            if (tag == 18) { Proto f = p.message(); if (features.size() < 4000) features.add(f); }
+            else if (tag == 26) keys.add(p.message().string());
+            else if (tag == 34) {
+                String[] txt = new String[1];
+                nums.add(readValueStr(p.message(), txt));
+                strs.add(txt[0]);
+            } else if (tag == 40) extent = p.integer();
+            else p.skip(tag);
+            if (keys.size() > 256 || nums.size() > 10000) throw new IOException("Oversize MVT dictionary");
+        }
+        if (extent < 64 || extent > 16384) throw new IOException("Invalid MVT extent");
+        int io = keys.indexOf("oneway"), ic = keys.indexOf("class");
+        for (Proto f : features) {
+            Proto tags = null, geom = null;
+            int type = 0;
+            while (f.more()) {
+                int t = f.tag();
+                if (t == 18) tags = f.message();
+                else if (t == 24) type = f.integer();
+                else if (t == 34) geom = f.message();
+                else f.skip(t);
+            }
+            if (type != 2 || geom == null || tags == null) continue;
+            int oneway = 0;
+            String cls = null;
+            while (tags.more()) {
+                int k = tags.integer(), v = tags.integer();
+                if (v >= nums.size()) continue;
+                if (k == io) {
+                    double d = nums.get(v);
+                    if (d == 1) oneway = 1; else if (d == -1) oneway = -1;
+                } else if (k == ic) cls = strs.get(v);
+            }
+            if (oneway == 0) continue;          // sin dato de sentido: se queda con su color normal
+            if (!isRoad(cls)) continue;         // aceras, rampas de garaje y vías de tren no se pintan
+            float[] tmp = new float[64];
+            int x = 0, y = 0, len = 0, total = 0;
+            while (geom.more()) {
+                int command = geom.integer(), code = command & 7, cnt = command >>> 3;
+                if (cnt < 1 || cnt > 4096) break;
+                if (code == 1) {
+                    if (len >= 4) out.add(new Street(Arrays.copyOf(tmp, len), oneway));
+                    len = 0;
+                } else if (code != 2) break;
+                for (int i = 0; i < cnt; i++) {
+                    if (len + 2 > tmp.length) {
+                        float[] bigger = new float[tmp.length * 2];
+                        System.arraycopy(tmp, 0, bigger, 0, len);
+                        tmp = bigger;
+                    }
+                    if (++total > 4000) return;
+                    x += geom.delta(); y += geom.delta();
+                    tmp[len++] = x / (float) extent; tmp[len++] = y / (float) extent;
+                }
+            }
+            if (len >= 4) out.add(new Street(Arrays.copyOf(tmp, len), oneway));
+            if (out.size() >= 3000) return;
+        }
+        android.util.Log.d("LiveBuildings", "streets=" + out.size() + " feats=" + features.size() + " io=" + io);
+    }
+
+    /** Sólo calles de circulación: fuera aceras, caminos, aparcamientos y raíles. */
+    private static boolean isRoad(String cls) {
+        if (cls == null) return false;
+        return "motorway".equals(cls) || "trunk".equals(cls) || "primary".equals(cls)
+            || "secondary".equals(cls) || "tertiary".equals(cls) || "minor".equals(cls);
+    }
+
+    /** Igual que readValue, pero guarda el texto cuando el valor es una cadena. */
+    private static double readValueStr(Proto p, String[] text) throws IOException {
+        while (p.more()) {
+            int tag = p.tag();
+            if (tag == 10) { text[0] = p.message().string(); continue; }
+            if (tag == 21) return Float.intBitsToFloat((int) p.fixed(4));
+            if (tag == 25) return Double.longBitsToDouble(p.fixed(8));
+            if (tag == 32 || tag == 40 || tag == 56) return p.var();
+            if (tag == 48) { long v = p.var(); return (v >>> 1) ^ -(v & 1); }
+            p.skip(tag);
+        }
+        return Double.NaN;
     }
 
     private static String readText(Proto p) throws IOException {

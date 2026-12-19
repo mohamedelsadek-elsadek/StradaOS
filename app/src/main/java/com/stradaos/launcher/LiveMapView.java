@@ -118,6 +118,9 @@ public class LiveMapView extends View {
     private final Paint routeIn = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Halo del camino: se dibuja debajo del velo para que el corredor quede iluminado. */
     private final Paint routeGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** Calles de al lado pintadas por sentido: verde claro = mismo sentido, naranja = en contra. */
+    private final Paint streetPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path streetSame = new Path(), streetOpp = new Path();
     // rango de teselas del cuadro actual, para volver a dibujar los nombres encima del velo
     private boolean lblReady;
     private int lblIz, lblN, lblTx0, lblTx1, lblTy0, lblTy1;
@@ -833,6 +836,33 @@ public class LiveMapView extends View {
         }
     }
 
+    /** Rumbo en grados (0 = norte) entre dos puntos. */
+    private static float bearing(double la1, double lo1, double la2, double lo2) {
+        double dLo = Math.toRadians(lo2 - lo1), y = Math.sin(dLo) * Math.cos(Math.toRadians(la2));
+        double x = Math.cos(Math.toRadians(la1)) * Math.sin(Math.toRadians(la2))
+            - Math.sin(Math.toRadians(la1)) * Math.cos(Math.toRadians(la2)) * Math.cos(dLo);
+        return (float) ((Math.toDegrees(Math.atan2(y, x)) + 360) % 360);
+    }
+
+    private static float angleDiff(float a, float b) {
+        float d = Math.abs(a - b) % 360f;
+        return d > 180f ? 360f - d : d;
+    }
+
+    /**
+     * Calles de un solo sentido alrededor: verde claro si van como el camino, naranja si van en contra.
+     * La geometría sale del mismo teselado vectorial del mapa (capa transportation), sin pedir nada extra.
+     */
+    private void drawStreetDirs(Canvas c, double fx, double fy, float cx, float cy, float ts, int n, Nav.Route r) {
+        if (sp != null && !sp.getBoolean("street_dirs", true)) return;
+        if (r == null || r.pts == null || r.pts.length < 4) return;
+        int nPts = r.pts.length / 2;
+        int i0 = Math.max(0, Math.min(nPts - 1, Nav.curPtIdx));
+        int i1 = Math.min(nPts - 1, i0 + 8);
+        if (i1 > i0) LiveBuildings.routeBearing = bearing(r.pts[i0 * 2], r.pts[i0 * 2 + 1], r.pts[i1 * 2], r.pts[i1 * 2 + 1]);
+        if (buildings != null) buildings.drawStreets(c, streetPaint);
+    }
+
     private void drawRoute(Canvas c, double fx, double fy, float cx, float cy, float ts, int n, float carX, float carY) {
         java.util.List<Nav.Route> alts = Nav.altRoutes;
         if (alts != null && alts.size() > 1) {
@@ -857,7 +887,7 @@ public class LiveMapView extends View {
             }
         }
         Nav.Route r = Nav.active;
-        if (r == null || r.pts == null || r.pts.length < 4) return;
+        if (r == null || r.pts == null || r.pts.length < 4) { LiveBuildings.routeBearing = Float.NaN; return; }
         int nPts = r.pts.length / 2;
         int start = Math.max(0, Math.min(nPts - 1, Nav.curPtIdx));
         boolean offRoute = Nav.offlineOffRoute;
@@ -904,6 +934,7 @@ public class LiveMapView extends View {
         if (focus) {
             c.drawColor(Main.LIGHT ? 0xA6F4F6FA : 0xB3070A12);
             drawLabelsOverVeil(c);
+            drawStreetDirs(c, fx, fy, cx, cy, ts, n, r);
         }
         routeOut.setColor(Main.LIGHT ? 0xE6060B14 : 0xE60A0D12);
         routeIn.setColor(0xFF14B85F);

@@ -51,6 +51,11 @@ final class LiveBuildings {
     private boolean showNumbers;
     private int labelsDrawn;
     private long lastDiag;
+    /** Rumbo del camino en grados (0 = norte); lo pone la vista en cada cuadro. */
+    static volatile float routeBearing = Float.NaN;
+    private final Path streetsSame = new Path(), streetsOpp = new Path();
+    private boolean hasStreets;
+    private int dbgStreetFeats, dbgSame, dbgOpp;
     private final Path roofs = new Path(), wallNear = new Path(), wallSide = new Path();
     private final float[] points = new float[4];
     private final float[] transformed = new float[4];
@@ -75,6 +80,8 @@ final class LiveBuildings {
         // Los números de portal sólo se dibujan de cerca: a partir de zoom 16.4 y sin llenar la pantalla.
         showNumbers = Math.log(Math.max(1f, tileSize * groundN / 256f)) / Math.log(2) >= 16.2f;
         labelsDrawn = 0;
+        streetsSame.rewind(); streetsOpp.rewind(); hasStreets = false;
+        dbgStreetFeats = 0; dbgSame = 0; dbgOpp = 0;
         double a = Math.toRadians(pitch);
         sn = (float) Math.sin(a); cs = (float) Math.cos(a);
         double r = Math.toRadians(-angle);
@@ -117,9 +124,58 @@ final class LiveBuildings {
             android.util.Log.d("LiveBuildings", "draw visible=" + visibleCount + " withNum=" + withNum
                 + " labels=" + labelsDrawn + " showNumbers=" + showNumbers
                 + " zoomCalc=" + (Math.log(Math.max(1f, tileSize * groundN / 256f)) / Math.log(2))
-                + " tilt=" + pitch + " unitM=" + unitM);
+                + " tilt=" + pitch + " unitM=" + unitM
+                + " streetFeats=" + dbgStreetFeats + " same=" + dbgSame + " opp=" + dbgOpp
+                + " bearing=" + routeBearing + " hasStreets=" + hasStreets);
         }
         return true;
+    }
+
+    /** Calles de un solo sentido del teselado, en coordenadas de pantalla, separadas por sentido. */
+    private void collectStreets(BuildingTile tile, float ox, float oy, float sz) {
+        dbgStreetFeats += tile.streets.length;
+        if (tile.streets.length == 0 || Float.isNaN(routeBearing)) return;
+        int added = 0;
+        for (BuildingTile.Street st : tile.streets) {
+            for (int i = 2; i < st.xy.length; i += 2) {
+                if (added >= 1500) { hasStreets = true; return; }
+                float ax = ox + st.xy[i - 2] * sz, ay = oy + st.xy[i - 1] * sz;
+                float bx = ox + st.xy[i] * sz, by = oy + st.xy[i + 1] * sz;
+                float mx = (ax + bx) * 0.5f, my = (ay + by) * 0.5f;
+                float rx = rc * mx - rs * my, ry = rs * mx + rc * my;
+                float d = 1 + pY * ry;
+                if (d <= 0.3f) continue;
+                float sx = ccx + rx / d, sy = ccy + cs * ry / d;
+                if (sx < -60 || sx > w + 60 || sy < -60 || sy > h + 60) continue;
+                // rumbo del tramo en el plano del mapa (norte = -y)
+                float bx2 = rc * bx - rs * by, by2 = rs * bx + rc * by;
+                float ax2 = rc * ax - rs * ay, ay2 = rs * ax + rc * ay;
+                float deg = (float) Math.toDegrees(Math.atan2(bx2 - ax2, -(by2 - ay2)));
+                if (st.oneway < 0) deg += 180f;
+                deg = (deg + 360f) % 360f;
+                float diff = Math.abs(deg - routeBearing) % 360f;
+                if (diff > 180f) diff = 360f - diff;
+                if (diff >= 50f && diff <= 130f) continue;   // perpendicular: ni fu ni fa
+                Path target = diff < 50f ? streetsSame : streetsOpp;
+                if (diff < 50f) dbgSame++; else dbgOpp++;
+                target.moveTo(sx, sy);
+                target.lineTo(ccx + (rc * bx - rs * by) / d, ccy + cs * (rs * bx + rc * by) / d);
+                added++;
+                hasStreets = true;
+            }
+        }
+    }
+
+    /** Dibuja las calles de sentido; lo llama la vista después del velo para que no se apaguen. */
+    void drawStreets(Canvas c, Paint p) {
+        if (!hasStreets) return;
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(4.2f * dens);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setColor(0xFF6FE0A6);
+        c.drawPath(streetsSame, p);
+        p.setColor(0xFFE2803F);
+        c.drawPath(streetsOpp, p);
     }
 
     private void collect(int x, int y, double cx, double cy, float sz, boolean fetch) {
@@ -128,6 +184,7 @@ final class LiveBuildings {
         BuildingTile tile = get(wrapped, y, fetch);
         if (tile == null) return;
         float ox = (float) (x - cx) * sz, oy = (float) (y - cy) * sz;
+        collectStreets(tile, ox, oy, sz);
         for (BuildingTile.Footprint building : tile.buildings) {
             float mx = ox + building.centerX * sz, my = oy + building.centerY * sz;
             // Vector service includes a buffer; give a footprint a single owner tile by its centre.
