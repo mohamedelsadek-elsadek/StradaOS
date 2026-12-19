@@ -897,18 +897,16 @@ public class LiveMapView extends View {
         // Elsadek Car: el camino que se sigue tiene que verse de un golpe. Halo, velo sobre el resto del mapa
         // y nombres por encima del velo (si no, se queda sin calles ni referencias).
         boolean focus = sp == null || sp.getBoolean("route_focus", true);
-        float rw = focus ? 12f + Math.min(8f, Math.max(0f, speedKmh) / 14f) : 6f;   // más grueso cuanto más rápido va
+        // Elsadek Car: un solo color liso para el camino, sin degradados ni bandas. Ancho fijo y borde oscuro fino.
+        float rw = 11f;
         routeIn.setStrokeWidth(rw * s);
-        routeOut.setStrokeWidth((focus ? rw + 6f : 11f) * s);
+        routeOut.setStrokeWidth((rw + 4f) * s);
         if (focus) {
-            routeGlow.setStrokeWidth((rw + 44f) * s);
-            routeGlow.setColor(Main.LIGHT ? 0x4D22C08A : 0x5C23E39B);
-            c.drawPath(routePath, routeGlow);
             c.drawColor(Main.LIGHT ? 0xA6F4F6FA : 0xB3070A12);
             drawLabelsOverVeil(c);
         }
-        routeOut.setColor(Main.LIGHT ? 0xCC0B1220 : 0xE60A0D12);
-        routeIn.setColor(focus ? 0xFF19C37D : Main.RED);
+        routeOut.setColor(Main.LIGHT ? 0xE6060B14 : 0xE60A0D12);
+        routeIn.setColor(0xFF14B85F);
         c.drawPath(routePath, routeOut);
         c.drawPath(routePath, routeIn);
 
