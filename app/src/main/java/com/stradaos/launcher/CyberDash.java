@@ -222,7 +222,7 @@ public class CyberDash extends View {
             txt.clearShadowLayer();
         }
 
-        int nTiles = oilFrac >= 0 ? 5 : 4;
+        int nTiles = 5;   // 2.23.0.121: siempre cinco cajas (rpm, temperatura, voltaje, carga y aceite), como antes
         float tilesH = 62 * k, ty = h - pad - tilesH, tg = 6 * k, tw = (w - pad * 2 - tg * (nTiles - 1)) / nTiles;
 
         // ── velocímetro en relieve ──
@@ -367,7 +367,7 @@ public class CyberDash extends View {
 
     /** Toque en la caja del aceite; fuera de ella el toque sigue siendo del tablero (pulsación larga = ajustes). */
     @Override public boolean onTouchEvent(android.view.MotionEvent e) {
-        if (oilTap != null && oilFrac >= 0 && oilRect.width() > 0) {
+        if (oilTap != null && oilRect.width() > 0) {   // 2.23.0.121: también sin configurar, para poder abrir sus ajustes
             int a = e.getAction();
             if (a == android.view.MotionEvent.ACTION_DOWN && oilRect.contains(e.getX(), e.getY())) {
                 oilDown = true; oilDownAt = android.os.SystemClock.uptimeMillis();

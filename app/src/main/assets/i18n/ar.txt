@@ -4,7 +4,7 @@ Cámara	الكاميرا
 Archivos	الملفات
 Ajustes	الإعدادات
 Música	الموسيقى
-Navegación	الملاحة
+Navegación	التوجيه
 Navegador	المتصفح
 Navegador web	متصفح الويب
 Equipo	جهاز السيارة
@@ -33,7 +33,7 @@ Restablecer ({})	استعادة الافتراضي ({})
 Botón restablecido	تمت استعادة الزر
 Cerrar	إغلاق
 Cerrar  ✕	إغلاق  ✕
-★  Funciones de StradaOS (Música, Navegación, Android Auto…)	★  وظائف StradaOS (الموسيقى، الملاحة، Android Auto…)
+★  Funciones de StradaOS (Música, Navegación, Android Auto…)	★  وظائف StradaOS (الموسيقى، التوجيه، Android Auto…)
 ¿Qué abre el botón {}?	ماذا يفتح الزر {}؟
 Función del botón {}	وظيفة الزر {}
 Nombre del botón {} (vacío = el de la app)	اسم الزر {} (فارغ = اسم التطبيق)
@@ -41,7 +41,7 @@ Guardar	حفظ
 Cancelar	إلغاء
 Guardado: {}	تم الحفظ: {}
 Elige tu app de música	اختر تطبيق الموسيقى
-Elige tu app de navegación	اختر تطبيق الملاحة
+Elige tu app de navegación	اختر تطبيق الخريطة
 Automático · {}	تلقائي · {}
 {}\n    → {}	{}\n    → {}
 Buenos días	صباح الخير
@@ -181,7 +181,7 @@ Ciudad	المدينة
 Vacío = automática por GPS	فارغ = تلقائية عبر GPS
 {} (GPS)	{} (GPS)
 Ciudad (vacío = automática por GPS)	المدينة (فارغ = تلقائية عبر GPS)
-App de navegación preferida	تطبيق الملاحة المفضل
+App de navegación preferida	تطبيق الخريطة المفضل
 Se abre con el botón del mapa (Waze, Maps, OsmAnd…)	يُفتح بزر الخريطة (Waze، Maps، OsmAnd…)
 Mapa	الخريطة
 Brillo del mapa	سطوع الخريطة
@@ -670,12 +670,12 @@ Con uno o ninguno, el clima ocupa el espacio libre del mapa	مع زر واحد �
 Android Auto y CarPlay	Android Auto وCarPlay
 Solo Android Auto	Android Auto فقط
 Solo CarPlay	CarPlay فقط
-Botón del navegador	زر الملاحة
-El botón redondo del mapa que abre tu app de navegación	زر الخريطة الدائري الذي يفتح تطبيق الملاحة
+Botón del navegador	زر الخريطة
+El botón redondo del mapa que abre tu app de navegación	زر الخريطة الدائري الذي يفتح تطبيق الخريطة
 Grande	كبير
 Muy grande	كبير جدًا
 Oculto	مخفي
-Lado del botón del navegador	جانب زر الملاحة
+Lado del botón del navegador	جانب زر الخريطة
 Automático: del lado del reproductor (el del conductor)	تلقائي: في جهة المشغّل (جهة السائق)
 Usar la foto original, sin recortar ni quitar el fondo	استخدم الصورة الأصلية دون قص أو إزالة الخلفية
 Se le quita el fondo automáticamente, o la puedes usar tal cual	تتم إزالة الخلفية تلقائيًا، أو يمكنك استخدامها كما هي
@@ -785,7 +785,7 @@ Ahora están en su propia sección	أصبح لها قسم خاص الآن
 Al encender	عند التشغيل
 Launcher predeterminado	المشغّل الافتراضي
 Esquina del velocímetro	زاوية عداد السرعة
-Automático: arriba, en el lado contrario al botón del navegador	تلقائي: في الأعلى، عكس جهة زر الملاحة
+Automático: arriba, en el lado contrario al botón del navegador	تلقائي: في الأعلى، عكس جهة زر الخريطة
 Arriba a la izquierda	أعلى اليسار
 Arriba a la derecha	أعلى اليمين
 Abajo a la izquierda	أسفل اليسار
@@ -957,16 +957,16 @@ Activar voz de guía	تشغيل التوجيه الصوتي
 Vista Norte arriba	الشمال للأعلى
 Vista en dirección de marcha	باتجاه السير
 Abrir en otra app	فتح في تطبيق آخر
-Detener navegación	إيقاف الملاحة
-Navegación en el mapa	الملاحة على الخريطة
+Detener navegación	إيقاف التوجيه
+Navegación en el mapa	التوجيه على الخريطة
 Voz activada	الصوت مفعّل
 Voz silenciada	الصوت مكتوم
 En el mapa de StradaOS	على خريطة StradaOS
 Se abre con el botón del mapa (Waze, Maps, OsmAnd… o integrada en el mapa)	تُفتح بزر الخريطة (Waze أو Maps أو OsmAnd… أو مدمجة في الخريطة)
-Voz de navegación	صوت الملاحة
+Voz de navegación	صوت التوجيه
 Indicaciones paso a paso habladas durante el recorrido	إرشادات صوتية خطوة بخطوة أثناء الرحلة
 ★  En el mapa de StradaOS (integrada)	★  على خريطة StradaOS (مدمجة)
-Guardado: Navegación en el mapa	تم الحفظ: الملاحة على الخريطة
+Guardado: Navegación en el mapa	تم الحفظ: التوجيه على الخريطة
 Coordenadas	الإحداثيات
 No se encontró ruta	لم يتم العثور على مسار
 Ruta recalculada	تمت إعادة حساب المسار
@@ -1060,7 +1060,7 @@ Mostrando hora de llegada	عرض وقت الوصول
 Mostrando tiempo restante	عرض الوقت المتبقي
 Ir a Casa	اذهب إلى المنزل
 Ir a Trabajo	اذهب إلى العمل
-Configura «{}» primero en Navegación	اضبط «{}» أولًا في الملاحة
+Configura «{}» primero en Navegación	اضبط «{}» أولًا في الخريطة
 PARADAS	المحطات
 Limpiar	مسح
 Modo parada activo: elige una parada	وضع المحطة مفعّل: اختر محطة
@@ -1120,7 +1120,7 @@ Dua del vehículo	دعاء الركوب
 Una vez al día	مرة في اليوم
 Cada vez	كل مرة
 Dua del viaje completo	دعاء السفر كامل
-Al empezar una ruta de más de 50 km con la navegación de StradaOS	لما تبدأ رحلة أطول من 50 كيلو بالملاحة اللي في التطبيق
+Al empezar una ruta de más de 50 km con la navegación de StradaOS	لما تبدأ رحلة أطول من 50 كيلو بالتوجيه اللي في التطبيق
 Aviso de velocidad	تنبيه السرعة
 Avisa con voz si pasas este límite	ينبهك بالصوت لو عديت الحد ده
 Aviso de cansancio	تنبيه التعب
@@ -1145,7 +1145,7 @@ Vino	عنابي
 Noche violeta	ليل بنفسجي
 Grafito y azul	جرافيت وأزرق
 Arena del desierto	رملي صحراوي
-Radio por internet	راديو نت
+Radio por internet	راديونيت
 Conectando…	بيتصل…
 No se pudo reproducir	مش عارف يشغّل المحطة
 Sonando	شغالة
@@ -1274,8 +1274,9 @@ Distancia	المسافة
 Mapa neón	خريطة نيون
 Azul marino con calles de colores y edificios en 3D	كحلي والشوارع ملونة والمباني مجسمة
 Mapa en 3D	الخريطة 3D
-El mapa inclinado, como en la navegación del celular	الخريطة مايلة زي الملاحة في الموبايل
+El mapa inclinado, como en la navegación del celular	الخريطة مايلة زي التوجيه في الموبايل
 No soportado	مش مدعومة
 Sin dato	مفيش قراية
 El carro no da gasolina	العربية مش بتدي الوقود
 El bluetooth está apagado	البلوتوث مقفول
+Anghami	أنغامي

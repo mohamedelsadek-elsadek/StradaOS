@@ -61,6 +61,19 @@ public class QuickBar extends Service {
     private ImageView playIc;
     private WindowManager.LayoutParams lp;
     static volatile boolean blackFront;                   // الشاشة السودا قدام دلوقتي
+    // 2.23.0.121 (Mohamed): franja del clima junto a los botones de volumen (antes iba dentro del mapa)
+    static volatile String wxTemp = "", wxDesc = "";
+    private LinearLayout wxChip;
+    private TextView wxTv;
+
+    /** El clima que trae Main (temperatura y estado del cielo) para la franja del bar. */
+    static void setWeather(final String temp, final String desc) {
+        final String t = temp == null ? "" : temp, d = desc == null ? "" : desc;
+        if (t.equals(wxTemp) && d.equals(wxDesc)) return;
+        wxTemp = t; wxDesc = d;
+        final QuickBar q = inst;
+        if (q != null) q.h.post(new Runnable() { public void run() { q.updateWeather(); } });
+    }
     /** 2.23.0.113 (Mohamed): el teclado esta abierto, el bar se aparta para no tapar su ultima fila. */
     static volatile boolean typing;
     private float d = 1f;                                 // densidad
@@ -213,6 +226,7 @@ public class QuickBar extends Service {
         public void run() {
             if (!showing) return;
             updatePlayIcon();
+            updateWeather();
             h.postDelayed(this, 2000);
         }
     };
@@ -277,8 +291,27 @@ public class QuickBar extends Service {
         rowMain = new LinearLayout(this);
         rowMain.setOrientation(LinearLayout.HORIZONTAL);
         rowMain.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2);
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-1, -2);
         mp.topMargin = more ? gapPx : 0;
+        // فرانچة الطقس: أيقونة + «22° صافي»، أول الصف جنب زراير الصوت. تدوس عليها تفتح تفاصيل الطقس.
+        wxChip = new LinearLayout(this);
+        wxChip.setOrientation(LinearLayout.HORIZONTAL);
+        wxChip.setGravity(Gravity.CENTER_VERTICAL);
+        wxChip.setBackground(bg(0x1AFFFFFF));
+        wxChip.setPadding((int) (9 * d), 0, (int) (11 * d), 0);
+        ImageView wxIc = new ImageView(this);
+        wxIc.setImageBitmap(asset("ic/cloud.png"));
+        wxChip.addView(wxIc, new LinearLayout.LayoutParams(iconBig, iconBig));
+        wxTv = new TextView(this);
+        wxTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 14 * d);
+        wxTv.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD));
+        wxTv.setTextColor(0xFFFFFFFF);
+        wxTv.setPadding((int) (7 * d), 0, 0, 0);
+        wxTv.setSingleLine(true);
+        wxChip.addView(wxTv);
+        wxChip.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openWeather(); } });
+        rowMain.addView(wxChip, new LinearLayout.LayoutParams(-2, bigH));
+        rowMain.addView(spacer());
         rowMain.addView(big("ic/arrow_back.png", 0x26FFFFFF, new Runnable() { public void run() { back(); } }, false, 1.00f));
         rowMain.addView(gap());
         rowMain.addView(volumeButton("ic/volume_down.png", 0xFF2572C2, new Runnable() { public void run() { volume(false); } }));
@@ -297,7 +330,9 @@ public class QuickBar extends Service {
         rowMain.addView(volumeButton("ic/volume_up.png", 0xFF078878, new Runnable() { public void run() { volume(true); } }));
         rowMain.addView(gap());
         rowMain.addView(big(more ? "ic/expand_more.png" : "ic/expand_less.png", 0x14FFFFFF, new Runnable() { public void run() { toggleMore(); } }, false, 0.42f));
+        rowMain.addView(spacer());
         bar.addView(rowMain, mp);
+        updateWeather();
 
         int type = Build.VERSION.SDK_INT >= 26 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 : WindowManager.LayoutParams.TYPE_PHONE;
@@ -313,6 +348,30 @@ public class QuickBar extends Service {
             if (baseX < 0) { baseX = lp.x; baseY = lp.y; }
             place();   // بعد ما الشريط ياخد مقاسه الحقيقي (فوق شريط التطبيقات في شاشة العربية)
         }});
+    }
+
+    /** 2.23.0.121: texto de la franja del clima; sin clima cargado se esconde la franja. */
+    private void updateWeather() {
+        if (wxChip == null || wxTv == null) return;
+        final String t = wxTemp, d = wxDesc;
+        if (t.length() == 0) { wxChip.setVisibility(View.GONE); return; }
+        wxChip.setVisibility(View.VISIBLE);
+        wxTv.setText(d.length() == 0 ? t : t + "  " + d);
+    }
+
+    /** Toque en la franja: abre la pantalla del clima de la app. */
+    private void openWeather() {
+        try {
+            startActivity(new Intent(this, Main.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("key_action", "clima"));
+        } catch (Throwable e) { Guard.log("barra: clima " + e); }
+    }
+
+    /** Hace hueco: empuja los botones al centro aunque la franja del clima ocupe un lado. */
+    private View spacer() {
+        View v = new View(this);
+        v.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1f));
+        return v;
     }
 
     private View gap() {

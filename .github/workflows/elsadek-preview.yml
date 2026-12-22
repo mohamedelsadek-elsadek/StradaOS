@@ -1,0 +1,64 @@
+name: Elsadek Car · vista previa (sin publicar)
+
+# Compila la edición Elsadek Car SIN publicar nada en el Release, y saca una captura del inicio
+# en un emulador 1024x600. Se usa para que Mohamed vea el resultado antes de publicar.
+on:
+  workflow_dispatch:
+    inputs:
+      build_num:
+        description: "Número de compilación (versión 2.23.0.<n>)"
+        default: "121"
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Llave de Elsadek Car
+        env:
+          ELSADEK_KEY_PASS: ${{ secrets.ELSADEK_KEY_PASS }}
+        run: |
+          if [ -n "$ELSADEK_KEY_PASS" ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in app/keys/elsadek.jks.enc -out "$RUNNER_TEMP/elsadek.jks" -pass env:ELSADEK_KEY_PASS
+            { echo "STRADAOS_KEYSTORE=$RUNNER_TEMP/elsadek.jks"; echo "STRADAOS_KEYSTORE_PASSWORD=$ELSADEK_KEY_PASS";
+              echo "STRADAOS_KEY_ALIAS=elsadek"; echo "STRADAOS_KEY_PASSWORD=$ELSADEK_KEY_PASS"; } >> "$GITHUB_ENV"
+            echo "::add-mask::$ELSADEK_KEY_PASS"
+          else
+            echo "::error::Falta el secreto ELSADEK_KEY_PASS"
+            exit 1
+          fi
+      - name: Compilar (release, sin publicar) y prueba
+        run: |
+          ./gradlew --no-daemon assembleRelease -Pelsadek -PbuildNum=${{ inputs.build_num }}
+          ./gradlew --no-daemon assembleDebug -Pelsadek -PbuildNum=${{ inputs.build_num }}
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulador y captura
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
+          emulator-boot-timeout: 900
+          script: bash .github/scripts/elsadek-preview.sh
+      - name: Guardar APK y capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: elsadek-preview
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
+            capturas/*

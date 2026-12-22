@@ -218,7 +218,7 @@ public class Main extends Activity {
             boolean custom = false;
             for (int k = 0; k < 10; k++) if (prefs.contains("dock_" + k)) custom = true;
             if (!custom) {
-                String[] d = {"phone", "music", "netradio", "nav", "split", "radio", "settings", "apps"};
+                String[] d = {"phone", "music", "radio", "netradio"};
                 for (int k = 0; k < d.length; k++) e.putString("dock_" + k, "fn:" + d[k]);
                 e.putInt("dock_count", d.length);
                 e.putString("dock_style", "bar");
@@ -243,6 +243,17 @@ public class Main extends Activity {
         if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init6", false)) {
             // 2.23.0.82: la barra de azulejos es la que Mohamed tiene que ver; se activa una vez sin tocar sus apps del dock
             prefs.edit().putBoolean("elsadek_init6", true).putString("dock_style", "bar").apply();
+        }
+        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init8", false)) {
+            // 2.23.0.121 (Mohamed): la barra de abajo vuelve a ser la de siempre, cuatro botones:
+            // teléfono, Anghami (el de música), radio y radio por internet. Sin navegación, división, ajustes ni Apps.
+            SharedPreferences.Editor e = prefs.edit().putBoolean("elsadek_init8", true);
+            for (int k = 0; k < 10; k++) e.remove("dock_" + k).remove("dock_" + k + "_name");
+            String[] d8 = {"phone", "music", "radio", "netradio"};
+            for (int k = 0; k < d8.length; k++) e.putString("dock_" + k, "fn:" + d8[k]);
+            e.putInt("dock_count", d8.length);
+            e.putString("dock_style", "bar");
+            e.apply();
         }
         if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init5", false)) {
             // 2.23.0.81: Mohamed eligió «fuerte»; lo aplicamos una vez también a quien tenía guardado el valor viejo (suave)
@@ -924,6 +935,11 @@ public class Main extends Activity {
                     cyberDash.setRange(412);   // pruebas: autonomía ya aprendida, para ver cómo queda la caja del combustible
                     cyberDash.setSpeed(78, true);
                     cyberDash.setTrip(true, "1:16", "32.6");
+                }
+                else if ("aceite-demo".equals(v)) {   // pruebas: aceite configurado (como lo tiene Mohamed), para la captura
+                    prefs.edit().putBoolean("oil_on", true).putFloat("oil_last_km", 479000f)
+                        .putFloat("oil_interval_km", 5000f).putFloat("odo_base_km", 480561f).apply();
+                    rebuild();
                 }
                 else if ("obd-demo".equals(v) && cyberDash != null) {   // pruebas: las tres cajas con número (como con la pieza conectada)
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
@@ -2281,7 +2297,7 @@ public class Main extends Activity {
             cyberDash.setUnit(useMph());
             // caja del aceite: un toque da el cambio por hecho (con confirmación), mantener pulsado abre los ajustes
             cyberDash.setOilTap(new CyberDash.OilTap() { public void onOil(boolean longPress) {
-                if (longPress) oilMenu(); else oilReset();
+                if (longPress || !oilOn()) oilMenu(); else oilReset();   // 2.23.0.121: sin configurar, el toque abre los ajustes del aceite
             }});
             place(card, cyberDash, 10, 58, 280, cardH - 68);
             cyberDash.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) {
@@ -2323,7 +2339,7 @@ public class Main extends Activity {
             cyberDash.setOil(Math.max(0, Math.min(1, fr)), I18n.t("Aceite"),
                 due ? I18n.t("¡Cambiar!") : I18n.integer(Math.round(toUnit(left))),
                 fr >= 1 ? CyberDash.HOT : left <= warnLeft ? CyberDash.WARN : CyberDash.GOLD);
-        } else cyberDash.setOil(-1, "", "", 0);
+        } else cyberDash.setOil(0f, I18n.t("Aceite"), I18n.t("Configurar"), CyberDash.GOLD);   // 2.23.0.121: la caja del aceite está siempre; sin configurar dice «اضبط»
         cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.volt, Obd.load);
         obdTileMsgs();
         fuelLearn();
@@ -3903,7 +3919,7 @@ public class Main extends Activity {
         String cm = prefs.getString("conn_buttons", "both");
         boolean showAa = "both".equals(cm) || "aa".equals(cm), showCp = "both".equals(cm) || "cp".equals(cm);
         int nBtn = (showAa ? 1 : 0) + (showCp ? 1 : 0);
-        boolean wx = nBtn < 2 && prefs.getBoolean("weather_on", true);
+        boolean wx = false;   // 2.23.0.121 (Mohamed): el clima salió del mapa; ahora vive junto a los botones de volumen
         boolean hasPanel = nBtn > 0 || wx;
         // الكاميرا بتركز العربية في اللي بيبان من الخريطة، مش في الكارت كله (اللوحة بتغطي 96 تحت)
         LiveMapView.bottomInset = hasPanel && prefs.getBoolean("aa_panel_open", true) ? 96 * s : 0;
@@ -4014,7 +4030,7 @@ public class Main extends Activity {
         }
         aaSubTv = aaBtnTv;
         panelWx = null;
-        if (wx) buildPanelWeather(panel, x, nBtn == 0 ? fullW : slotW, nBtn == 0);
+        // 2.23.0.121: la franja del clima ya no se dibuja dentro del mapa (ver QuickBar)
 
         // Android Auto / CarPlay plegables: una flechita los esconde para ver todo el mapa (Druids07, idea de Andrés).
         // Tocar o deslizar la flechita hacia arriba los muestra; hacia abajo (o deslizar los botones) los esconde.
@@ -4838,6 +4854,7 @@ public class Main extends Activity {
         String t = dockTarget(i);
         if (t.startsWith("app:")) return labelOf(t.substring(4));
         String id = t.substring(3);
+        if ("music".equals(id)) return I18n.t("Anghami");   // 2.23.0.121: el botón abre Anghami y se llama así
         return "web".equals(id) ? "Navegador" : dockFn(id)[1];
     }
 
@@ -4886,6 +4903,21 @@ public class Main extends Activity {
             }
             return saved != null ? appIcon(saved) : null;
         } catch (Throwable e) { return null; }
+    }
+
+    /** 2.23.0.121: el ícono de Anghami tal como está instalado en la pantalla; si no está, el logo incluido en la app. */
+    private Drawable anghamiIcon() {
+        try {
+            android.content.pm.PackageManager pm = getPackageManager();
+            Intent li = pm.getLaunchIntentForPackage("com.anghami");
+            if (li != null && li.getComponent() != null) {
+                Drawable d = appIcon(li.getComponent().flattenToString());
+                if (d != null) return d;
+            }
+            return pm.getApplicationIcon("com.anghami");
+        } catch (Throwable ignored) { }
+        try { return new android.graphics.drawable.BitmapDrawable(getResources(), asset("ic/anghami.png")); }
+        catch (Throwable e) { return null; }
     }
 
     private Drawable appIcon(String component) {
@@ -5101,12 +5133,14 @@ public class Main extends Activity {
         boolean wide = w >= 150;
         final String fnId = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
         final boolean appShortcut = t.startsWith("app:");
-        boolean tile = !appShortcut && hasTile(fnId);
+        // 2.23.0.121 (Mohamed): el botón de música se llama «أنغامي» y lleva el ícono real de la app Anghami
+        final Drawable fnIcon = appShortcut ? null : ("music".equals(fnId) ? anghamiIcon() : null);
+        boolean tile = !appShortcut && fnIcon == null && hasTile(fnId);
         // Azulejo 3D (Elsadek Car): llena todo el hueco del botón, con el nombre encima del azulejo abajo.
         // Los accesos directos a apps usan el mismo azulejo, con el icono real de la app dentro.
-        float bh = (tile || appShortcut) ? Math.min(w, compactDock ? boardH - dockTop - 6 : dockRowH - 6) : hgt;
+        float bh = (tile || appShortcut || fnIcon != null) ? Math.min(w, compactDock ? boardH - dockTop - 6 : dockRowH - 6) : hgt;
         ViewGroup b;
-        if (tile || appShortcut) {
+        if (tile || appShortcut || fnIcon != null) {
             FrameLayout fb = new FrameLayout(this);
             if (tile) {
                 ImageView iv = new ImageView(this);
@@ -5119,7 +5153,7 @@ public class Main extends Activity {
                 base.setStroke(Math.max(1, (int) (1.2f * s)), 0x33FFFFFF);
                 fb.setBackground(base);
                 ImageView iv = new ImageView(this);
-                iv.setImageDrawable(appIcon(t.substring(4)));
+                iv.setImageDrawable(appShortcut ? appIcon(t.substring(4)) : fnIcon);
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 int isz = (int) (bh * 0.46f);
                 FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(isz, isz);
@@ -5130,7 +5164,7 @@ public class Main extends Activity {
             // «روح» الزر: لون مستخرج من الأيقونة نفسها — خلفية داخلية شفافة وحافة، والقاعدة الغامقة زي ما هي
             final int lvl = prefs.getInt("dock_color", 2);
             if (lvl > 0) {
-                int accent = tile ? tileAccent(fnId) : appAccent(t.substring(4));
+                int accent = appShortcut ? appAccent(t.substring(4)) : tileAccent(fnId);
                 float rad = bh * 0.24f * s;
                 View inner = new View(this);
                 GradientDrawable gi = lvl >= 2
@@ -5180,6 +5214,7 @@ public class Main extends Activity {
             Drawable appIc = t.startsWith("app:") ? appIcon(t.substring(4)) : null;
             ImageView iv = new ImageView(this);
             if (appIc != null) iv.setImageDrawable(appIc);
+            else if (fnIcon != null) iv.setImageDrawable(fnIcon);
             else {
                 iv.setImageBitmap(asset("ic/" + dockFn(fnId)[2] + ".png"));
                 iv.setColorFilter(Color.WHITE);
@@ -7716,6 +7751,7 @@ public class Main extends Activity {
             else if ("music".equals(a)) openMusicApp();
             else if ("radio".equals(a)) showRadio();
             else if ("voice".equals(a)) listenCommand();
+            else if ("clima".equals(a)) showWeatherDetail();   // 2.23.0.121: toque en la franja del clima del bar
             else if ("phone".equals(a)) { if (!launchSaved("bt")) toast("اختار برنامج التليفون من زرار البلوتوث"); }
             else if ("play".equals(a) || "next".equals(a) || "prev".equals(a)) {
                 sendMediaKey("next".equals(a) ? KeyEvent.KEYCODE_MEDIA_NEXT : "prev".equals(a) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
@@ -10147,6 +10183,12 @@ public class Main extends Activity {
 
     private void showWeather() {
         showPanelWeather();
+        // 2.23.0.121 (Mohamed): la franja del clima vive en el bar de los botones de volumen (QuickBar)
+        try {
+            if (prefs.getBoolean("weather_on", true) && weatherNow != null)
+                QuickBar.setWeather(Math.round(weatherNow.temp) + "°", I18n.t(Weather.describe(weatherNow.code)));
+            else QuickBar.setWeather("", "");
+        } catch (Throwable ignored) { }
         if (weatherBox == null) return;
         if (!prefs.getBoolean("weather_on", true) || weatherNow == null) { weatherBox.setVisibility(View.GONE); return; }
         weatherBox.setVisibility(View.VISIBLE);
@@ -10855,7 +10897,7 @@ public class Main extends Activity {
         }
         LinearLayout mp = section(body, "Mapa");
         final String[] connKeys = {"both", "aa", "cp", "none"};
-        choice(mp, "Botones de conexión", "Con uno o ninguno, el clima ocupa el espacio libre del mapa",
+        choice(mp, "Botones de conexión", "Con uno o ninguno, el mapa ocupa todo el espacio libre",
             new String[]{"Android Auto y CarPlay", "Solo Android Auto", "Solo CarPlay", "Ninguno"},
             Math.max(0, java.util.Arrays.asList(connKeys).indexOf(prefs.getString("conn_buttons", "both"))), new IntCb() { public void on(int i) {
                 prefs.edit().putString("conn_buttons", connKeys[i]).apply(); rebuild();
