@@ -13,6 +13,8 @@ def brandName = elsadek ? 'Elsadek Car' : 'StradaOS'
 // número de compilación de Elsadek Car (GitHub Actions: run_number): sube la versión en cada compilación para que
 // el botón «Buscar actualizaciones» la detecte
 def buildNum = (project.findProperty('buildNum') ?: '0') as Integer
+// 2.23.0.121: la versión de Elsadek Car no baja de la última publicada; si bajara, «Buscar actualizaciones» no la vería
+if (elsadek && buildNum < 121) buildNum = 121
 
 android {
     namespace 'com.stradaos.launcher'

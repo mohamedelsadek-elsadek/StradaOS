@@ -252,3 +252,5 @@ adb logcat -d | grep -E "FATAL|AndroidRuntime" | tail -60 > capturas/errores.txt
 adb shell dumpsys package $P | grep -E "versionName|firstInstall" > capturas/paquete.txt
 adb shell dumpsys activity services $P | grep -E "ServiceRecord|isForeground" > capturas/servicio.txt
 cat capturas/errores.txt
+# 2.23.0.121: captura de la vista previa (aceite + clima en el bar + barra de 4 botones)
+bash .github/scripts/elsadek-preview.sh || true
