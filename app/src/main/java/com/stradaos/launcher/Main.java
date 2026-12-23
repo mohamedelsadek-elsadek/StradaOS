@@ -4852,7 +4852,12 @@ public class Main extends Activity {
         String custom = prefs.getString("dock_" + i + "_name", "").trim();
         if (custom.length() > 0) return custom;
         String t = dockTarget(i);
-        if (t.startsWith("app:")) return labelOf(t.substring(4));
+        if (t.startsWith("app:")) {
+            String comp = t.substring(4);
+            String pkg = comp.contains("/") ? ComponentName.unflattenFromString(comp).getPackageName() : comp;
+            String ar = APP_AR.get(pkg);
+            return ar != null ? ar : labelOf(comp);
+        }
         String id = t.substring(3);
         if ("music".equals(id)) return I18n.t("Anghami");   // 2.23.0.121: el botón abre Anghami y se llama así
         return "web".equals(id) ? "Navegador" : dockFn(id)[1];
@@ -5126,6 +5131,13 @@ public class Main extends Activity {
 
     private static int withAlpha(int color, int a) { return ((a & 255) << 24) | (color & 0x00FFFFFF); }
 
+    /** Mezcla dos colores: t=0 deja a, t=1 deja b. */
+    private static int mixc(int a, int b, float t) {
+        int ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+        int br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+        return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
+    }
+
     /** Elsadek Car: زرار عريض ملوّن (أيقونة واسم) بدل الدايرة. */
     private void dockBar(final int i, String t, int n) {
         float bw = dockSlotW, w = bw - 8, hgt = compactDock ? boardH - dockTop - 16 : Math.min(78, dockRowH - 4);
@@ -5147,13 +5159,49 @@ public class Main extends Activity {
                 iv.setImageBitmap(asset("ic/t_" + fnId + ".png"));
                 iv.setScaleType(ImageView.ScaleType.FIT_XY);
                 fb.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            } else if (appShortcut) {
+                // 2.23.0.122 (Mohamed): los accesos a apps se dibujan como los azulejos 3D — icono grande en el
+                // centro, relieve (sombra + cara con degradado + brillo + borde) y el color de la marca.
+                int acc = appAccent(t.substring(4));
+                // si el icono es gris (muchas apps del sistema), el azulejo saldría apagado: color vivo de la paleta
+                float mx = Math.max(Math.max((acc >> 16) & 255, (acc >> 8) & 255), acc & 255) / 255f;
+                float mn = Math.min(Math.min((acc >> 16) & 255, (acc >> 8) & 255), acc & 255) / 255f;
+                if (mx < 0.05f || (mx - mn) / Math.max(mx, 0.0001f) < 0.30f) acc = DOCK_COLORS[i % DOCK_COLORS.length];
+                float rad = bh * 0.24f * s;
+                View shadow = new View(this);
+                GradientDrawable sh = new GradientDrawable();
+                sh.setCornerRadius(rad);
+                sh.setColor(withAlpha(mixc(acc, 0xFF000000, 0.75f), 0x88));
+                FrameLayout.LayoutParams shp = new FrameLayout.LayoutParams(-1, -1);
+                shp.topMargin = (int) (3 * s);
+                fb.addView(shadow, shp);
+                GradientDrawable face = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{mixc(acc, 0xFFFFFFFF, 0.55f), acc, mixc(acc, 0xFF000000, 0.52f)});
+                face.setCornerRadius(rad);
+                face.setStroke(Math.max(1, (int) (1.8f * s)), withAlpha(mixc(acc, 0xFFFFFFFF, 0.72f), 0xE6));
+                fb.setBackground(face);
+                View gloss = new View(this);
+                GradientDrawable gl = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x4DFFFFFF, 0x00FFFFFF});
+                gl.setCornerRadius(rad - 1.5f * s);
+                gloss.setBackground(gl);
+                FrameLayout.LayoutParams glp = new FrameLayout.LayoutParams(-1, (int) (bh * 0.46f));
+                glp.topMargin = (int) (1.5f * s);
+                fb.addView(gloss, glp);
+                ImageView iv = new ImageView(this);
+                iv.setImageDrawable(appIcon(t.substring(4)));
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                int isz = (int) (bh * 0.58f);
+                FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(isz, isz);
+                ilp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+                ilp.topMargin = (int) (bh * 0.07f);
+                fb.addView(iv, ilp);
             } else {
                 GradientDrawable base = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF2B3448, 0xFF0D1118});
                 base.setCornerRadius(bh * 0.24f * s);
                 base.setStroke(Math.max(1, (int) (1.2f * s)), 0x33FFFFFF);
                 fb.setBackground(base);
                 ImageView iv = new ImageView(this);
-                iv.setImageDrawable(appShortcut ? appIcon(t.substring(4)) : fnIcon);
+                iv.setImageDrawable(fnIcon);
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 int isz = (int) (bh * 0.46f);
                 FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(isz, isz);
@@ -5163,7 +5211,7 @@ public class Main extends Activity {
             }
             // «روح» الزر: لون مستخرج من الأيقونة نفسها — خلفية داخلية شفافة وحافة، والقاعدة الغامقة زي ما هي
             final int lvl = prefs.getInt("dock_color", 2);
-            if (lvl > 0) {
+            if (lvl > 0 && !appShortcut) {
                 int accent = appShortcut ? appAccent(t.substring(4)) : tileAccent(fnId);
                 float rad = bh * 0.24f * s;
                 View inner = new View(this);
@@ -9820,6 +9868,17 @@ public class Main extends Activity {
     }
 
     /** Nombre visible de un paquete o de un componente guardado. */
+    /** 2.23.0.122 (Mohamed): nombre en árabe para las apps cuyo nombre viene en latín. */
+    private static final java.util.Map<String, String> APP_AR = new java.util.HashMap<String, String>();
+    static {
+        APP_AR.put("com.anghami", "أنغامي");
+        APP_AR.put("com.google.android.youtube", "يوتيوب");
+        APP_AR.put("com.google.android.apps.youtube.music", "يوتيوب ميوزيك");
+        APP_AR.put("com.spotify.music", "سبوتيفاي");
+        APP_AR.put("com.google.android.apps.maps", "خرايط جوجل");
+        APP_AR.put("com.waze", "ويز");
+    }
+
     private String labelOf(String pkgOrComponent) {
         try {
             String pkg = pkgOrComponent.contains("/") ? ComponentName.unflattenFromString(pkgOrComponent).getPackageName() : pkgOrComponent;
