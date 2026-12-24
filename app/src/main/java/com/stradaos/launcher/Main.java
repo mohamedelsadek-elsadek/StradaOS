@@ -255,6 +255,18 @@ public class Main extends Activity {
             e.putString("dock_style", "bar");
             e.apply();
         }
+        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init9", false)) {
+            // 2.23.0.124 (Mohamed, 24 dic): el orden de la barra, cada app con su propia identidad:
+            // إذاعة القرآن (en línea) · يوتيوب · Apps · راديو نت · راديو FM · أنغامي · Spotify
+            SharedPreferences.Editor e = prefs.edit().putBoolean("elsadek_init9", true);
+            for (int k = 0; k < 12; k++) e.remove("dock_" + k).remove("dock_" + k + "_name");
+            String[] d9 = {"fn:quran", "app:com.google.android.youtube", "fn:apps", "fn:netradio", "fn:radio",
+                "app:com.anghami", "app:com.spotify.music"};
+            for (int k = 0; k < d9.length; k++) e.putString("dock_" + k, d9[k]);
+            e.putInt("dock_count", d9.length);
+            e.putString("dock_style", "bar");
+            e.apply();
+        }
         if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init5", false)) {
             // 2.23.0.81: Mohamed eligió «fuerte»; lo aplicamos una vez también a quien tenía guardado el valor viejo (suave)
             prefs.edit().putBoolean("elsadek_init5", true).putInt("dock_color", 2).apply();
@@ -4889,6 +4901,7 @@ public class Main extends Activity {
         {"netradio", "Radio por internet", "radio"},
         {"phone", "Teléfono", "call"}, {"split", "Pantalla dividida", "vertical_split"}, {"video", "Video", "ondemand_video"},
         {"settings", "Ajustes", "settings"}, {"apps", "Apps", "apps"},
+        {"quran", "Corán (en línea)", "mosque"},
     };
 
     /** Función de fábrica del botón i según la cantidad de botones: «Apps» siempre al final (2.19). Con 7, lo de siempre. */
@@ -4908,8 +4921,8 @@ public class Main extends Activity {
     private String dockTarget(int i) {
         String t = prefs.getString("dock_" + i, null);
         if (t != null && t.startsWith("app:")) {
-            ComponentName cn = ComponentName.unflattenFromString(t.substring(4));
-            if (cn != null && installed(cn.getPackageName())) return t;
+            String pkg = pkgOf(t.substring(4));
+            if (pkg.length() > 0 && (installed(pkg) || BRAND_ICON.containsKey(pkg))) return t;
             t = null;
         }
         return t != null ? t : "fn:" + dockDefault(i);
@@ -4927,6 +4940,7 @@ public class Main extends Activity {
         }
         String id = t.substring(3);
         if ("music".equals(id)) return I18n.t("Anghami");   // 2.23.0.121: el botón abre Anghami y se llama así
+        if ("quran".equals(id)) return "إذاعة القرآن";       // 2.23.0.124 (Mohamed): Corán en línea
         return "web".equals(id) ? "Navegador" : dockFn(id)[1];
     }
 
@@ -5155,6 +5169,8 @@ public class Main extends Activity {
         Integer c = tileAccents.get(key);
         if (c != null) return c;
         int col = 0xFF7DD3FC;
+        Integer brand = BRAND_COLOR.get(pkgOf(component));
+        if (brand != null && !installed(pkgOf(component))) return brand;
         try {
             Drawable d = appIcon(component);
             if (d != null) {
@@ -5213,7 +5229,9 @@ public class Main extends Activity {
         final String fnId = t.startsWith("fn:") ? t.substring(3) : dockDefault(i);
         final boolean appShortcut = t.startsWith("app:");
         // 2.23.0.121 (Mohamed): el botón de música se llama «أنغامي» y lleva el ícono real de la app Anghami
-        final Drawable fnIcon = appShortcut ? null : ("music".equals(fnId) ? anghamiIcon() : null);
+        final Drawable fnIcon = appShortcut ? null
+            : ("music".equals(fnId) ? anghamiIcon()
+            : "quran".equals(fnId) ? new android.graphics.drawable.BitmapDrawable(getResources(), asset("ic/mosque.png")) : null);
         boolean tile = !appShortcut && fnIcon == null && hasTile(fnId);
         // Azulejo 3D (Elsadek Car): llena todo el hueco del botón, con el nombre encima del azulejo abajo.
         // Los accesos directos a apps usan el mismo azulejo, con el icono real de la app dentro.
@@ -5255,7 +5273,11 @@ public class Main extends Activity {
                 glp.topMargin = (int) (1.5f * s);
                 fb.addView(gloss, glp);
                 ImageView iv = new ImageView(this);
-                iv.setImageDrawable(appIcon(t.substring(4)));
+                Drawable dic = appIcon(t.substring(4));
+                String bi = BRAND_ICON.get(pkgOf(t.substring(4)));
+                if (dic != null) iv.setImageDrawable(dic);
+                else if (bi != null) iv.setImageBitmap(asset(bi));
+                else iv.setImageDrawable(appIcon(t.substring(4)));
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 int isz = (int) (bh * 0.58f);
                 FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(isz, isz);
@@ -5363,14 +5385,22 @@ public class Main extends Activity {
     private void runDock(int i) {
         String t = dockTarget(i);
         if (t.startsWith("app:")) {
+            String comp = t.substring(4), pkg = pkgOf(comp);
+            if (!installed(pkg)) { openStore(pkg); return; }   // 2.23.0.124: sin la app, se abre la tienda
             try {
-                Intent it = new Intent(Intent.ACTION_MAIN);
-                it.addCategory(Intent.CATEGORY_LAUNCHER);
-                it.setComponent(ComponentName.unflattenFromString(t.substring(4)));
+                Intent it;
+                if (comp.contains("/")) {
+                    it = new Intent(Intent.ACTION_MAIN);
+                    it.addCategory(Intent.CATEGORY_LAUNCHER);
+                    it.setComponent(ComponentName.unflattenFromString(comp));
+                } else {
+                    it = getPackageManager().getLaunchIntentForPackage(pkg);
+                    if (it == null) { openStore(pkg); return; }
+                }
                 it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
                 startActivity(it);
             } catch (Throwable e) {
-                toast("No se pudo abrir «" + dockName(i) + "». Déjalo presionado para elegir otra app.");
+                openStore(pkg);
             }
             return;
         }
@@ -5394,7 +5424,49 @@ public class Main extends Activity {
         else if ("video".equals(id)) openVideo();
         else if ("nav_home".equals(id)) navigateSavedSlot("nav_home", "Casa");
         else if ("nav_work".equals(id)) navigateSavedSlot("nav_work", "Trabajo");
+        else if ("quran".equals(id)) playQuran();
         else openDrawer();
+    }
+
+    /** 2.23.0.124: «إذاعة القرآن» del dock — pone una emisora del Corán al instante (por internet). */
+    private void playQuran() {
+        toast(I18n.t("Conectando…"));
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    java.util.List<NetRadio.Station> l = NetRadio.fetchCategory("quran");
+                    if (l == null || l.isEmpty()) throw new Exception("sin emisoras");
+                    NetRadio.Station pick = l.get(0);
+                    for (NetRadio.Station x : l) {
+                        String n = arNorm(x.name);
+                        if (n.contains("قران") || n.contains("quran") || n.contains("قرآن")) { pick = x; break; }
+                    }
+                    NetRadio.play(Main.this, pick);
+                    runOnUiThread(new Runnable() { public void run() { renderTrack(); } });
+                } catch (Throwable e) {
+                    runOnUiThread(new Runnable() { public void run() { toast(I18n.t("No se pudo conectar")); } });
+                }
+            }
+        }).start();
+    }
+
+    /** Abre la ficha de la app en la tienda (Play Store; si no hay, el navegador). */
+    private void openStore(String pkg) {
+        if (pkg == null || pkg.length() == 0) return;
+        try {
+            Intent it = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=" + pkg));
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(it);
+            return;
+        } catch (Throwable ignored) { }
+        try {
+            Intent it = new Intent(Intent.ACTION_VIEW,
+                android.net.Uri.parse("https://play.google.com/store/apps/details?id=" + pkg));
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(it);
+        } catch (Throwable e) {
+            toast(I18n.t("Esta app no está instalada") + ": " + pkg);
+        }
     }
 
     private static String arNorm(String t) {
@@ -9936,6 +10008,28 @@ public class Main extends Activity {
 
     /** Nombre visible de un paquete o de un componente guardado. */
     /** 2.23.0.122 (Mohamed): nombre en árabe para las apps cuyo nombre viene en latín. */
+    /** 2.23.0.124 (Mohamed): marca de cada app conocida (color y logo propios), para que el azulejo tenga su
+     *  identidad aunque la app no esté instalada todavía (o en el simulador). */
+    static final java.util.Map<String, Integer> BRAND_COLOR = new java.util.HashMap<String, Integer>();
+    static final java.util.Map<String, String> BRAND_ICON = new java.util.HashMap<String, String>();
+    static {
+        BRAND_COLOR.put("com.google.android.youtube", 0xFFFF0033);
+        BRAND_COLOR.put("com.google.android.apps.youtube.music", 0xFFFF0000);
+        BRAND_COLOR.put("com.anghami", 0xFF7C3AED);
+        BRAND_COLOR.put("com.spotify.music", 0xFF1DB954);
+        BRAND_ICON.put("com.google.android.youtube", "ic/youtube.png");
+        BRAND_ICON.put("com.google.android.apps.youtube.music", "ic/youtube.png");
+        BRAND_ICON.put("com.anghami", "ic/anghami.png");
+        BRAND_ICON.put("com.spotify.music", "ic/spotify.png");
+    }
+
+    /** Paquete de un destino «app:…» que puede venir como paquete suelto o como paquete/actividad. */
+    static String pkgOf(String comp) {
+        if (comp == null) return "";
+        int k = comp.indexOf('/');
+        return k > 0 ? comp.substring(0, k) : comp;
+    }
+
     private static final java.util.Map<String, String> APP_AR = new java.util.HashMap<String, String>();
     static {
         APP_AR.put("com.anghami", "أنغامي");
