@@ -4741,7 +4741,7 @@ public class Main extends Activity {
             float pad = 12 * s;
             if (cardH >= audW * 1.15f) {
                 // tarjeta alta (columna lateral): carátula grande arriba, textos centrados y botones abajo
-                float A2 = Math.min(audW - 2 * pad, cardH * 0.52f);
+                float A2 = Math.min(audW - 2 * pad, cardH * 0.62f);
                 place(card, playerArt, (audW - A2) / 2, 32 * s, A2, A2);
                 float ty = 32 * s + A2 + 12 * s;
                 trackTv = tv("Nada sonando", 18, 0xFFF2EDFF, true);

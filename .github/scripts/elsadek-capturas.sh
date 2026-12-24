@@ -20,8 +20,10 @@ adb logcat -c
 shot() { sleep "$2"; adb exec-out screencap -p > "capturas/$1.png"; }
 adb shell am start -n $A --es prueba saltar; sleep 8
 adb shell am start -n $A --es prueba odo-demo; sleep 2
-# 2.23.0.124: tarjeta de audio con una cancion de ejemplo (caratula, tiempo y transporte)
-adb shell am start -n $A --es prueba pista-demo; sleep 3
+# 2.23.0.124: tarjeta de audio con una cancion de ejemplo (caratula, tiempo y transporte).
+# Hay que cerrar la app antes: un segundo «am start» no vuelve a entrar en onCreate y el gancho no se aplica.
+adb shell am force-stop $P; sleep 1
+adb shell am start -n $A --es prueba pista-demo; sleep 8
 adb emu geo fix 31.2358 30.0445
 # el clima a veces tarda en cargar: se pide otra vez justo antes de la foto para que la franja no salga vacía
 adb shell am start -n $A --es prueba clima-ya; shot 1-inicio 10
