@@ -28,6 +28,7 @@ adb emu geo fix 31.2358 30.0445
 adb shell am start -n $A --es prueba clima-ya; sleep 3
 # 2.23.0.124: cancion de ejemplo justo antes de la foto, para que la tarjeta de audio salga con caratula,
 # tiempo y barra de avance (el aviso se aplica al vuelo, sin cerrar la app)
+adb shell am start -n $A --es prueba dock-elsadek; sleep 3
 adb shell am start -n $A --es prueba pista-demo; shot 1-inicio 4
 # معاينة سريعة: الرئيسية + التابلوه بأرقام تجريبية
 adb shell am start -n $A --es prueba obd-demo; shot 36-obd-tres 4

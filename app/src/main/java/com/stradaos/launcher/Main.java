@@ -1084,6 +1084,17 @@ public class Main extends Activity {
                 else if ("clima".equals(v)) showWeatherDetail();
                 else if ("clima-ya".equals(v)) refreshWeatherNow();   // capturas: reintenta el clima ahora mismo
                 else if ("camara-diag".equals(v)) camDiag();          // capturas: pantalla de فحص الكاميرا
+                else if ("dock-elsadek".equals(v)) {   // pruebas: la barra de nueve accesos de Mohamed, tal cual
+                    SharedPreferences.Editor de = prefs.edit();
+                    for (int k = 0; k < 12; k++) de.remove("dock_" + k).remove("dock_" + k + "_name");
+                    String[] dk = {"fn:quran", "app:com.google.android.youtube", "fn:apps", "fn:netradio", "fn:radio",
+                        "app:com.anghami", "app:com.spotify.music", "fn:bt", "fn:settings"};
+                    for (int k = 0; k < dk.length; k++) de.putString("dock_" + k, dk[k]);
+                    de.putInt("dock_count", dk.length).putString("dock_style", "bar");
+                    de.putBoolean("elsadek_init10", true);
+                    de.apply();
+                    rebuild();
+                }
                 else if ("dock-mix".equals(v)) {   // capturas: barra como la de Mohamed, con accesos directos a apps mezclados
                     String[] pk = {"com.google.android.youtube", "com.android.chrome", "com.google.android.apps.photos"};
                     SharedPreferences.Editor e = prefs.edit().putString("dock_style", "bar").putInt("dock_count", 7);
