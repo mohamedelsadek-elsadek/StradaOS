@@ -255,10 +255,10 @@ public class Main extends Activity {
             e.putString("dock_style", "bar");
             e.apply();
         }
-        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init9", false)) {
+        if (getResources().getBoolean(R.bool.extras_on) && !prefs.getBoolean("elsadek_init10", false)) {
             // 2.23.0.124 (Mohamed, 24 dic): el orden de la barra, cada app con su propia identidad:
             // إذاعة القرآن (en línea) · يوتيوب · Apps · راديو نت · راديو FM · أنغامي · Spotify
-            SharedPreferences.Editor e = prefs.edit().putBoolean("elsadek_init9", true);
+            SharedPreferences.Editor e = prefs.edit().putBoolean("elsadek_init10", true);
             for (int k = 0; k < 12; k++) e.remove("dock_" + k).remove("dock_" + k + "_name");
             // 2.23.0.124 (Mohamed, 24 dic, segunda respuesta): nueve accesos. Cámara, navegador y archivos salen de
             // la barra (siguen disponibles al mantener pulsado un botón o en Ajustes).
@@ -4752,41 +4752,45 @@ public class Main extends Activity {
             sourceTv.setTextColor(ANG);
             playerArt.setFancy(true);
             playerArt.setAccent(ANG);
-            float pad = 12 * s;
+            float pad = 12;
             if (cardH >= audW * 1.15f) {
-                // tarjeta alta (columna lateral): carátula grande arriba, textos centrados y botones abajo
-                float A2 = Math.min(audW - 2 * pad, cardH * 0.52f);
-                place(card, playerArt, (audW - A2) / 2, 32 * s, A2, A2);
-                float ty = 32 * s + A2 + 12 * s;
+                // tarjeta alta (columna lateral): carátula arriba, textos centrados y botones abajo.
+                // 2.23.0.124: todo en las mismas unidades que cardH/audW (place() ya multiplica por s); antes se
+                // mezclaban y con s=1.2 el tiempo quedaba debajo del botón de play.
+                float ps0 = Math.min(54, cardH * 0.30f);
+                float room = cardH - 32 - 78 - ps0 - 16;          // alto que le queda a la carátula
+                float A2 = Math.min(audW - 2 * pad, Math.max(60, room));
+                place(card, playerArt, (audW - A2) / 2, 32, A2, A2);
+                float ty = 32 + A2 + 12;
                 trackTv = tv("Nada sonando", 18, 0xFFF2EDFF, true);
                 trackTv.setGravity(Gravity.CENTER);
                 trackTv.setSingleLine(true);
                 trackTv.setEllipsize(TextUtils.TruncateAt.END);
-                place(card, trackTv, 14 * s, ty, audW - 28 * s, 24 * s);
+                place(card, trackTv, 14, ty, audW - 28, 24);
                 artistTv = tv("Radio, Bluetooth o USB", 13, 0xFFB9A9D6, false);
                 artistTv.setGravity(Gravity.CENTER);
                 artistTv.setSingleLine(true);
                 artistTv.setEllipsize(TextUtils.TruncateAt.END);
-                place(card, artistTv, 14 * s, ty + 26 * s, audW - 28 * s, 20 * s);
+                place(card, artistTv, 14, ty + 26, audW - 28, 20);
                 timePosTv = tv("", 12, 0xFF8E7DB0, false);
                 timePosTv.setGravity(Gravity.CENTER);
-                place(card, timePosTv, 14 * s, ty + 48 * s, audW - 28 * s, 18 * s);
+                place(card, timePosTv, 14, ty + 48, audW - 28, 18);
             } else {
                 float A = Math.min(audW * 0.40f, cardH * 0.50f);
-                place(card, playerArt, pad, 30 * s, A, A);
-                float tx = pad + A + 11 * s, tw = audW - tx - pad;
+                place(card, playerArt, pad, 30, A, A);
+                float tx = pad + A + 11, tw = audW - tx - pad;
                 trackTv = tv("Nada sonando", 16, 0xFFF2EDFF, true);
                 trackTv.setSingleLine(true);
                 trackTv.setEllipsize(TextUtils.TruncateAt.END);
-                place(card, trackTv, tx, 36 * s, tw, 22 * s);
+                place(card, trackTv, tx, 36, tw, 22);
                 artistTv = tv("Radio, Bluetooth o USB", 12, 0xFFB9A9D6, false);
                 artistTv.setSingleLine(true);
                 artistTv.setEllipsize(TextUtils.TruncateAt.END);
-                place(card, artistTv, tx, 59 * s, tw, 18 * s);
+                place(card, artistTv, tx, 59, tw, 18);
                 timePosTv = tv("", 11, 0xFF8E7DB0, false);
-                place(card, timePosTv, tx, 80 * s, tw, 16 * s);
+                place(card, timePosTv, tx, 80, tw, 16);
             }
-            float ps = Math.min(54 * s, cardH * 0.30f), bs = ps * 0.72f, gap = 7 * s;
+            float ps = Math.min(54, cardH * 0.30f), bs = ps * 0.72f, gap = 7;
             float x0 = (audW - (bs * 2 + ps + gap * 2)) / 2, yb = cardH - pad - ps;
             prev = circleIcon("skip_previous", bs, bs / 2, BTN);
             play = circleIcon("play_arrow", ps, ps * 0.46f, RED);
