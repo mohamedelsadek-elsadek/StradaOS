@@ -18,8 +18,37 @@ public class FrameKeys extends AccessibilityService {
     static volatile KeyCb onTest;
     interface KeyCb { void key(int code); }
 
-    @Override protected void onServiceConnected() { running = true; inst = this; android.util.Log.i("ElsadekKeys", "servicio conectado"); }
-    @Override public boolean onUnbind(Intent intent) { running = false; inst = null; return super.onUnbind(intent); }
+    /** 2.23.0.125 (Mohamed): el teclado se ve desde aquí con cualquier app delante (dialer, WhatsApp, Ajustes). */
+    private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable vigia = new Runnable() {
+        public void run() {
+            try {
+                boolean on = tecladoAbierto();
+                if (on != QuickBar.typing) QuickBar.setTyping(on);   // esconde el bar mientras se escribe
+            } catch (Throwable ignored) { }
+            h.postDelayed(this, 700);
+        }
+    };
+
+    /** ¿Hay una ventana de teclado (IME) en pantalla? */
+    private boolean tecladoAbierto() {
+        try {
+            java.util.List<android.view.accessibility.AccessibilityWindowInfo> ws = getWindows();
+            if (ws == null) return false;
+            for (android.view.accessibility.AccessibilityWindowInfo w : ws) {
+                if (w != null && w.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) return true;
+            }
+        } catch (Throwable ignored) { }
+        return false;
+    }
+
+    @Override protected void onServiceConnected() {
+        running = true; inst = this;
+        android.util.Log.i("ElsadekKeys", "servicio conectado");
+        h.removeCallbacks(vigia); h.postDelayed(vigia, 1500);
+    }
+    @Override public boolean onUnbind(Intent intent) { running = false; inst = null; h.removeCallbacks(vigia); return super.onUnbind(intent); }
+    @Override public void onDestroy() { h.removeCallbacks(vigia); super.onDestroy(); }
 
     /** زرار الرجوع من شريط التحكم العائم: أندرويد مش بيسمح لأي تطبيق يبعت BACK لوحده، فبينبع من هنا. */
     static boolean globalBack() {

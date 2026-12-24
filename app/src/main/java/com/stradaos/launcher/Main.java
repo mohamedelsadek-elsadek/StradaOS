@@ -1092,6 +1092,7 @@ public class Main extends Activity {
                     prefs.edit().putString("dock_style", "bar").apply();
                     rebuild();
                 }
+                else if ("teclado-demo".equals(v)) tecladoDemo();   // pruebas: campo de texto con el teclado abierto
                 else if ("dock-mix".equals(v)) {   // capturas: barra como la de Mohamed, con accesos directos a apps mezclados
                     String[] pk = {"com.google.android.youtube", "com.android.chrome", "com.google.android.apps.photos"};
                     SharedPreferences.Editor e = prefs.edit().putString("dock_style", "bar").putInt("dock_count", 7);
@@ -1318,6 +1319,25 @@ public class Main extends Activity {
         dockShown(!on);
         try { QuickBar.setTyping(on); } catch (Throwable ignored) { }   // el bar flotante tambien se aparta
         try { immersive(); } catch (Throwable ignored) { }
+    }
+
+    /** Prueba (2.23.0.125): abre un campo de texto y el teclado, para ver que la última fila queda libre. */
+    private void tecladoDemo() {
+        final android.widget.EditText et = field();
+        et.setSingleLine(true);
+        et.setInputType(android.text.InputType.TYPE_CLASS_TEXT);
+        et.setHint("اكتب هنا…");
+        new TB(this, dlg()).setTitle("تجربة الكيبورد")
+            .setMessage("الشريط السفلي لازم يختفي والصف الأخير من الكيبورد يبان كامل")
+            .setView(et).setNegativeButton("Cerrar", null).show();
+        et.postDelayed(new Runnable() { public void run() {
+            try {
+                et.requestFocus();
+                android.view.inputmethod.InputMethodManager im =
+                    (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+                im.showSoftInput(et, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            } catch (Throwable ignored) { }
+        } }, 800);
     }
 
     private void dockShown(boolean on) {

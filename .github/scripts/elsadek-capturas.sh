@@ -255,6 +255,18 @@ adb shell am start -n $A --es prueba dividir-demo; sleep 8
 adb exec-out screencap -p > capturas/12-dividida-tercio.png
 adb shell am stack list | grep -E "taskId=.*(chrome|settings)" > capturas/dividida-tercio.txt
 { adb logcat -d | grep -E "ElsadekSplit" | tail -3; adb shell am stack list; } > capturas/dividida.txt 2>&1
+# 2.23.0.125: el teclado abierto no debe quedar debajo del bar flotante (Mohamed: «الشريط بيبوظ الكيبورد»)
+adb shell am start -n $A --es prueba barra; sleep 4
+adb shell am start -n $A --es prueba teclado-demo; sleep 6
+adb shell input text "12345"; sleep 3
+adb exec-out screencap -p > capturas/40-teclado-propio.png
+adb shell input keyevent KEYCODE_BACK; sleep 2
+adb shell am start -n $A --es prueba inicio; sleep 3
+adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main; sleep 10
+adb shell input tap 640 92; sleep 4
+adb shell input text "elsadek"; sleep 3
+adb exec-out screencap -p > capturas/41-teclado-chrome.png
+adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
 adb logcat -d | grep -E "FATAL|AndroidRuntime" | tail -60 > capturas/errores.txt
 adb shell dumpsys package $P | grep -E "versionName|firstInstall" > capturas/paquete.txt
 adb shell dumpsys activity services $P | grep -E "ServiceRecord|isForeground" > capturas/servicio.txt
