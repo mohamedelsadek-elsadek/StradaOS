@@ -15,6 +15,9 @@ adb shell setprop persist.sys.timezone Africa/Cairo
 adb shell cmd location set-location-enabled true || true
 adb emu geo fix 31.2357 30.0444
 adb install -r -g app/build/outputs/apk/debug/*.apk
+# 2.23.0.124: el emulador de GitHub conserva datos de pruebas anteriores; se borran para que la app arranque
+# como una instalación nueva y se vea la barra por defecto de verdad.
+adb shell pm clear $P >/dev/null 2>&1 || true
 adb shell pm grant $P android.permission.ACCESS_FINE_LOCATION || true
 adb logcat -c
 shot() { sleep "$2"; adb exec-out screencap -p > "capturas/$1.png"; }
