@@ -256,10 +256,17 @@ adb exec-out screencap -p > capturas/12-dividida-tercio.png
 adb shell am stack list | grep -E "taskId=.*(chrome|settings)" > capturas/dividida-tercio.txt
 { adb logcat -d | grep -E "ElsadekSplit" | tail -3; adb shell am stack list; } > capturas/dividida.txt 2>&1
 # 2.23.0.125: el teclado abierto no debe quedar debajo del bar flotante (Mohamed: «الشريط بيبوظ الكيبورد»)
+# el servicio de accesibilidad tiene que estar activo ANTES: es el que ve la ventana del teclado
+adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+adb shell settings put secure enabled_accessibility_services $P/com.stradaos.launcher.FrameKeys
+adb shell settings put secure accessibility_enabled 1; sleep 6
+adb shell dumpsys accessibility | grep -iE "FrameKeys|Bound services" | head -4 > capturas/teclado-servicio.txt
+adb logcat -c
 adb shell am start -n $A --es prueba barra; sleep 4
 adb shell am start -n $A --es prueba teclado-demo; sleep 6
 adb shell input text "12345"; sleep 3
 adb exec-out screencap -p > capturas/40-teclado-propio.png
+adb logcat -d | grep -E "ElsadekBar|ElsadekKeys" | tail -30 > capturas/teclado-log.txt
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell am start -n $A --es prueba inicio; sleep 3
 adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main; sleep 10

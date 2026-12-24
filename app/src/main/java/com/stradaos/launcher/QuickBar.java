@@ -113,6 +113,7 @@ public class QuickBar extends Service {
 
     /** Oculta (o devuelve) el bar mientras el teclado esta abierto. */
     static void setTyping(final boolean on) {
+        android.util.Log.i("ElsadekBar", "typing=" + on);
         typing = on;
         final QuickBar q = inst;
         if (q == null) return;
@@ -205,6 +206,7 @@ public class QuickBar extends Service {
     // ───────────────────────── الشريط ─────────────────────────
 
     private void show() {
+        android.util.Log.i("ElsadekBar", "show showing=" + showing + " typing=" + typing);
         if (showing || blackFront || typing) return;
         try {
             wm = (WindowManager) getSystemService(WINDOW_SERVICE);
@@ -215,6 +217,7 @@ public class QuickBar extends Service {
     }
 
     private void hide() {
+        android.util.Log.i("ElsadekBar", "hide");
         showing = false;
         h.removeCallbacks(tick);
         cancelRepeat();

@@ -1314,6 +1314,7 @@ public class Main extends Activity {
      * última fila del teclado (la del cambio de idioma) quede libre. Al cerrarlo vuelve todo como estaba.
      */
     private void imeChanged(boolean on) {
+        android.util.Log.i("ElsadekBar", "ime=" + on);
         if (kbOn == on) return;
         kbOn = on;
         dockShown(!on);
