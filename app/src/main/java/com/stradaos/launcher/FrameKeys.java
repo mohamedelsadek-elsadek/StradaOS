@@ -20,7 +20,8 @@ public class FrameKeys extends AccessibilityService {
 
     /** 2.23.0.125 (Mohamed): el teclado se ve desde aquí con cualquier app delante (dialer, WhatsApp, Ajustes). */
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
-    private long imeVisto;   // última vez que se vio la ventana del teclado
+    private long imeVisto;
+    private String ultimas = "";   // última vez que se vio la ventana del teclado
     private final Runnable vigia = new Runnable() {
         public void run() {
             try {
@@ -29,6 +30,15 @@ public class FrameKeys extends AccessibilityService {
                 // el teclado sigue "abierto" 2,5 s después de verlo: al abrirse, la lista de ventanas
                 // tarda un momento en traerlo y el bar no debe reaparecer en ese hueco
                 boolean on = ahora - imeVisto < 2500;
+                // diagnóstico: qué ventanas ve el servicio (se quita cuando esté comprobado)
+                try {
+                    java.util.List<android.view.accessibility.AccessibilityWindowInfo> ws = getWindows();
+                    StringBuilder sb = new StringBuilder();
+                    if (ws != null) for (android.view.accessibility.AccessibilityWindowInfo w : ws)
+                        sb.append(w == null ? "?" : String.valueOf(w.getType())).append(',');
+                    String marca = sb.toString();
+                    if (!marca.equals(ultimas)) { ultimas = marca; android.util.Log.i("ElsadekKeys", "ventanas=" + marca + " ime=" + on); }
+                } catch (Throwable t) { android.util.Log.i("ElsadekKeys", "ventanas err " + t); }
                 if (on != QuickBar.typing) QuickBar.setTyping(on);   // esconde el bar mientras se escribe
             } catch (Throwable ignored) { }
             h.postDelayed(this, 700);
@@ -61,7 +71,16 @@ public class FrameKeys extends AccessibilityService {
         if (f == null) return false;
         try { return f.performGlobalAction(GLOBAL_ACTION_BACK); } catch (Throwable e) { return false; }
     }
-    @Override public void onAccessibilityEvent(AccessibilityEvent e) { }
+    @Override public void onAccessibilityEvent(AccessibilityEvent e) {
+        // 2.23.0.126: el teclado cambia de ventana; se mira en el acto además del vigilante periódico
+        try {
+            if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+                boolean on = tecladoAbierto();
+                if (on) imeVisto = android.os.SystemClock.elapsedRealtime();
+                if (on != QuickBar.typing) QuickBar.setTyping(on);
+            }
+        } catch (Throwable ignored) { }
+    }
     @Override public void onInterrupt() { }
 
     @Override
