@@ -4792,11 +4792,16 @@ public class Main extends Activity {
             place(card, prev, x0, yb + (ps - bs) / 2, bs, bs);
             place(card, play, x0 + bs + gap, yb, ps, ps);
             place(card, next, x0 + bs + gap + ps + gap, yb + (ps - bs) / 2, bs, bs);
-            // la lupa (buscar musica) queda dentro de la tarjeta, alineada con la fila de botones
+            // 2.23.0.124: la lupa (buscar musica) va arriba a la derecha, junto a la etiqueta de la marca: así no
+            // tapa ni el tiempo ni la fila de botones. La etiqueta de la fuente se acorta para dejarle sitio.
+            FrameLayout.LayoutParams slp = (FrameLayout.LayoutParams) sourceTv.getLayoutParams();
+            if (slp != null) slp.width = (int) ((audW - 118) * s);
             FrameLayout.LayoutParams llp = (FrameLayout.LayoutParams) lupa.getLayoutParams();
             if (llp != null) {
-                llp.leftMargin = (int) (14 * s);
-                llp.topMargin = (int) (yb + (ps - 30 * s) / 2);
+                llp.width = (int) (26 * s);
+                llp.height = (int) (26 * s);
+                llp.leftMargin = (int) ((audW - 40) * s);
+                llp.topMargin = (int) (8 * s);
             }
         } else {
         // carátula un poco más chica y textos más arriba y más altos: con fuentes de sistema altas (Android 13+)
