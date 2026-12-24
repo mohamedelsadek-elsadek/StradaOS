@@ -4780,6 +4780,12 @@ public class Main extends Activity {
             place(card, prev, x0, yb + (ps - bs) / 2, bs, bs);
             place(card, play, x0 + bs + gap, yb, ps, ps);
             place(card, next, x0 + bs + gap + ps + gap, yb + (ps - bs) / 2, bs, bs);
+            // la lupa (buscar musica) queda dentro de la tarjeta, alineada con la fila de botones
+            FrameLayout.LayoutParams llp = (FrameLayout.LayoutParams) lupa.getLayoutParams();
+            if (llp != null) {
+                llp.leftMargin = (int) (14 * s);
+                llp.topMargin = (int) (yb + (ps - 30 * s) / 2);
+            }
         } else {
         // carátula un poco más chica y textos más arriba y más altos: con fuentes de sistema altas (Android 13+)
         // la última línea quedaba cortada contra el botón ▶ (issue #18)
