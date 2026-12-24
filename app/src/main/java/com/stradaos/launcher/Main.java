@@ -99,7 +99,7 @@ public class Main extends Activity {
     private FrameLayout root;
     /** Vistas del dock (fondo + botones): se ocultan mientras el teclado está abierto (2.23.1, Mohamed). */
     private final java.util.ArrayList<View> dockViews = new java.util.ArrayList<View>();
-    private boolean kbOn, kbForceNav;
+    private boolean kbOn;
     /** Aviso desde las ventanas (Dlg): el teclado se abrió o se cerró. */
     interface ImeCb { void onIme(boolean on); }
     static ImeCb imeCb;
@@ -1271,7 +1271,11 @@ public class Main extends Activity {
         // 2.21.1 (PR #26 de wsx79): «Ocultar la barra del sistema» esconde también la barra de navegación (abajo o
         // al costado, como la del Ottocast P3), igual que Waze a pantalla completa; deslizando desde el borde vuelve
         // un momento. Solo desde Android 4.4: antes no existe el modo inmersivo y la barra volvería encima al tocar.
-        int nav = SDK >= 19 && (kbForceNav || (prefs != null && prefs.getBoolean("hide_navbar", false)))
+        // 2.23.0.123 (Mohamed, 24 dic 2026): con el teclado abierto la barra de navegación se deja visible. Si se
+        // esconde, el sistema cree que hay sitio hasta el borde y la última fila del teclado (0 * # ( ) =) queda
+        // debajo de la barra del equipo.
+        boolean navHide = !kbOn && prefs != null && prefs.getBoolean("hide_navbar", false);
+        int nav = SDK >= 19 && navHide
                 ? View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION : 0;
         try {
             getWindow().getDecorView().setSystemUiVisibility(
@@ -1289,7 +1293,6 @@ public class Main extends Activity {
     private void imeChanged(boolean on) {
         if (kbOn == on) return;
         kbOn = on;
-        kbForceNav = on;
         dockShown(!on);
         try { QuickBar.setTyping(on); } catch (Throwable ignored) { }   // el bar flotante tambien se aparta
         try { immersive(); } catch (Throwable ignored) { }

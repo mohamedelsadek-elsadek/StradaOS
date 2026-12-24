@@ -21,6 +21,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.widget.AbsListView;
 import android.widget.AdapterView;
 import android.widget.BaseAdapter;
@@ -111,6 +112,9 @@ class Dlg extends AlertDialog {
     protected void onCreate(Bundle b) {
         // A propósito sin super.onCreate(): ahí AlertDialog instala su diseño del sistema; aquí el contenido es propio.
         Window w = getWindow();
+        // 2.23.0.123: la ventana se encoge con el teclado abierto, para que su última fila quede dentro de la zona
+        // segura y no debajo de la barra del equipo.
+        try { w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE); } catch (Throwable ignored) { }
         try { w.requestFeature(Window.FEATURE_NO_TITLE); } catch (Throwable ignored) { }
         w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         // en Android 4.x la ventana del diálogo es opaca: sin esto, las esquinas redondeadas salen negras
