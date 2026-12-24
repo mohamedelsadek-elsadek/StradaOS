@@ -4723,6 +4723,63 @@ public class Main extends Activity {
             place(card, prev, x0, yb + (ps - bs) / 2, bs, bs);
             place(card, play, x0 + bs + gap, yb, ps, ps);
             place(card, next, x0 + bs + gap + ps + gap, yb + (ps - bs) / 2, bs, bs);
+        } else if (extrasOn()) {
+            // 2.23.0.124 (Mohamed, 24 dic 2026): la tarjeta de audio se dibuja como el reproductor de Anghami:
+            // fondo oscuro con el violeta de la marca, carátula cuadrada con su linea de avance, canción, artista,
+            // tiempo y los tres botones abajo.
+            final int ANG = 0xFFA855F7;
+            GradientDrawable deck = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xFF221A33, 0xFF14101F, 0xFF0C0A13});
+            deck.setCornerRadius(20 * s);
+            deck.setStroke(Math.max(1, (int) (1.2f * s)), 0x66A855F7);
+            card.setBackground(deck);
+            audioLbl.setText("anghami");
+            audioLbl.setTextColor(ANG);
+            sourceTv.setTextColor(ANG);
+            playerArt.setFancy(true);
+            playerArt.setAccent(ANG);
+            float pad = 12 * s;
+            if (cardH >= audW * 1.15f) {
+                // tarjeta alta (columna lateral): carátula grande arriba, textos centrados y botones abajo
+                float A2 = Math.min(audW - 2 * pad, cardH * 0.52f);
+                place(card, playerArt, (audW - A2) / 2, 32 * s, A2, A2);
+                float ty = 32 * s + A2 + 12 * s;
+                trackTv = tv("Nada sonando", 18, 0xFFF2EDFF, true);
+                trackTv.setGravity(Gravity.CENTER);
+                trackTv.setSingleLine(true);
+                trackTv.setEllipsize(TextUtils.TruncateAt.END);
+                place(card, trackTv, 14 * s, ty, audW - 28 * s, 24 * s);
+                artistTv = tv("Radio, Bluetooth o USB", 13, 0xFFB9A9D6, false);
+                artistTv.setGravity(Gravity.CENTER);
+                artistTv.setSingleLine(true);
+                artistTv.setEllipsize(TextUtils.TruncateAt.END);
+                place(card, artistTv, 14 * s, ty + 26 * s, audW - 28 * s, 20 * s);
+                timePosTv = tv("", 12, 0xFF8E7DB0, false);
+                timePosTv.setGravity(Gravity.CENTER);
+                place(card, timePosTv, 14 * s, ty + 48 * s, audW - 28 * s, 18 * s);
+            } else {
+                float A = Math.min(audW * 0.40f, cardH * 0.50f);
+                place(card, playerArt, pad, 30 * s, A, A);
+                float tx = pad + A + 11 * s, tw = audW - tx - pad;
+                trackTv = tv("Nada sonando", 16, 0xFFF2EDFF, true);
+                trackTv.setSingleLine(true);
+                trackTv.setEllipsize(TextUtils.TruncateAt.END);
+                place(card, trackTv, tx, 36 * s, tw, 22 * s);
+                artistTv = tv("Radio, Bluetooth o USB", 12, 0xFFB9A9D6, false);
+                artistTv.setSingleLine(true);
+                artistTv.setEllipsize(TextUtils.TruncateAt.END);
+                place(card, artistTv, tx, 59 * s, tw, 18 * s);
+                timePosTv = tv("", 11, 0xFF8E7DB0, false);
+                place(card, timePosTv, tx, 80 * s, tw, 16 * s);
+            }
+            float ps = Math.min(54 * s, cardH * 0.30f), bs = ps * 0.72f, gap = 7 * s;
+            float x0 = (audW - (bs * 2 + ps + gap * 2)) / 2, yb = cardH - pad - ps;
+            prev = circleIcon("skip_previous", bs, bs / 2, BTN);
+            play = circleIcon("play_arrow", ps, ps * 0.46f, RED);
+            next = circleIcon("skip_next", bs, bs / 2, BTN);
+            place(card, prev, x0, yb + (ps - bs) / 2, bs, bs);
+            place(card, play, x0 + bs + gap, yb, ps, ps);
+            place(card, next, x0 + bs + gap + ps + gap, yb + (ps - bs) / 2, bs, bs);
         } else {
         // carátula un poco más chica y textos más arriba y más altos: con fuentes de sistema altas (Android 13+)
         // la última línea quedaba cortada contra el botón ▶ (issue #18)
@@ -4746,9 +4803,10 @@ public class Main extends Activity {
         }
         if (extrasOn()) {
             int transport = LIGHT ? 0xFFD0DCED : 0xFF354866;
-            styleTransport((FrameLayout) prev, transport, LIGHT ? 0xFF172945 : Color.WHITE);
-            styleTransport((FrameLayout) play, RED, Color.WHITE);
-            styleTransport((FrameLayout) next, transport, LIGHT ? 0xFF172945 : Color.WHITE);
+            boolean anghamiCard = !tallPlayer && !(vertical && cardH < 240);
+            styleTransport((FrameLayout) prev, anghamiCard ? 0xFF3A2C55 : transport, Color.WHITE);
+            styleTransport((FrameLayout) play, anghamiCard ? 0xFFA855F7 : RED, Color.WHITE);
+            styleTransport((FrameLayout) next, anghamiCard ? 0xFF3A2C55 : transport, Color.WHITE);
             trackTv.setSingleLine(true);
             trackTv.setEllipsize(TextUtils.TruncateAt.END);
             artistTv.setSingleLine(true);

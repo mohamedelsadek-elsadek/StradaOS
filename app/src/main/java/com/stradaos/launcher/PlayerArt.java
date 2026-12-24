@@ -46,6 +46,10 @@ public class PlayerArt extends View {
 
     // Elsadek deck: squared cover, raised bezel, and a straight progress channel.
     private boolean fancy;
+    private int accent;   // 2.23.0.124: color de marca para la linea de avance (Anghami)
+
+    /** 2.23.0.124 (Mohamed): color del avance en la caratula (0 = el de siempre). */
+    public void setAccent(int c) { accent = c; invalidate(); }
     private final Paint deck = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF face = new RectF();
     private final Matrix artMatrix = new Matrix();
@@ -124,9 +128,9 @@ public class PlayerArt extends View {
         c.drawLine(left, trackY, right, trackY, deck);
         if (progress >= 0) {
             float end = left + side * Math.max(0f, Math.min(1f, progress));
-            deck.setColor(Main.LIGHT ? 0xFF205BA3 : 0xFF82C5FF);
+            deck.setColor(accent != 0 ? accent : (Main.LIGHT ? 0xFF205BA3 : 0xFF82C5FF));
             c.drawLine(left, trackY, end, trackY, deck);
-            deck.setColor(Main.LIGHT ? 0xFF173D70 : 0xFFE5F4FF);
+            deck.setColor(accent != 0 ? 0xFFFFFFFF : (Main.LIGHT ? 0xFF173D70 : 0xFFE5F4FF));
             c.drawCircle(end, trackY, 3.4f * s, deck);
         }
     }
