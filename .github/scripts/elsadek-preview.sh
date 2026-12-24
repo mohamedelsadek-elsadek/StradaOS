@@ -23,6 +23,9 @@ adb shell am start -n $A --es prueba barra; sleep 5
 adb shell am start -n $A --es prueba aceite-demo; sleep 3
 adb shell am start -n $A --es prueba clima-ya; sleep 14
 adb shell am start -n $A --es prueba obd-demo; sleep 5
+# 2.23.0.124: la barra de nueve accesos de Mohamed, tal cual (gancho de prueba), y una pista para la tarjeta de audio
+adb shell am start -n $A --es prueba dock-elsadek; sleep 3
+adb shell am start -n $A --es prueba pista-demo; sleep 6
 adb exec-out screencap -p > capturas/1-inicio.png
 sleep 2
 adb exec-out screencap -p > capturas/2-inicio.png
