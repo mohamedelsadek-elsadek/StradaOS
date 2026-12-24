@@ -260,8 +260,10 @@ public class Main extends Activity {
             // إذاعة القرآن (en línea) · يوتيوب · Apps · راديو نت · راديو FM · أنغامي · Spotify
             SharedPreferences.Editor e = prefs.edit().putBoolean("elsadek_init9", true);
             for (int k = 0; k < 12; k++) e.remove("dock_" + k).remove("dock_" + k + "_name");
+            // 2.23.0.124 (Mohamed, 24 dic, segunda respuesta): nueve accesos. Cámara, navegador y archivos salen de
+            // la barra (siguen disponibles al mantener pulsado un botón o en Ajustes).
             String[] d9 = {"fn:quran", "app:com.google.android.youtube", "fn:apps", "fn:netradio", "fn:radio",
-                "app:com.anghami", "app:com.spotify.music"};
+                "app:com.anghami", "app:com.spotify.music", "fn:bt", "fn:settings"};
             for (int k = 0; k < d9.length; k++) e.putString("dock_" + k, d9[k]);
             e.putInt("dock_count", d9.length);
             e.putString("dock_style", "bar");
