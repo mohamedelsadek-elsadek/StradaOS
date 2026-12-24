@@ -4962,7 +4962,7 @@ public class Main extends Activity {
         }
         String id = t.substring(3);
         if ("music".equals(id)) return I18n.t("Anghami");   // 2.23.0.121: el botón abre Anghami y se llama así
-        if ("quran".equals(id)) return "إذاعة القرآن";       // 2.23.0.124 (Mohamed): Corán en línea
+        if ("quran".equals(id)) return "القرآن";   // 2.23.0.124: corto, para que quepa en la barra de nueve       // 2.23.0.124 (Mohamed): Corán en línea
         return "web".equals(id) ? "Navegador" : dockFn(id)[1];
     }
 
