@@ -114,6 +114,8 @@ public class Main extends Activity {
     static final float RAIL = 96;
     private boolean sideDock, compactDock, playerLeft, showCar, showMap, railLeft, dockLabels, showPlayer, carSpeed, oilHome, noDock;
     private int dockCount = 7;
+    /** Solo en la versión de prueba: barra forzada (gancho «dock-elsadek»), sin tocar las preferencias. */
+    private static String[] dockOverride;
     /** Tamaño de la letra (2.19, Tinoyevski #18): multiplica todos los textos. 1 = el de siempre. */
     static float FONT = 1f;
     /** x donde empieza el área de tarjetas (con la barra lateral a la izquierda), alto de las tarjetas y arriba del dock. */
@@ -1085,14 +1087,9 @@ public class Main extends Activity {
                 else if ("clima-ya".equals(v)) refreshWeatherNow();   // capturas: reintenta el clima ahora mismo
                 else if ("camara-diag".equals(v)) camDiag();          // capturas: pantalla de فحص الكاميرا
                 else if ("dock-elsadek".equals(v)) {   // pruebas: la barra de nueve accesos de Mohamed, tal cual
-                    SharedPreferences.Editor de = prefs.edit();
-                    for (int k = 0; k < 12; k++) de.remove("dock_" + k).remove("dock_" + k + "_name");
-                    String[] dk = {"fn:quran", "app:com.google.android.youtube", "fn:apps", "fn:netradio", "fn:radio",
-                        "app:com.anghami", "app:com.spotify.music", "fn:bt", "fn:settings"};
-                    for (int k = 0; k < dk.length; k++) de.putString("dock_" + k, dk[k]);
-                    de.putInt("dock_count", dk.length).putString("dock_style", "bar");
-                    de.putBoolean("elsadek_init10", true);
-                    de.apply();
+                    dockOverride = new String[]{"fn:quran", "app:com.google.android.youtube", "fn:apps",
+                        "fn:netradio", "fn:radio", "app:com.anghami", "app:com.spotify.music", "fn:bt", "fn:settings"};
+                    prefs.edit().putString("dock_style", "bar").apply();
                     rebuild();
                 }
                 else if ("dock-mix".equals(v)) {   // capturas: barra como la de Mohamed, con accesos directos a apps mezclados
@@ -1568,6 +1565,7 @@ public class Main extends Activity {
         compactDock = "compact".equals(dm);
         noDock = "none".equals(dm);   // 2.19 (MIGSGx #12): sin barra; el botón Apps va arriba junto al engranaje
         dockCount = Math.max(4, Math.min(10, prefs.getInt("dock_count", 7)));
+        if (dockOverride != null) dockCount = dockOverride.length;   // pruebas: barra forzada por el gancho
         int fs = prefs.getInt("font_size", 1);
         FONT = fs == 0 ? 0.9f : fs == 2 ? 1.12f : fs == 3 ? 1.25f : 1f;
         playerLeft = "left".equals(prefs.getString("player_side", "right"));
@@ -4941,6 +4939,7 @@ public class Main extends Activity {
 
     /** Lo que hace el botón N: "app:…" o "fn:…". Si la app elegida ya no está instalada, vuelve a lo de siempre. */
     private String dockTarget(int i) {
+        if (dockOverride != null && i >= 0 && i < dockOverride.length) return dockOverride[i];
         String t = prefs.getString("dock_" + i, null);
         if (t != null && t.startsWith("app:")) {
             String pkg = pkgOf(t.substring(4));
