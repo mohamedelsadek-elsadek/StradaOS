@@ -269,11 +269,12 @@ adb exec-out screencap -p > capturas/40-teclado-propio.png
 adb logcat -d | grep -E "ElsadekBar|ElsadekKeys" | tail -30 > capturas/teclado-log.txt
 adb shell input keyevent KEYCODE_BACK; sleep 2
 adb shell am start -n $A --es prueba inicio; sleep 3
-adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main; sleep 10
-adb shell input tap 640 92; sleep 4
-adb shell input text "elsadek"; sleep 3
-adb exec-out screencap -p > capturas/41-teclado-chrome.png
-adb shell input keyevent KEYCODE_BACK; sleep 1; adb shell input keyevent KEYCODE_BACK; sleep 2
+# el caso real de Mohamed: marcar un número (fila 0 * #) con el bar flotante delante
+adb shell am start -a android.intent.action.DIAL; sleep 6
+adb shell input text "0123456789"; sleep 3
+adb exec-out screencap -p > capturas/41-teclado-marcar.png
+adb logcat -d | grep -E "ElsadekBar" | tail -20 > capturas/teclado-log-marcar.txt
+adb shell input keyevent KEYCODE_BACK; sleep 2
 adb logcat -d | grep -E "FATAL|AndroidRuntime" | tail -60 > capturas/errores.txt
 adb shell dumpsys package $P | grep -E "versionName|firstInstall" > capturas/paquete.txt
 adb shell dumpsys activity services $P | grep -E "ServiceRecord|isForeground" > capturas/servicio.txt

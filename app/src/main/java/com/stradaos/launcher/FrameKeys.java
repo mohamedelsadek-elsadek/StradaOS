@@ -20,10 +20,15 @@ public class FrameKeys extends AccessibilityService {
 
     /** 2.23.0.125 (Mohamed): el teclado se ve desde aquí con cualquier app delante (dialer, WhatsApp, Ajustes). */
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+    private long imeVisto;   // última vez que se vio la ventana del teclado
     private final Runnable vigia = new Runnable() {
         public void run() {
             try {
-                boolean on = tecladoAbierto();
+                long ahora = android.os.SystemClock.elapsedRealtime();
+                if (tecladoAbierto()) imeVisto = ahora;
+                // el teclado sigue "abierto" 2,5 s después de verlo: al abrirse, la lista de ventanas
+                // tarda un momento en traerlo y el bar no debe reaparecer en ese hueco
+                boolean on = ahora - imeVisto < 2500;
                 if (on != QuickBar.typing) QuickBar.setTyping(on);   // esconde el bar mientras se escribe
             } catch (Throwable ignored) { }
             h.postDelayed(this, 700);

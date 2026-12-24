@@ -112,8 +112,12 @@ public class QuickBar extends Service {
     }
 
     /** Oculta (o devuelve) el bar mientras el teclado esta abierto. */
+    static volatile long typingAt;
     static void setTyping(final boolean on) {
         android.util.Log.i("ElsadekBar", "typing=" + on);
+        long ahora = android.os.SystemClock.elapsedRealtime();
+        if (on) typingAt = ahora;
+        else if (ahora - typingAt < 1500) return;   // el teclado se está abriendo: no reaparecer todavía
         typing = on;
         final QuickBar q = inst;
         if (q == null) return;
@@ -342,10 +346,26 @@ public class QuickBar extends Service {
         lp = new WindowManager.LayoutParams(barW, WindowManager.LayoutParams.WRAP_CONTENT,
             type, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT);
+        // 2.23.0.126: la ventana pide los insets del teclado; si el IME aparece, el bar se aparta solo.
+        if (Build.VERSION.SDK_INT >= 30) {
+            try { lp.setFitInsetsTypes(android.view.WindowInsets.Type.ime()); } catch (Throwable ignored) { }
+        }
         lp.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         lp.x = 0;
         lp.y = (int) (12 * d);
         try { wm.addView(bar, lp); } catch (Throwable e) { Guard.log("barra: añadir " + e); showing = false; return; }
+        if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                bar.setOnApplyWindowInsetsListener(new android.view.View.OnApplyWindowInsetsListener() {
+                    public android.view.WindowInsets onApplyWindowInsets(android.view.View v, android.view.WindowInsets in) {
+                        boolean on = false;
+                        try { on = in.isVisible(android.view.WindowInsets.Type.ime()); } catch (Throwable ignored) { }
+                        if (on != typing) { android.util.Log.i("ElsadekBar", "insets ime=" + on); setTyping(on); }
+                        return in;
+                    }
+                });
+            } catch (Throwable ignored) { }
+        }
         bar.post(new Runnable() { public void run() {
             if (bar == null) return;
             if (baseX < 0) { baseX = lp.x; baseY = lp.y; }

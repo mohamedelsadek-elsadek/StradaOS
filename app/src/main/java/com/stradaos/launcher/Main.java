@@ -1318,7 +1318,7 @@ public class Main extends Activity {
         if (kbOn == on) return;
         kbOn = on;
         dockShown(!on);
-        try { QuickBar.setTyping(on); } catch (Throwable ignored) { }   // el bar flotante tambien se aparta
+        // el bar flotante lo aparta el vigilante de FrameKeys (ve el teclado de cualquier app); aquí solo el dock
         try { immersive(); } catch (Throwable ignored) { }
     }
 
