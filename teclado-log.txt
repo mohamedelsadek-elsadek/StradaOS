@@ -1,0 +1,15 @@
+12-25 00:35:11.075  1461  1461 I ElsadekKeys: ventanas=[3,1,] ime=false typing=false
+12-25 00:35:11.679  1461  1461 I ElsadekBar: show showing=false typing=false
+12-25 00:35:12.630  1461  1461 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false
+12-25 00:35:14.348  1461  1461 I ElsadekBar: show showing=true typing=false
+12-25 00:35:15.897  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:15.925  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:16.681  1461  1461 I ElsadekBar: ime=true
+12-25 00:35:17.740  1461  1461 I ElsadekKeys: ventanas=[3,1,] ime=false typing=false
+12-25 00:35:17.974  1461  1461 I ElsadekBar: typing=true
+12-25 00:35:18.046  1461  1461 I ElsadekBar: hide
+12-25 00:35:18.442  1461  1461 I ElsadekKeys: ventanas=[1,] ime=true typing=true
+12-25 00:35:19.678  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:19.810  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:19.926  1461  1461 I ElsadekKeys: ventanas=[2,1,] ime=true typing=true
+12-25 00:35:24.882  1461  1461 I ElsadekKeys: ventanas=[2,1,] ime=true typing=true

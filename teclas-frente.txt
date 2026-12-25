@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{8b30760 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity} t11}

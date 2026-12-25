@@ -1,0 +1,14 @@
+12-25 00:35:11.679  1461  1461 I ElsadekBar: show showing=false typing=false
+12-25 00:35:14.348  1461  1461 I ElsadekBar: show showing=true typing=false
+12-25 00:35:15.897  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:15.925  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:16.681  1461  1461 I ElsadekBar: ime=true
+12-25 00:35:17.974  1461  1461 I ElsadekBar: typing=true
+12-25 00:35:18.046  1461  1461 I ElsadekBar: hide
+12-25 00:35:19.678  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:19.810  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:25.482  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:25.502  1461  1461 I ElsadekBar: ime=false
+12-25 00:35:27.558  1461  1461 I ElsadekBar: show showing=false typing=true
+12-25 00:35:27.716  1461  1461 I ElsadekBar: typing=false
+12-25 00:35:27.718  1461  1461 I ElsadekBar: show showing=false typing=false

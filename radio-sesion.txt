@@ -1,0 +1,6 @@
+  Media button session is com.elsadek.car.debug/ElsadekRadio (userId=0)
+    ElsadekRadio com.elsadek.car.debug/ElsadekRadio (userId=0)
+      state=PlaybackState {state=3, position=-1, buffered position=0, speed=1.0, updated=276902, actions=567, custom actions=[], active item id=-1, error=null}
+      state=PlaybackState {state=7, position=0, buffered position=0, speed=0.0, updated=42499, actions=0, custom actions=[], active item id=-1, error=Bluetooth audio disconnected}
+      state=PlaybackState {state=7, position=0, buffered position=0, speed=0.0, updated=42528, actions=0, custom actions=[], active item id=-1, error=Bluetooth audio disconnected}
+      state=PlaybackState {state=0, position=0, buffered position=0, speed=0.0, updated=48093, actions=2409991, custom actions=[Action:mName='Rewind 10 seconds, mIcon=2131234345, mExtras=null, Action:mName='Fast forward 30 second, mIcon=2131234125, mExtras=null, Action:mName='Skip to next episode, mIcon=2131234405, mExtras=null], active item id=-1, error=null}

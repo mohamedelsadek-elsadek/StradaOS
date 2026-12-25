@@ -1,0 +1,5 @@
+  * ServiceRecord{fcdebe2 u0 com.elsadek.car.debug/com.stradaos.launcher.FrameKeys}
+  * ServiceRecord{4ff1401 u0 com.elsadek.car.debug/com.stradaos.launcher.KeepAlive}
+    isForeground=true foregroundId=78 foregroundNoti=Notification(channel=elsadek_trip shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x42 color=0x00000000 vis=PRIVATE)
+  * ServiceRecord{6ec5b88 u0 com.elsadek.car.debug/com.stradaos.launcher.QuickBar}
+    isForeground=true foregroundId=79 foregroundNoti=Notification(channel=elsadek_bar shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x42 color=0x00000000 vis=PRIVATE)
