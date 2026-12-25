@@ -21,7 +21,7 @@ public class FrameKeys extends AccessibilityService {
     /** 2.23.0.125 (Mohamed): el teclado se ve desde aquí con cualquier app delante (dialer, WhatsApp, Ajustes). */
     private final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
     private long imeVisto;
-    private String ultimas = "";   // última vez que se vio la ventana del teclado
+    private String ultimas = "-";   // última vez que se vio la ventana del teclado
     private final Runnable vigia = new Runnable() {
         public void run() {
             try {
@@ -37,7 +37,10 @@ public class FrameKeys extends AccessibilityService {
                     if (ws != null) for (android.view.accessibility.AccessibilityWindowInfo w : ws)
                         sb.append(w == null ? "?" : String.valueOf(w.getType())).append(',');
                     String marca = sb.toString();
-                    if (!marca.equals(ultimas)) { ultimas = marca; android.util.Log.i("ElsadekKeys", "ventanas=" + marca + " ime=" + on); }
+                    if (!marca.equals(ultimas) || ahora % 7000 < 700) {
+                        ultimas = marca;
+                        android.util.Log.i("ElsadekKeys", "ventanas=[" + marca + "] ime=" + on + " typing=" + QuickBar.typing);
+                    }
                 } catch (Throwable t) { android.util.Log.i("ElsadekKeys", "ventanas err " + t); }
                 if (on != QuickBar.typing) QuickBar.setTyping(on);   // esconde el bar mientras se escribe
             } catch (Throwable ignored) { }
@@ -59,7 +62,15 @@ public class FrameKeys extends AccessibilityService {
 
     @Override protected void onServiceConnected() {
         running = true; inst = this;
-        android.util.Log.i("ElsadekKeys", "servicio conectado");
+        // 2.23.0.126: se pide aquí también, por si el XML no lo aplicó (hace falta para ver la ventana del teclado)
+        try {
+            android.accessibilityservice.AccessibilityServiceInfo in = getServiceInfo();
+            if (in != null) {
+                in.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+                setServiceInfo(in);
+            }
+        } catch (Throwable ignored) { }
+        android.util.Log.i("ElsadekKeys", "servicio conectado flags=" + (getServiceInfo() != null ? getServiceInfo().flags : -1));
         h.removeCallbacks(vigia); h.postDelayed(vigia, 1500);
     }
     @Override public boolean onUnbind(Intent intent) { running = false; inst = null; h.removeCallbacks(vigia); return super.onUnbind(intent); }
@@ -72,14 +83,32 @@ public class FrameKeys extends AccessibilityService {
         try { return f.performGlobalAction(GLOBAL_ACTION_BACK); } catch (Throwable e) { return false; }
     }
     @Override public void onAccessibilityEvent(AccessibilityEvent e) {
-        // 2.23.0.126: el teclado cambia de ventana; se mira en el acto además del vigilante periódico
+        // 2.23.0.126: el teclado se reconoce por dos vías: la ventana que cambia es la del teclado,
+        // o la lista de ventanas trae una de tipo IME. En cuanto se ve, el bar se aparta.
         try {
-            if (e != null && e.getEventType() == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-                boolean on = tecladoAbierto();
-                if (on) imeVisto = android.os.SystemClock.elapsedRealtime();
-                if (on != QuickBar.typing) QuickBar.setTyping(on);
+            if (e == null) return;
+            int t = e.getEventType();
+            if (t != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && t != AccessibilityEvent.TYPE_WINDOWS_CHANGED) return;
+            CharSequence pk = e.getPackageName();
+            boolean esIme = pk != null && esTeclado(pk.toString());
+            boolean on = esIme || tecladoAbierto();
+            if (on) {
+                imeVisto = android.os.SystemClock.elapsedRealtime();
+                if (!QuickBar.typing) QuickBar.setTyping(true);
             }
         } catch (Throwable ignored) { }
+    }
+
+    /** ¿El paquete es el teclado del sistema? */
+    private boolean esTeclado(String pkg) {
+        if (pkg == null || pkg.length() == 0) return false;
+        try {
+            String ime = android.provider.Settings.Secure.getString(getContentResolver(),
+                android.provider.Settings.Secure.DEFAULT_INPUT_METHOD);
+            if (ime != null && ime.startsWith(pkg + "/")) return true;
+        } catch (Throwable ignored) { }
+        return pkg.contains("inputmethod") || pkg.contains("keyboard") || pkg.contains("swiftkey")
+            || pkg.contains("gboard") || pkg.contains("ime.");
     }
     @Override public void onInterrupt() { }
 
