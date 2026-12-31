@@ -13419,7 +13419,7 @@ public class Main extends Activity {
         // ── كارت المشغل بعرض الشاشة
         FrameLayout pcard = new FrameLayout(this);
         pcard.setBackground(round(0xFF121A2E, 18));
-        place(panel, pcard, 78, 468, 942, 58);
+        place(panel, pcard, 78, 462, 942, 56);
         appsTitle = tv("", 12, TEXT, true);
         place(pcard, appsTitle, 14, 8, 500, 20);
         appsArtist = tv("", 10, MUTED, false);
@@ -13429,17 +13429,17 @@ public class Main extends Activity {
         FrameLayout bPrev = new FrameLayout(this);
         bPrev.setBackground(round(0xFF243055, 16));
         ImageView ip = icon("skip_previous", 18); FrameLayout.LayoutParams l1 = new FrameLayout.LayoutParams((int)(18*s),(int)(18*s)); l1.gravity=Gravity.CENTER; bPrev.addView(ip,l1);
-        place(pcard, bPrev, 856, 8, 42, 42);
+        place(pcard, bPrev, 856, 7, 42, 42);
         bPrev.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS));
         FrameLayout bPlay = new FrameLayout(this);
         bPlay.setBackground(round(0xFF7B5CFF, 21));
         ImageView ipl = icon("play_arrow", 20); FrameLayout.LayoutParams l2 = new FrameLayout.LayoutParams((int)(20*s),(int)(20*s)); l2.gravity=Gravity.CENTER; bPlay.addView(ipl,l2);
-        place(pcard, bPlay, 808, 4, 46, 46);
+        place(pcard, bPlay, 808, 3, 46, 46);
         bPlay.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
         FrameLayout bNext = new FrameLayout(this);
         bNext.setBackground(round(0xFF243055, 16));
         ImageView inx = icon("skip_next", 18); FrameLayout.LayoutParams l3 = new FrameLayout.LayoutParams((int)(18*s),(int)(18*s)); l3.gravity=Gravity.CENTER; bNext.addView(inx,l3);
-        place(pcard, bNext, 760, 8, 42, 42);
+        place(pcard, bNext, 760, 7, 42, 42);
         bNext.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT));
 
         // ── شريط التطبيقات (لو المفتاح شغال)
@@ -13470,8 +13470,8 @@ public class Main extends Activity {
                 tile.addView(iv, ilp);
                 TextView lbl = tv(dockName(i), 9, 0xFFFFFFFF, true);
                 lbl.setGravity(Gravity.CENTER);
-                place(tile, lbl, 2, 32, (int) w - 8, 16);
-                place(panel, tile, 78 + i * w, 534, (int) w - 6, 52);
+                place(tile, lbl, 2, 30, (int) w - 8, 16);
+                place(panel, tile, 78 + i * w, 524, (int) w - 6, 50);
                 tile.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); runDock(idx); } });
                 pressFx(tile);
             }
