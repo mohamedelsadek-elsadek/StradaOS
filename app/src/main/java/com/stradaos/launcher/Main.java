@@ -783,6 +783,8 @@ public class Main extends Activity {
                         .putFloat("last_trip_m", 32400f).putLong("last_trip_s", 2700).apply();
                     updateExtras();
                 }
+                else if ("apps".equals(v)) showAppsScreen();          // 2.24: شاشة التطبيقات (capturas)
+                else if ("apps-cerrar".equals(v)) closeAppsScreen();
                 else if ("oracion".equals(v)) showPrayerTrip();
                 else if ("barra".equals(v)) {   // pruebas: شريط التحكم العائم فوق التطبيقات
                     prefs.edit().putBoolean("qbar_on", true).apply();

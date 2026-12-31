@@ -30,6 +30,9 @@ adb shell am start -n $A --es prueba clima-ya; sleep 3
 # tiempo y barra de avance (el aviso se aplica al vuelo, sin cerrar la app)
 adb shell am start -n $A --es prueba dock-elsadek; sleep 3
 adb shell am start -n $A --es prueba pista-demo; shot 1-inicio 4
+# 2.24: pantalla de aplicaciones (rejilla + widgets + tarjeta de música)
+adb shell am start -n $A --es prueba apps; shot 40-apps 4
+adb shell am start -n $A --es prueba apps-cerrar; sleep 2
 # معاينة سريعة: الرئيسية + التابلوه بأرقام تجريبية
 adb shell am start -n $A --es prueba obd-demo; shot 36-obd-tres 4
 # aviso de velocidad ligero: en ciudad (85 > 80) y en via rapida (125 > 120), antes de abrir dialogos
