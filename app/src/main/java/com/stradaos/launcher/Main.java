@@ -158,6 +158,9 @@ public class Main extends Activity {
     private ImageView panelWxIc;
     private TextView panelWxTemp, panelWxDesc, panelWxHiLo;
     private FrameLayout settingsView;
+    /** 2.24 (Elsadek Car): شاشة التطبيقات — شبكة مربعات كبيرة + ويدجت طقس/سرعة + كارت مشغل. */
+    private FrameLayout appsScreen;
+    private TextView appsClock, appsDate, appsWx, appsSpd, appsTitle, appsArtist;
     private int settingsCat = -1;
     private TextView timeTv, dateTv, greetTv, speedTv, gpsTv, aaBtnTv, aaSubTv, trackTv, artistTv, carTv, chipTv;
     private NowPlaying nowPlaying;
@@ -1266,6 +1269,7 @@ public class Main extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (appsScreen != null) { closeAppsScreen(); return; }
         if (settingsView != null) { closeSettings(); return; }
         closeDrawer(); // es la pantalla de inicio: atrás no la cierra
     }
@@ -5467,6 +5471,7 @@ public class Main extends Activity {
         else if ("nav_home".equals(id)) navigateSavedSlot("nav_home", "Casa");
         else if ("nav_work".equals(id)) navigateSavedSlot("nav_work", "Trabajo");
         else if ("quran".equals(id)) playQuran();
+        else if ("apps".equals(id)) showAppsScreen();
         else openDrawer();
     }
 
@@ -6963,6 +6968,10 @@ public class Main extends Activity {
         String saludo = I18n.t(hr >= 5 && hr < 12 ? "Buenos días" : (hr >= 12 && hr < 19 ? "Buenas tardes" : "Buenas noches"));
         String nombre = prefs.getString("user_name", "").trim();
         greetTv.setText(nombre.length() > 0 ? saludo + ", " + nombre : saludo);
+        if (appsClock != null) {
+            appsClock.setText(timeTv.getText());
+            appsDate.setText(dateTv.getText().toString().replace("\n", " · "));
+        }
         updateExtras();
     }
 
@@ -9024,6 +9033,7 @@ public class Main extends Activity {
         if (!ok) lastFix = 0;
         float v = speedFix(useMph() ? kmh * 0.621371f : kmh);
         speedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--");
+        if (appsSpd != null) appsSpd.setText(speedTv.getText());
         if (carGauge != null) carGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (cyberDash != null && !(Obd.connected && Obd.speed >= 0) && SystemClock.elapsedRealtime() >= cyberDemoUntil) {
             cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
@@ -9455,6 +9465,10 @@ public class Main extends Activity {
             boolean on = playingState != null ? playingState
                     : ((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive();
             playIc.setImageBitmap(asset(on ? "ic/pause.png" : "ic/play_arrow.png"));
+        }
+        if (appsTitle != null) {
+            appsTitle.setText(curTitle != null ? curTitle : I18n.t("Nada sonando"));
+            appsArtist.setText(curArtist != null ? curArtist : (curSource != null ? I18n.t(curSource) : ""));
         }
     }
 
@@ -10422,6 +10436,7 @@ public class Main extends Activity {
                 h.post(new Runnable() { public void run() {
                     if (n != null) weatherNow = n; else weatherAt = SystemClock.elapsedRealtime() - 25 * 60 * 1000L; // reintenta en 5 min
                     showWeather();
+                    updateAppsWx();
                 }});
             }
         });
@@ -13200,6 +13215,164 @@ public class Main extends Activity {
     }
 
     // ───────────────────────── cajón de apps ─────────────────────────
+
+    // ───────────────────── 2.24 (Elsadek Car): شاشة التطبيقات ─────────────────────
+    // من مراجع محمد: شبكة مربعات كبيرة بأسماء عربية + ساعة كبيرة + ويدجت طقس وسرعة + كارت مشغل.
+    // تفتح من زر «Apps» في الدوك، وتقفل بزر ✕ أو بزر الرجوع، وما بتغيّرش حاجة في الشاشة الرئيسية.
+
+    private void showAppsScreen() {
+        if (appsScreen != null) return;
+        float keep = s;
+        s = uiS;
+        try { showAppsScreen0(); } finally { s = keep; }
+    }
+
+    private void closeAppsScreen() {
+        if (appsScreen != null) { root.removeView(appsScreen); appsScreen = null; }
+        appsClock = null; appsDate = null; appsWx = null; appsSpd = null; appsTitle = null; appsArtist = null;
+    }
+
+    /** نص ويدجت الطقس في شاشة التطبيقات (يتحدّث مع كل قراءة جديدة للطقس). */
+    private void updateAppsWx() {
+        if (appsWx == null) return;
+        Weather.Now n = weatherNow;
+        if (n == null) { appsWx.setText("—"); return; }
+        String city = shortCity(n.city);
+        appsWx.setText(Math.round(n.temp) + "°" + (city.length() > 0 ? "  " + city : ""));
+    }
+
+    private void showAppsScreen0() {
+        appsScreen = new FrameLayout(this);
+        appsScreen.setBackgroundColor((BG & 0x00FFFFFF) | 0xF2000000);
+        appsScreen.setClickable(true);
+        appsScreen.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); } });
+        root.addView(appsScreen, new FrameLayout.LayoutParams(-1, -1));
+
+        FrameLayout panel = new FrameLayout(this);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams((int) ((vertical ? 720 : 1024) * s), (int) ((vertical ? boardH : 600) * s));
+        plp.gravity = Gravity.CENTER;
+        panel.setBackground(round(0xFF0A0F1E, 26));
+        panel.setClickable(true);
+        appsScreen.addView(panel, plp);
+
+        // ── رأس الشاشة: ساعة كبيرة + تاريخ + زر إغلاق
+        appsClock = tv("", 44, TEXT, true);
+        place(panel, appsClock, 26, 8, 430, 64);
+        appsDate = tv("", 13, MUTED, false);
+        place(panel, appsDate, 28, 74, 430, 24);
+        if (timeTv != null) appsClock.setText(timeTv.getText());
+        if (dateTv != null) appsDate.setText(dateTv.getText().toString().replace("\n", " · "));
+
+        FrameLayout close = new FrameLayout(this);
+        close.setBackground(round(0xFF1B2440, 18));
+        TextView cx = tv("✕", 22, TEXT, true);
+        cx.setGravity(Gravity.CENTER);
+        close.addView(cx, new FrameLayout.LayoutParams(-1, -1));
+        place(panel, close, 944, 14, 56, 56);
+        close.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); } });
+        pressFx(close);
+
+        // ── الشبكة: تطبيقات الدوك الحالية (من غير زر «Apps» نفسه)، ٤ في الصف
+        java.util.ArrayList<Integer> slots = new java.util.ArrayList<Integer>();
+        for (int i = 0; i < dockCount && slots.size() < 8; i++) {
+            String t = dockTarget(i);
+            if ("fn:apps".equals(t)) continue;
+            slots.add(i);
+        }
+        float gx = 24, gy = 112, tw = 150, th = 140, gap = 12;
+        for (int k = 0; k < slots.size(); k++) {
+            final int idx = slots.get(k);
+            String t = dockTarget(idx);
+            String id = t.startsWith("fn:") ? t.substring(3) : "";
+            int col = t.startsWith("fn:") ? tileAccent(id) : 0xFF4FA3FF;
+            FrameLayout tile = new FrameLayout(this);
+            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{shade(col, 0.30f), col, shade(col, -0.32f)});
+            g.setCornerRadius(18 * s);
+            g.setStroke(Math.max(1, (int) (1.2f * s)), shade(col, 0.45f));
+            tile.setBackground(g);
+            if (android.os.Build.VERSION.SDK_INT >= 21) tile.setElevation(8 * s);
+
+            boolean tileIc = t.startsWith("fn:") && hasTile(id);
+            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) ((tileIc ? 60 : 52) * s), (int) ((tileIc ? 60 : 52) * s));
+            ilp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+            ilp.topMargin = (int) ((tileIc ? 12 : 18) * s);
+            ImageView iv = new ImageView(this);
+            if (tileIc) {
+                iv.setImageBitmap(asset("ic/t_" + id + ".png"));
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            } else if (t.startsWith("app:")) {
+                Drawable d = appIcon(t.substring(4));
+                if (d != null) { iv.setImageDrawable(d); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
+                else iv.setImageBitmap(asset("ic/" + dockFn(id)[2] + ".png"));
+            } else {
+                iv.setImageBitmap(asset("ic/" + dockFn(id)[2] + ".png"));
+                iv.setColorFilter(0xFFFFFFFF);
+            }
+            tile.addView(iv, ilp);
+
+            TextView lbl = tv(dockName(idx), 13, 0xFFFFFFFF, true);
+            lbl.setGravity(Gravity.CENTER);
+            lbl.setShadowLayer(4 * s, 0, (int) s, 0x99000000);
+            place(tile, lbl, 4, 96, tw - 8, 30);
+
+            place(panel, tile, gx + (k % 4) * (tw + gap), gy + (k / 4) * (th + gap), tw, th);
+            tile.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); runDock(idx); } });
+            pressFx(tile);
+        }
+
+        // ── كل التطبيقات (قائمة أندرويد زي ما هي)
+        FrameLayout all = new FrameLayout(this);
+        all.setBackground(round(0xFF1A2440, 16));
+        TextView at = tv("كل التطبيقات", 15, TEXT, true);
+        at.setGravity(Gravity.CENTER);
+        all.addView(at, new FrameLayout.LayoutParams(-1, -1));
+        place(panel, all, 24, 414, 636, 56);
+        all.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); openDrawer(); } });
+        pressFx(all);
+
+        // ── ويدجت الطقس
+        FrameLayout wx = new FrameLayout(this);
+        wx.setBackground(round(0xFF121A2E, 18));
+        place(panel, wx, 676, 112, 324, 104);
+        place(wx, icon("wb_sunny", 32), 16, 18, 32, 32);
+        appsWx = tv("—", 24, 0xFF8EE6FF, true);
+        place(wx, appsWx, 60, 14, 250, 40);
+        TextView wsub = tv("الطقس", 11, MUTED, false);
+        place(wx, wsub, 62, 58, 250, 22);
+        updateAppsWx();
+
+        // ── ويدجت السرعة
+        FrameLayout sp = new FrameLayout(this);
+        sp.setBackground(round(0xFF121A2E, 18));
+        place(panel, sp, 676, 228, 324, 92);
+        appsSpd = tv("0", 34, TEXT, true);
+        place(sp, appsSpd, 18, 16, 150, 46);
+        if (speedTv != null) appsSpd.setText(speedTv.getText());
+        TextView spu = tv("كم/س", 13, 0xFF8EE6FF, true);
+        place(sp, spu, 170, 32, 90, 26);
+        TextView spk = tv("السرعة", 11, MUTED, false);
+        place(sp, spk, 18, 60, 150, 20);
+
+        // ── كارت المشغل
+        FrameLayout pc = new FrameLayout(this);
+        pc.setBackground(round(0xFF121A2E, 18));
+        place(panel, pc, 676, 332, 324, 138);
+        appsTitle = tv("", 14, TEXT, true);
+        place(pc, appsTitle, 14, 14, 296, 26);
+        appsArtist = tv("", 11, MUTED, false);
+        place(pc, appsArtist, 14, 40, 296, 22);
+        appsTitle.setText(curTitle != null ? curTitle : I18n.t("Nada sonando"));
+        appsArtist.setText(curArtist != null ? curArtist : (curSource != null ? I18n.t(curSource) : ""));
+        FrameLayout pPrev = circleIcon("skip_previous", 44, 22, 0xFF243055);
+        FrameLayout pPlay = circleIcon("play_arrow", 56, 28, 0xFF7B5CFF);
+        FrameLayout pNext = circleIcon("skip_next", 44, 22, 0xFF243055);
+        place(pc, pPrev, 16, 74, 44, 44);
+        place(pc, pPlay, 74, 68, 56, 56);
+        place(pc, pNext, 144, 74, 44, 44);
+        pPrev.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+        pPlay.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+        pNext.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT));
+    }
 
     private void openDrawer() {
         float keep = s;
