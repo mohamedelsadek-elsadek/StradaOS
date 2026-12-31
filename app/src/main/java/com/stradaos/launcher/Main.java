@@ -13281,12 +13281,13 @@ public class Main extends Activity {
             if ("fn:apps".equals(t)) continue;
             slots.add(i);
         }
-        float gx = 24, gy = 112, tw = 150, th = 140, gap = 12;
+        float gx = 24, gy = 140, tw = 150, th = 156, gap = 12;
         for (int k = 0; k < slots.size(); k++) {
             final int idx = slots.get(k);
             String t = dockTarget(idx);
             String id = t.startsWith("fn:") ? t.substring(3) : "";
-            int col = t.startsWith("fn:") ? tileAccent(id) : 0xFF4FA3FF;
+            Integer bc = t.startsWith("app:") ? BRAND_COLOR.get(pkgOf(t.substring(4))) : null;
+            int col = t.startsWith("fn:") ? tileAccent(id) : bc != null ? bc : 0xFF4FA3FF;
             FrameLayout tile = new FrameLayout(this);
             GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{shade(col, 0.30f), col, shade(col, -0.32f)});
             g.setCornerRadius(18 * s);
@@ -13295,17 +13296,22 @@ public class Main extends Activity {
             if (android.os.Build.VERSION.SDK_INT >= 21) tile.setElevation(8 * s);
 
             boolean tileIc = t.startsWith("fn:") && hasTile(id);
-            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) ((tileIc ? 60 : 52) * s), (int) ((tileIc ? 60 : 52) * s));
+            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) ((tileIc ? 64 : 54) * s), (int) ((tileIc ? 64 : 54) * s));
             ilp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
-            ilp.topMargin = (int) ((tileIc ? 12 : 18) * s);
+            ilp.topMargin = (int) ((tileIc ? 16 : 20) * s);
             ImageView iv = new ImageView(this);
             if (tileIc) {
                 iv.setImageBitmap(asset("ic/t_" + id + ".png"));
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             } else if (t.startsWith("app:")) {
+                // la app puede no estar instalada en esta pantalla: se usa el icono de la marca
                 Drawable d = appIcon(t.substring(4));
                 if (d != null) { iv.setImageDrawable(d); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
-                else iv.setImageBitmap(asset("ic/" + dockFn(id)[2] + ".png"));
+                else {
+                    String bi = BRAND_ICON.get(pkgOf(t.substring(4)));
+                    iv.setImageBitmap(asset(bi != null ? bi : "ic/apps.png"));
+                    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                }
             } else {
                 iv.setImageBitmap(asset("ic/" + dockFn(id)[2] + ".png"));
                 iv.setColorFilter(0xFFFFFFFF);
@@ -13315,7 +13321,7 @@ public class Main extends Activity {
             TextView lbl = tv(dockName(idx), 13, 0xFFFFFFFF, true);
             lbl.setGravity(Gravity.CENTER);
             lbl.setShadowLayer(4 * s, 0, (int) s, 0x99000000);
-            place(tile, lbl, 4, 96, tw - 8, 30);
+            place(tile, lbl, 4, 112, tw - 8, 32);
 
             place(panel, tile, gx + (k % 4) * (tw + gap), gy + (k / 4) * (th + gap), tw, th);
             tile.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); runDock(idx); } });
@@ -13328,14 +13334,14 @@ public class Main extends Activity {
         TextView at = tv("كل التطبيقات", 15, TEXT, true);
         at.setGravity(Gravity.CENTER);
         all.addView(at, new FrameLayout.LayoutParams(-1, -1));
-        place(panel, all, 24, 414, 636, 56);
+        place(panel, all, 24, 480, 636, 56);
         all.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); openDrawer(); } });
         pressFx(all);
 
         // ── ويدجت الطقس
         FrameLayout wx = new FrameLayout(this);
         wx.setBackground(round(0xFF121A2E, 18));
-        place(panel, wx, 676, 112, 324, 104);
+        place(panel, wx, 676, 140, 324, 108);
         place(wx, icon("wb_sunny", 32), 16, 18, 32, 32);
         appsWx = tv("—", 24, 0xFF8EE6FF, true);
         place(wx, appsWx, 60, 14, 250, 40);
@@ -13346,19 +13352,24 @@ public class Main extends Activity {
         // ── ويدجت السرعة
         FrameLayout sp = new FrameLayout(this);
         sp.setBackground(round(0xFF121A2E, 18));
-        place(panel, sp, 676, 228, 324, 92);
+        place(panel, sp, 676, 260, 324, 92);
+        LinearLayout spRow = new LinearLayout(this);
+        spRow.setOrientation(LinearLayout.HORIZONTAL);
+        spRow.setGravity(Gravity.CENTER_VERTICAL);
         appsSpd = tv("0", 34, TEXT, true);
-        place(sp, appsSpd, 18, 16, 150, 46);
         if (speedTv != null) appsSpd.setText(speedTv.getText());
         TextView spu = tv("كم/س", 13, 0xFF8EE6FF, true);
-        place(sp, spu, 170, 32, 90, 26);
+        spu.setPadding((int) (8 * s), 0, 0, 0);
+        spRow.addView(appsSpd);
+        spRow.addView(spu);
+        place(sp, spRow, 16, 12, 292, 46);
         TextView spk = tv("السرعة", 11, MUTED, false);
         place(sp, spk, 18, 60, 150, 20);
 
         // ── كارت المشغل
         FrameLayout pc = new FrameLayout(this);
         pc.setBackground(round(0xFF121A2E, 18));
-        place(panel, pc, 676, 332, 324, 138);
+        place(panel, pc, 676, 364, 324, 152);
         appsTitle = tv("", 14, TEXT, true);
         place(pc, appsTitle, 14, 14, 296, 26);
         appsArtist = tv("", 11, MUTED, false);
@@ -13368,9 +13379,9 @@ public class Main extends Activity {
         FrameLayout pPrev = circleIcon("skip_previous", 44, 22, 0xFF243055);
         FrameLayout pPlay = circleIcon("play_arrow", 56, 28, 0xFF7B5CFF);
         FrameLayout pNext = circleIcon("skip_next", 44, 22, 0xFF243055);
-        place(pc, pPrev, 16, 74, 44, 44);
-        place(pc, pPlay, 74, 68, 56, 56);
-        place(pc, pNext, 144, 74, 44, 44);
+        place(pc, pPrev, 16, 86, 44, 44);
+        place(pc, pPlay, 74, 80, 56, 56);
+        place(pc, pNext, 144, 86, 44, 44);
         pPrev.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS));
         pPlay.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
         pNext.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT));
