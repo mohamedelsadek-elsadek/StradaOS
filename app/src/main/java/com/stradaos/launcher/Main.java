@@ -1574,6 +1574,9 @@ public class Main extends Activity {
         dockViews.clear();
         if (kbOn) kbOn = false;   // al reconstruir, el estado del teclado se vuelve a detectar
         root.removeAllViews();
+        // 2.24: la pantalla de inicio nueva se va con el árbol de vistas; el campo no debe quedarse apuntando a ella
+        appsScreen = null; appsClock = null; appsDate = null; appsWx = null; appsSpd = null;
+        appsTitle = null; appsArtist = null; panelGauge = null;
         idleView = null; idleClock = idleDate = idleSpeedTv = null; idleGauge = null;
         // versión de prueba: simular otra pantalla (p. ej. una ancha de 1920x720 en una tablet)
         int sim = getPackageName().endsWith(".debug") ? prefs.getInt("sim_screen", 0) : 0;
@@ -13242,7 +13245,8 @@ public class Main extends Activity {
     // تفتح من زر «Apps» في الدوك، وتقفل بزر ✕ أو بزر الرجوع، وما بتغيّرش حاجة في الشاشة الرئيسية.
 
     private void showAppsScreen() {
-        if (appsScreen != null) return;
+        if (appsScreen != null && appsScreen.getParent() != null) return;
+        appsScreen = null;   // la vista pudo quedarse huérfana tras un rebuild (root.removeAllViews)
         float keep = s;
         s = uiS;
         try { showAppsScreen0(); } finally { s = keep; }
