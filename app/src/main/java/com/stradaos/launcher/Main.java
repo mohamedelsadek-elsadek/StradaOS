@@ -161,6 +161,8 @@ public class Main extends Activity {
     /** 2.24 (Elsadek Car): شاشة التطبيقات — شبكة مربعات كبيرة + ويدجت طقس/سرعة + كارت مشغل. */
     private FrameLayout appsScreen;
     private TextView appsClock, appsDate, appsWx, appsSpd, appsTitle, appsArtist;
+    private Gauge panelGauge;
+    private final TextView[] panelObd = new TextView[4];
     private int settingsCat = -1;
     private TextView timeTv, dateTv, greetTv, speedTv, gpsTv, aaBtnTv, aaSubTv, trackTv, artistTv, carTv, chipTv;
     private NowPlaying nowPlaying;
@@ -572,6 +574,11 @@ public class Main extends Activity {
         h.postDelayed(new Runnable() { public void run() { autoChecks(); } }, 4000);
         updateClock();
         refreshStates();
+        // 2.24: la pantalla que abre (Ajustes → Pantalla de inicio → الشاشة الأولى)
+        h.postDelayed(new Runnable() { public void run() {
+            if ("map".equals(prefs.getString("home_start", "panel"))) closeAppsScreen();
+            else if (appsScreen == null && root.getChildCount() > 0) showAppsScreen();
+        } }, 700);
         startGps();
         h.postDelayed(ticker, 1000);
         h.removeCallbacks(progressTick);
@@ -1590,7 +1597,7 @@ public class Main extends Activity {
         String dm = prefs.getString("dock_mode", "normal");
         sideDock = "side".equals(dm);
         compactDock = "compact".equals(dm);
-        noDock = "none".equals(dm);   // 2.19 (MIGSGx #12): sin barra; el botón Apps va arriba junto al engranaje
+        noDock = "none".equals(dm) || !prefs.getBoolean("dock_on", true);   // 2.19 (MIGSGx #12) + 2.24: interruptor «إظهار شريط التطبيقات»
         dockCount = Math.max(4, Math.min(10, prefs.getInt("dock_count", 7)));
         if (dockOverride != null) dockCount = dockOverride.length;   // pruebas: barra forzada por el gancho
         int fs = prefs.getInt("font_size", 1);
@@ -2034,6 +2041,10 @@ public class Main extends Activity {
         }
         View gear = circleIcon("settings", 40, 22, CIRCLE);
         place(board, gear, ox + 964 + ex, 12, 40, 40);
+        // 2.24: botón para volver a la pantalla de inicio nueva (rejilla + velocímetro + tarjetas)
+        View homeBtn = circleIcon("apps", 40, 22, CIRCLE);
+        place(board, homeBtn, ox + 920 + ex, 12, 40, 40);
+        homeBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { showAppsScreen(); } });
         gear.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) { openSettings(); }
         });
@@ -9036,6 +9047,7 @@ public class Main extends Activity {
         float v = speedFix(useMph() ? kmh * 0.621371f : kmh);
         speedTv.setText(ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--");
         if (appsSpd != null) appsSpd.setText(speedTv.getText());
+        if (panelGauge != null) panelGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (carGauge != null) carGauge.setSpeed(kmh < 2 ? 0 : v, ok);
         if (cyberDash != null && !(Obd.connected && Obd.speed >= 0) && SystemClock.elapsedRealtime() >= cyberDemoUntil) {
             cyberDash.setSpeed(kmh < 2 ? 0 : v, ok);
@@ -11317,6 +11329,13 @@ public class Main extends Activity {
             noDock ? 3 : sideDock ? 2 : compactDock ? 1 : 0, new IntCb() { public void on(int i) {
                 prefs.edit().putString("dock_mode", i == 3 ? "none" : i == 2 ? "side" : i == 1 ? "compact" : "normal").apply(); rebuild();
             }});
+        toggle(lay, "إظهار شريط التطبيقات", "الشريط اللي تحت فيه تطبيقاتك (يختفي من الشاشة الرئيسية والخريطة)", prefs.getBoolean("dock_on", true), new IntCb() { public void on(int i) {
+            prefs.edit().putBoolean("dock_on", i == 1).apply(); rebuild(); showSettings(settingsCat);
+        }});
+        segmented(lay, "الشاشة الأولى", "اللي تفتح أول ما العربية تشتغل", new String[]{"الرئيسية الجديدة", "الخريطة"},
+            "map".equals(prefs.getString("home_start", "panel")) ? 1 : 0, new IntCb() { public void on(int i) {
+                prefs.edit().putString("home_start", i == 1 ? "map" : "panel").apply(); rebuild();
+            }});
         if (!noDock) {
             if (sideDock) {
                 String rs = prefs.getString("rail_side", "auto");
@@ -13245,146 +13264,264 @@ public class Main extends Activity {
 
     private void showAppsScreen0() {
         appsScreen = new FrameLayout(this);
-        appsScreen.setBackgroundColor((BG & 0x00FFFFFF) | 0xF2000000);
+        appsScreen.setBackgroundColor((BG & 0x00FFFFFF) | 0xFF000000);
         appsScreen.setClickable(true);
-        appsScreen.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); } });
         root.addView(appsScreen, new FrameLayout.LayoutParams(-1, -1));
 
-        FrameLayout panel = new FrameLayout(this);
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams((int) ((vertical ? 720 : 1024) * s), (int) ((vertical ? boardH : 600) * s));
+        final FrameLayout panel = new FrameLayout(this);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams((int) (1024 * s), (int) (600 * s));
         plp.gravity = Gravity.CENTER;
-        panel.setBackground(round(0xFF0A0F1E, 26));
-        panel.setClickable(true);
+        panel.setBackground(round(0xFF0A0F1E, 24));
         appsScreen.addView(panel, plp);
 
-        // ── رأس الشاشة: ساعة كبيرة + تاريخ + زر إغلاق
-        appsClock = tv("", 44, TEXT, true);
-        place(panel, appsClock, 26, 8, 430, 64);
-        appsDate = tv("", 13, MUTED, false);
-        place(panel, appsDate, 28, 74, 430, 24);
+        // ── الشريط الجانبي
+        FrameLayout rail = new FrameLayout(this);
+        rail.setBackground(round(0xFF121A2E, 22));
+        place(panel, rail, 6, 6, 64, 588);
+        String[] railIc = {"location_on", "music_note", "apps", "phone_android"};
+        final String[] railFn = {"nav", "music", null, "phone"};
+        for (int i = 0; i < railIc.length; i++) {
+            final String fn = railFn[i];
+            FrameLayout b = new FrameLayout(this);
+            b.setBackground(round(fn == null ? 0xFF1B7FD6 : 0xFF1B2440, 16));
+            ImageView iv = icon(railIc[i], 26);
+            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) (26 * s), (int) (26 * s));
+            ilp.gravity = Gravity.CENTER;
+            b.addView(iv, ilp);
+            place(rail, b, 9, 10 + i * 60, 46, 46);
+            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (fn == null) openDrawer(); else { closeAppsScreen(); runFn(fn); }
+            }});
+            pressFx(b);
+        }
+        FrameLayout rSet = new FrameLayout(this);
+        rSet.setBackground(round(0xFF1B2440, 16));
+        ImageView rsi = icon("settings", 24);
+        FrameLayout.LayoutParams rslp = new FrameLayout.LayoutParams((int) (24 * s), (int) (24 * s));
+        rslp.gravity = Gravity.CENTER;
+        rSet.addView(rsi, rslp);
+        place(rail, rSet, 9, 486, 46, 46);
+        rSet.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openSettings(); } });
+        FrameLayout rOff = new FrameLayout(this);
+        rOff.setBackground(round(0xFFE08A1E, 16));
+        ImageView roi = icon("dark_mode", 24);
+        FrameLayout.LayoutParams rolp = new FrameLayout.LayoutParams((int) (24 * s), (int) (24 * s));
+        rolp.gravity = Gravity.CENTER;
+        rOff.addView(roi, rolp);
+        place(rail, rOff, 9, 536, 46, 46);
+        rOff.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); try { QuickBar.blackNow(); } catch (Throwable ignored) { } } });
+
+        // ── الشريط العلوي: ساعة + تاريخ + الفجر + أزرار
+        FrameLayout tClock = new FrameLayout(this);
+        tClock.setBackground(round(0xFF121A2E, 16));
+        place(panel, tClock, 78, 6, 190, 54);
+        appsClock = tv("", 22, TEXT, true);
+        place(tClock, appsClock, 12, 6, 168, 26);
+        appsDate = tv("", 9, MUTED, false);
+        place(tClock, appsDate, 12, 32, 168, 16);
         if (timeTv != null) appsClock.setText(timeTv.getText());
         if (dateTv != null) appsDate.setText(dateTv.getText().toString().replace("\n", " · "));
 
-        FrameLayout close = new FrameLayout(this);
-        close.setBackground(round(0xFF1B2440, 18));
-        TextView cx = tv("✕", 22, TEXT, true);
-        cx.setGravity(Gravity.CENTER);
-        close.addView(cx, new FrameLayout.LayoutParams(-1, -1));
-        place(panel, close, 944, 14, 56, 56);
-        close.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); } });
-        pressFx(close);
+        FrameLayout tPr = new FrameLayout(this);
+        tPr.setBackground(round(0xFF121A2E, 16));
+        place(panel, tPr, 274, 6, 170, 54);
+        if (prayerTv != null) {
+            TextView pt = tv(prayerTv.getText().toString(), 11, 0xFFFFD166, true);
+            pt.setSingleLine(false);
+            place(tPr, pt, 10, 8, 150, 38);
+        }
 
-        // ── الشبكة: تطبيقات الدوك الحالية (من غير زر «Apps» نفسه)، ٤ في الصف
+        String[] topIc = {"bluetooth", "wifi", "arrow_back", "settings"};
+        for (int i = 0; i < topIc.length; i++) {
+            final int k = i;
+            FrameLayout b = new FrameLayout(this);
+            int col = i == 2 ? 0xFFE08A1E : i == 3 ? 0xFF1B2440 : 0xFF123A72;
+            b.setBackground(round(col, 15));
+            ImageView iv = icon(topIc[i], 23);
+            if (i == 2) iv.setColorFilter(0xFF231400);
+            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) (23 * s), (int) (23 * s));
+            ilp.gravity = Gravity.CENTER;
+            b.addView(iv, ilp);
+            place(panel, b, 830 + i * 48, 6, 42, 54);
+            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (k == 0) openSlot(1);
+                else if (k == 1) openSettingsPage(Settings.ACTION_WIFI_SETTINGS, new Runnable() { public void run() { openSettings(); } });
+                else if (k == 2) closeAppsScreen();
+                else openSettings();
+            }});
+            pressFx(b);
+        }
+
+        // ── شبكة التطبيقات 2×4 (تطبيقات الدوك نفسها)
         java.util.ArrayList<Integer> slots = new java.util.ArrayList<Integer>();
         for (int i = 0; i < dockCount && slots.size() < 8; i++) {
-            String t = dockTarget(i);
-            if ("fn:apps".equals(t)) continue;
+            if ("fn:apps".equals(dockTarget(i))) continue;
             slots.add(i);
         }
-        float gx = 24, gy = 140, tw = 150, th = 156, gap = 12;
         for (int k = 0; k < slots.size(); k++) {
-            final int idx = slots.get(k);
-            String t = dockTarget(idx);
-            String id = t.startsWith("fn:") ? t.substring(3) : "";
-            Integer bc = t.startsWith("app:") ? BRAND_COLOR.get(pkgOf(t.substring(4))) : null;
-            int col = t.startsWith("fn:") ? tileAccent(id) : bc != null ? bc : 0xFF4FA3FF;
-            FrameLayout tile = new FrameLayout(this);
-            GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{shade(col, 0.30f), col, shade(col, -0.32f)});
-            g.setCornerRadius(18 * s);
-            g.setStroke(Math.max(1, (int) (1.2f * s)), shade(col, 0.45f));
-            tile.setBackground(g);
-            if (android.os.Build.VERSION.SDK_INT >= 21) tile.setElevation(8 * s);
-
-            boolean tileIc = t.startsWith("fn:") && hasTile(id);
-            FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) ((tileIc ? 64 : 54) * s), (int) ((tileIc ? 64 : 54) * s));
-            ilp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
-            ilp.topMargin = (int) ((tileIc ? 16 : 20) * s);
-            ImageView iv = new ImageView(this);
-            if (tileIc) {
-                iv.setImageBitmap(asset("ic/t_" + id + ".png"));
-                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            } else if (t.startsWith("app:")) {
-                // la app puede no estar instalada en esta pantalla: se usa el icono de la marca
-                Drawable d = appIcon(t.substring(4));
-                if (d != null) { iv.setImageDrawable(d); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
-                else {
-                    String bi = BRAND_ICON.get(pkgOf(t.substring(4)));
-                    iv.setImageBitmap(asset(bi != null ? bi : "ic/apps.png"));
-                    iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                }
-            } else {
-                iv.setImageBitmap(asset("ic/" + dockFn(id)[2] + ".png"));
-                iv.setColorFilter(0xFFFFFFFF);
-            }
-            tile.addView(iv, ilp);
-
-            TextView lbl = tv(dockName(idx), 13, 0xFFFFFFFF, true);
-            lbl.setGravity(Gravity.CENTER);
-            lbl.setShadowLayer(4 * s, 0, (int) s, 0x99000000);
-            place(tile, lbl, 4, 112, tw - 8, 32);
-
-            place(panel, tile, gx + (k % 4) * (tw + gap), gy + (k / 4) * (th + gap), tw, th);
-            tile.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); runDock(idx); } });
-            pressFx(tile);
+            panelTile(panel, slots.get(k), 78 + (k % 2) * 140, 68 + (k / 2) * 100, 132, 92);
         }
 
-        // ── كل التطبيقات (قائمة أندرويد زي ما هي)
-        FrameLayout all = new FrameLayout(this);
-        all.setBackground(round(0xFF1A2440, 16));
-        TextView at = tv("كل التطبيقات", 15, TEXT, true);
-        at.setGravity(Gravity.CENTER);
-        all.addView(at, new FrameLayout.LayoutParams(-1, -1));
-        place(panel, all, 24, 480, 636, 56);
-        all.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); openDrawer(); } });
-        pressFx(all);
+        // ── العدّاد الكبير في النص
+        FrameLayout gcard = new FrameLayout(this);
+        gcard.setBackground(round(0xFF121A2E, 20));
+        place(panel, gcard, 358, 68, 300, 392);
+        TextView brand = tv("NISSAN", 11, 0xFFCFE0FF, true);
+        brand.setBackground(round(0xFF1A2440, 8));
+        brand.setPadding((int) (8 * s), (int) (3 * s), (int) (8 * s), (int) (3 * s));
+        place(gcard, brand, 190, 10, 96, 22);
+        if (odoHead != null) { }   // el odómetro real ya vive en la tarjeta del coche de la pantalla clásica
+        panelGauge = new Gauge(this, s);
+        panelGauge.setColors(RED, TEXT, SOFT);
+        panelGauge.setUnit(useMph());
+        panelGauge.setNumber(true);
+        place(gcard, panelGauge, 10, 34, 280, 280);
+        if (lastOk) panelGauge.setSpeed(lastKmh < 2 ? 0 : speedFix(useMph() ? lastKmh * 0.621371f : lastKmh), true);
 
-        // ── ويدجت الطقس
-        FrameLayout wx = new FrameLayout(this);
-        wx.setBackground(round(0xFF121A2E, 18));
-        place(panel, wx, 676, 140, 324, 108);
-        place(wx, icon("wb_sunny", 32), 16, 18, 32, 32);
-        appsWx = tv("—", 24, 0xFF8EE6FF, true);
-        place(wx, appsWx, 60, 14, 250, 40);
-        TextView wsub = tv("الطقس", 11, MUTED, false);
-        place(wx, wsub, 62, 58, 250, 22);
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        String[] ck = {"الحرارة", "فولت", "الحِمل", "RPM"};
+        for (int i = 0; i < ck.length; i++) {
+            LinearLayout c1 = new LinearLayout(this);
+            c1.setOrientation(LinearLayout.VERTICAL);
+            c1.setGravity(Gravity.CENTER);
+            c1.setBackground(round(0xFF1A2440, 10));
+            TextView k1 = tv(ck[i], 8, MUTED, false);
+            k1.setGravity(Gravity.CENTER);
+            TextView v1 = tv("—", 11, TEXT, true);
+            v1.setGravity(Gravity.CENTER);
+            c1.addView(k1);
+            c1.addView(v1);
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -1, 1f);
+            clp.leftMargin = (int) (3 * s);
+            clp.rightMargin = (int) (3 * s);
+            chips.addView(c1, clp);
+            if (i == 0) panelObd[0] = v1; else if (i == 1) panelObd[1] = v1; else if (i == 2) panelObd[2] = v1; else panelObd[3] = v1;
+        }
+        place(gcard, chips, 8, 330, 284, 50);
+
+        // ── عمود الكروت 2×3
+        panelCard(panel, 668, 68, "wb_sunny", "الطقس", new Runnable() { public void run() { showWeatherDetail(); } });
+        panelCard(panel, 848, 68, "bluetooth", "بلوتوث", new Runnable() { public void run() { openSlot(1); } });
+        panelCard(panel, 668, 200, "calendar_month", "الساعة", new Runnable() { public void run() { openSettings(); } });
+        panelCard(panel, 848, 200, "settings", "الإعدادات", new Runnable() { public void run() { openSettings(); } });
+        panelCard(panel, 668, 332, "location_on", "جهازي", new Runnable() { public void run() { openSlot(1); } });
+        panelCard(panel, 848, 332, "directions_car", "Real Time Car", new Runnable() { public void run() { openSettings(); } });
+        appsWx = tv("—", 12, 0xFF8EE6FF, true);
+        appsWx.setGravity(Gravity.CENTER);
+        place(panel, appsWx, 668, 160, 172, 22);
         updateAppsWx();
 
-        // ── ويدجت السرعة
-        FrameLayout sp = new FrameLayout(this);
-        sp.setBackground(round(0xFF121A2E, 18));
-        place(panel, sp, 676, 260, 324, 92);
-        LinearLayout spRow = new LinearLayout(this);
-        spRow.setOrientation(LinearLayout.HORIZONTAL);
-        spRow.setGravity(Gravity.CENTER_VERTICAL);
-        appsSpd = tv("0", 34, TEXT, true);
-        if (speedTv != null) appsSpd.setText(speedTv.getText());
-        TextView spu = tv("كم/س", 13, 0xFF8EE6FF, true);
-        spu.setPadding((int) (8 * s), 0, 0, 0);
-        spRow.addView(appsSpd);
-        spRow.addView(spu);
-        place(sp, spRow, 16, 12, 292, 46);
-        TextView spk = tv("السرعة", 11, MUTED, false);
-        place(sp, spk, 18, 60, 150, 20);
-
-        // ── كارت المشغل
-        FrameLayout pc = new FrameLayout(this);
-        pc.setBackground(round(0xFF121A2E, 18));
-        place(panel, pc, 676, 364, 324, 152);
-        appsTitle = tv("", 14, TEXT, true);
-        place(pc, appsTitle, 14, 14, 296, 26);
-        appsArtist = tv("", 11, MUTED, false);
-        place(pc, appsArtist, 14, 40, 296, 22);
+        // ── كارت المشغل بعرض الشاشة
+        FrameLayout pcard = new FrameLayout(this);
+        pcard.setBackground(round(0xFF121A2E, 18));
+        place(panel, pcard, 78, 468, 942, 58);
+        appsTitle = tv("", 12, TEXT, true);
+        place(pcard, appsTitle, 14, 8, 500, 20);
+        appsArtist = tv("", 10, MUTED, false);
+        place(pcard, appsArtist, 14, 30, 500, 18);
         appsTitle.setText(curTitle != null ? curTitle : I18n.t("Nada sonando"));
         appsArtist.setText(curArtist != null ? curArtist : (curSource != null ? I18n.t(curSource) : ""));
-        FrameLayout pPrev = circleIcon("skip_previous", 44, 22, 0xFF243055);
-        FrameLayout pPlay = circleIcon("play_arrow", 56, 28, 0xFF7B5CFF);
-        FrameLayout pNext = circleIcon("skip_next", 44, 22, 0xFF243055);
-        place(pc, pPrev, 16, 86, 44, 44);
-        place(pc, pPlay, 74, 80, 56, 56);
-        place(pc, pNext, 144, 86, 44, 44);
-        pPrev.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS));
-        pPlay.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
-        pNext.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT));
+        FrameLayout bPrev = new FrameLayout(this);
+        bPrev.setBackground(round(0xFF243055, 16));
+        ImageView ip = icon("skip_previous", 18); FrameLayout.LayoutParams l1 = new FrameLayout.LayoutParams((int)(18*s),(int)(18*s)); l1.gravity=Gravity.CENTER; bPrev.addView(ip,l1);
+        place(pcard, bPrev, 856, 8, 42, 42);
+        bPrev.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS));
+        FrameLayout bPlay = new FrameLayout(this);
+        bPlay.setBackground(round(0xFF7B5CFF, 21));
+        ImageView ipl = icon("play_arrow", 20); FrameLayout.LayoutParams l2 = new FrameLayout.LayoutParams((int)(20*s),(int)(20*s)); l2.gravity=Gravity.CENTER; bPlay.addView(ipl,l2);
+        place(pcard, bPlay, 808, 4, 46, 46);
+        bPlay.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
+        FrameLayout bNext = new FrameLayout(this);
+        bNext.setBackground(round(0xFF243055, 16));
+        ImageView inx = icon("skip_next", 18); FrameLayout.LayoutParams l3 = new FrameLayout.LayoutParams((int)(18*s),(int)(18*s)); l3.gravity=Gravity.CENTER; bNext.addView(inx,l3);
+        place(pcard, bNext, 760, 8, 42, 42);
+        bNext.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT));
+
+        // ── شريط التطبيقات (لو المفتاح شغال)
+        if (prefs.getBoolean("dock_on", true)) {
+            int n = dockCount;
+            float w = 940f / n;
+            for (int i = 0; i < n; i++) {
+                final int idx = i;
+                String t = dockTarget(i);
+                String id = t.startsWith("fn:") ? t.substring(3) : "";
+                Integer bc = t.startsWith("app:") ? BRAND_COLOR.get(pkgOf(t.substring(4))) : null;
+                int col = t.startsWith("fn:") ? tileAccent(id) : bc != null ? bc : 0xFF4FA3FF;
+                FrameLayout tile = new FrameLayout(this);
+                GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{shade(col, 0.28f), col, shade(col, -0.30f)});
+                g.setCornerRadius(14 * s);
+                g.setStroke(Math.max(1, (int) (1.1f * s)), shade(col, 0.42f));
+                tile.setBackground(g);
+                ImageView iv = new ImageView(this);
+                if (t.startsWith("fn:") && hasTile(id)) { iv.setImageBitmap(asset("ic/t_" + id + ".png")); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
+                else if (t.startsWith("app:")) {
+                    Drawable d = appIcon(t.substring(4));
+                    if (d != null) { iv.setImageDrawable(d); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
+                    else { String bi = BRAND_ICON.get(pkgOf(t.substring(4))); iv.setImageBitmap(asset(bi != null ? bi : "ic/apps.png")); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
+                } else { iv.setImageBitmap(asset("ic/" + dockFn(id)[2] + ".png")); iv.setColorFilter(0xFFFFFFFF); }
+                FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) (24 * s), (int) (24 * s));
+                ilp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+                ilp.topMargin = (int) (4 * s);
+                tile.addView(iv, ilp);
+                TextView lbl = tv(dockName(i), 9, 0xFFFFFFFF, true);
+                lbl.setGravity(Gravity.CENTER);
+                place(tile, lbl, 2, 32, (int) w - 8, 16);
+                place(panel, tile, 78 + i * w, 534, (int) w - 6, 52);
+                tile.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); runDock(idx); } });
+                pressFx(tile);
+            }
+        }
+
+        updateAppsWx();
+    }
+
+    /** بطاقة صغيرة في عمود شاشة البداية الجديدة. */
+    private void panelCard(FrameLayout panel, float x, float y, String ic, String label, final Runnable onClick) {
+        FrameLayout c = new FrameLayout(this);
+        c.setBackground(round(0xFF121A2E, 18));
+        ImageView iv = icon(ic, 30);
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) (30 * s), (int) (30 * s));
+        ilp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+        ilp.topMargin = (int) (18 * s);
+        c.addView(iv, ilp);
+        TextView t = tv(label, 12, TEXT, true);
+        t.setGravity(Gravity.CENTER);
+        place(c, t, 4, 58, 164, 22);
+        place(panel, c, x, y, 172, 116);
+        c.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); onClick.run(); } });
+        pressFx(c);
+    }
+
+    /** مربع تطبيق في شبكة شاشة البداية. */
+    private void panelTile(FrameLayout panel, final int idx, float x, float y, float w, float h) {
+        String t = dockTarget(idx);
+        String id = t.startsWith("fn:") ? t.substring(3) : "";
+        Integer bc = t.startsWith("app:") ? BRAND_COLOR.get(pkgOf(t.substring(4))) : null;
+        int col = t.startsWith("fn:") ? tileAccent(id) : bc != null ? bc : 0xFF4FA3FF;
+        FrameLayout tile = new FrameLayout(this);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{shade(col, 0.30f), col, shade(col, -0.32f)});
+        g.setCornerRadius(16 * s);
+        g.setStroke(Math.max(1, (int) (1.2f * s)), shade(col, 0.45f));
+        tile.setBackground(g);
+        if (android.os.Build.VERSION.SDK_INT >= 21) tile.setElevation(7 * s);
+        ImageView iv = new ImageView(this);
+        if (t.startsWith("fn:") && hasTile(id)) { iv.setImageBitmap(asset("ic/t_" + id + ".png")); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
+        else if (t.startsWith("app:")) {
+            Drawable d = appIcon(t.substring(4));
+            if (d != null) { iv.setImageDrawable(d); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
+            else { String bi = BRAND_ICON.get(pkgOf(t.substring(4))); iv.setImageBitmap(asset(bi != null ? bi : "ic/apps.png")); iv.setScaleType(ImageView.ScaleType.FIT_CENTER); }
+        } else { iv.setImageBitmap(asset("ic/" + dockFn(id)[2] + ".png")); iv.setColorFilter(0xFFFFFFFF); }
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams((int) (34 * s), (int) (34 * s));
+        ilp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+        ilp.topMargin = (int) (10 * s);
+        tile.addView(iv, ilp);
+        TextView lbl = tv(dockName(idx), 10, 0xFFFFFFFF, true);
+        lbl.setGravity(Gravity.CENTER);
+        place(tile, lbl, 3, 54, w - 6, 24);
+        place(panel, tile, x, y, w, h);
+        tile.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); runDock(idx); } });
+        pressFx(tile);
     }
 
     private void openDrawer() {
