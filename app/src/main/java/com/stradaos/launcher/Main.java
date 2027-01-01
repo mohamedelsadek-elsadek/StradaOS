@@ -9500,7 +9500,7 @@ public class Main extends Activity {
         if (appsBarFill != null) {   // 2.24: barra de avance de la pantalla de inicio nueva
             float frac = (durMs > 0 && posKnown) ? currentPos() / (float) durMs : 0f;
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) appsBarFill.getLayoutParams();
-            lp.width = (int) (470 * s * Math.max(0f, Math.min(1f, frac)));
+            lp.width = (int) (630 * s * Math.max(0f, Math.min(1f, frac)));
             appsBarFill.setLayoutParams(lp);
         }
         if (playerArt == null || (curTitle == null && curArtist == null)) return;
@@ -13449,36 +13449,36 @@ public class Main extends Activity {
         appsArt = new ImageView(this);
         appsArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
         appsArt.setBackground(round(0xFF3A2C55, 10));
-        place(pcard, appsArt, 886, 6, 44, 44);
+        place(pcard, appsArt, 884, 6, 44, 44);
         if (curArt != null) appsArt.setImageBitmap(curArt);
         appsTitle = tv("", 12, TEXT, true);
         appsTitle.setGravity(Gravity.RIGHT);
-        place(pcard, appsTitle, 400, 6, 470, 20);
+        place(pcard, appsTitle, 240, 6, 630, 20);
         appsArtist = tv("", 10, MUTED, false);
         appsArtist.setGravity(Gravity.RIGHT);
-        place(pcard, appsArtist, 400, 26, 470, 16);
+        place(pcard, appsArtist, 240, 26, 630, 16);
         View barBg = new View(this);
         barBg.setBackground(round(0x33FFFFFF, 2));
-        place(pcard, barBg, 400, 46, 470, 4);
+        place(pcard, barBg, 240, 46, 630, 4);
         appsBarFill = new View(this);
         appsBarFill.setBackground(round(0xFF39D0F5, 2));
-        place(pcard, appsBarFill, 400, 46, 10, 4);
+        place(pcard, appsBarFill, 240, 46, 4, 4);
         appsTitle.setText(curTitle != null ? curTitle : I18n.t("Nada sonando"));
         appsArtist.setText(curArtist != null ? curArtist : (curSource != null ? I18n.t(curSource) : ""));
         FrameLayout bPrev = new FrameLayout(this);
         bPrev.setBackground(round(0xFF243055, 16));
         ImageView ip = icon("skip_previous", 18); FrameLayout.LayoutParams l1 = new FrameLayout.LayoutParams((int)(18*s),(int)(18*s)); l1.gravity=Gravity.CENTER; bPrev.addView(ip,l1);
-        place(pcard, bPrev, 856, 7, 42, 42);
+        place(pcard, bPrev, 156, 7, 42, 42);
         bPrev.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS));
         FrameLayout bPlay = new FrameLayout(this);
         bPlay.setBackground(round(0xFF7B5CFF, 21));
         ImageView ipl = icon("play_arrow", 20); FrameLayout.LayoutParams l2 = new FrameLayout.LayoutParams((int)(20*s),(int)(20*s)); l2.gravity=Gravity.CENTER; bPlay.addView(ipl,l2);
-        place(pcard, bPlay, 808, 3, 46, 46);
+        place(pcard, bPlay, 106, 3, 46, 46);
         bPlay.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE));
         FrameLayout bNext = new FrameLayout(this);
         bNext.setBackground(round(0xFF243055, 16));
         ImageView inx = icon("skip_next", 18); FrameLayout.LayoutParams l3 = new FrameLayout.LayoutParams((int)(18*s),(int)(18*s)); l3.gravity=Gravity.CENTER; bNext.addView(inx,l3);
-        place(pcard, bNext, 760, 7, 42, 42);
+        place(pcard, bNext, 56, 7, 42, 42);
         bNext.setOnClickListener(mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT));
 
         // ── شريط التطبيقات (لو المفتاح شغال)
