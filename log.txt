@@ -1,0 +1,20 @@
+01-01 04:36:34.693  5148  5241 D ProfileInstaller: Installing profile for com.elsadek.car.debug
+01-01 04:36:35.893   481   871 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.elsadek.car.debug/com.stradaos.launcher.Main (has extras)} from uid 0
+01-01 04:36:35.955  5148  5148 I ElsadekBar: show showing=true typing=false
+01-01 04:36:37.425  5148  5148 I ElsadekBar: show showing=true typing=false
+01-01 04:36:40.591  5148  5148 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false
+01-01 04:36:40.981   481   871 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.elsadek.car.debug/com.stradaos.launcher.Main (has extras)} from uid 0
+01-01 04:36:41.047  5148  5148 I ElsadekBar: show showing=true typing=false
+01-01 04:36:44.011   481   871 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.elsadek.car.debug/com.stradaos.launcher.Main (has extras)} from uid 0
+01-01 04:36:44.040  5148  5148 I ElsadekBar: show showing=true typing=false
+01-01 04:36:47.672  5148  5148 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false
+01-01 04:36:54.676  5148  5148 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false
+01-01 04:36:58.044   481  1634 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.elsadek.car.debug/com.stradaos.launcher.Main (has extras)} from uid 0
+01-01 04:36:58.080  5148  5148 I ElsadekBar: show showing=true typing=false
+01-01 04:37:01.686  5148  5148 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false
+01-01 04:37:03.106   481  2949 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.elsadek.car.debug/com.stradaos.launcher.Main (has extras)} from uid 0
+01-01 04:37:03.171  5148  5148 I ElsadekBar: show showing=true typing=false
+01-01 04:37:06.144   481  2949 I ActivityTaskManager: START u0 {flg=0x10000000 cmp=com.elsadek.car.debug/com.stradaos.launcher.Main (has extras)} from uid 0
+01-01 04:37:06.188  5148  5148 I ElsadekBar: show showing=true typing=false
+01-01 04:37:08.078  5148  5148 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false
+01-01 04:37:15.103  5148  5148 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false

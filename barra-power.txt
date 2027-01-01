@@ -1,0 +1,4 @@
+  mWakefulness=Awake
+Display Power: com.android.server.power.PowerManagerService$1@38cc1e
+  mCurrentFocus=Window{d7147af u0 com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+  mCurrentFocus=Window{ea87640 u0 com.elsadek.car.debug/com.stradaos.launcher.BlackScreen}

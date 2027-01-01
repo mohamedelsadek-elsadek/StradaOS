@@ -1,0 +1,14 @@
+01-01 02:35:50.472  1468  1468 I ElsadekBar: show showing=false typing=false
+01-01 02:35:53.032  1468  1468 I ElsadekBar: show showing=true typing=false
+01-01 02:35:54.649  1468  1468 I ElsadekBar: ime=false
+01-01 02:35:54.687  1468  1468 I ElsadekBar: ime=false
+01-01 02:35:55.420  1468  1468 I ElsadekBar: ime=true
+01-01 02:35:56.882  1468  1468 I ElsadekBar: typing=true
+01-01 02:35:57.228  1468  1468 I ElsadekBar: hide
+01-01 02:35:59.054  1468  1468 I ElsadekBar: ime=false
+01-01 02:35:59.307  1468  1468 I ElsadekBar: ime=false
+01-01 02:36:05.689  1468  1468 I ElsadekBar: ime=false
+01-01 02:36:05.846  1468  1468 I ElsadekBar: ime=false
+01-01 02:36:07.943  1468  1468 I ElsadekBar: show showing=false typing=true
+01-01 02:36:08.644  1468  1468 I ElsadekBar: typing=false
+01-01 02:36:08.644  1468  1468 I ElsadekBar: show showing=false typing=false

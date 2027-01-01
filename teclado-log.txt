@@ -1,0 +1,16 @@
+01-01 02:35:49.492  1468  1468 I ElsadekKeys: ventanas=[3,1,] ime=false typing=false
+01-01 02:35:50.472  1468  1468 I ElsadekBar: show showing=false typing=false
+01-01 02:35:50.894  1468  1468 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false
+01-01 02:35:51.598  1468  1468 I ElsadekKeys: ventanas=[3,3,1,] ime=false typing=false
+01-01 02:35:53.032  1468  1468 I ElsadekBar: show showing=true typing=false
+01-01 02:35:54.649  1468  1468 I ElsadekBar: ime=false
+01-01 02:35:54.687  1468  1468 I ElsadekBar: ime=false
+01-01 02:35:55.420  1468  1468 I ElsadekBar: ime=true
+01-01 02:35:56.882  1468  1468 I ElsadekBar: typing=true
+01-01 02:35:57.228  1468  1468 I ElsadekBar: hide
+01-01 02:35:57.438  1468  1468 I ElsadekKeys: ventanas=[1,] ime=true typing=true
+01-01 02:35:58.254  1468  1468 I ElsadekKeys: ventanas=[1,] ime=true typing=true
+01-01 02:35:59.054  1468  1468 I ElsadekBar: ime=false
+01-01 02:35:59.307  1468  1468 I ElsadekBar: ime=false
+01-01 02:36:00.024  1468  1468 I ElsadekKeys: ventanas=[2,1,] ime=true typing=true
+01-01 02:36:05.044  1468  1468 I ElsadekKeys: ventanas=[2,1,] ime=true typing=true

@@ -1,0 +1,27 @@
++ grep -E ElsadekSplit
++ adb logcat -d
++ tail -3
+01-01 02:35:07.858  1468  1468 I ElsadekSplit: freeform=true
+01-01 02:35:33.142  1468  1468 I ElsadekSplit: freeform=true
++ adb shell am stack list
+RootTask id=21 bounds=[0,24][858,660] displayId=0 userId=0
+ configuration={1.0 310mcc260mnc [en_US] ldltr sw636dp w858dp h636dp 160dpi lrg land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 24 - 858, 660) mAppBounds=Rect(0, 24 - 858, 660) mMaxBounds=Rect(0, 0 - 1280, 720) mDisplayRotation=ROTATION_0 mWindowingMode=freeform mDisplayWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0} s.38 fontWeightAdjustment=0}
+  taskId=21: com.android.settings/com.android.settings.Settings bounds=[0,24][858,660] userId=0 visible=true topActivity=ComponentInfo{com.android.settings/com.android.settings.Settings$NetworkDashboardActivity}
+
+RootTask id=22 bounds=[858,24][1280,660] displayId=0 userId=0
+ configuration={1.0 310mcc260mnc [en_US] ldltr sw422dp w422dp h636dp 160dpi nrml port finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(858, 24 - 1280, 660) mAppBounds=Rect(858, 24 - 1280, 660) mMaxBounds=Rect(0, 0 - 1280, 720) mDisplayRotation=ROTATION_0 mWindowingMode=freeform mDisplayWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0} s.38 fontWeightAdjustment=0}
+  taskId=22: com.android.chrome/com.google.android.apps.chrome.Main bounds=[858,24][1280,660] userId=0 visible=true topActivity=ComponentInfo{com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity}
+
+RootTask id=17 bounds=[0,0][1280,720] displayId=0 userId=0
+ configuration={1.0 310mcc260mnc [en_US] ldltr sw720dp w1280dp h636dp 160dpi lrg long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1280, 720) mAppBounds=Rect(0, 0 - 1280, 660) mMaxBounds=Rect(0, 0 - 1280, 720) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0} s.38 fontWeightAdjustment=0}
+  taskId=17: com.elsadek.car.debug/com.stradaos.launcher.Main bounds=[0,0][1280,720] userId=0 visible=true topActivity=ComponentInfo{com.elsadek.car.debug/com.stradaos.launcher.Main}
+
+RootTask id=1 bounds=[0,0][1280,720] displayId=0 userId=0
+ configuration={1.0 310mcc260mnc [en_US] ldltr sw720dp w1280dp h636dp 160dpi lrg long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1280, 720) mAppBounds=Rect(0, 0 - 1280, 660) mMaxBounds=Rect(0, 0 - 1280, 720) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=home mAlwaysOnTop=undefined mRotation=ROTATION_0} s.38 fontWeightAdjustment=0}
+  taskId=16: com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity bounds=[0,0][1280,720] userId=0 visible=false topActivity=ComponentInfo{com.google.android.apps.nexuslauncher/com.google.android.apps.nexuslauncher.NexusLauncherActivity}
+
+RootTask id=2 bounds=[0,0][1280,720] displayId=0 userId=0
+ configuration={1.0 310mcc260mnc [en_US] ldltr sw720dp w1280dp h636dp 160dpi lrg long land finger qwerty/v/v -nav/h winConfig={ mBounds=Rect(0, 0 - 1280, 720) mAppBounds=Rect(0, 0 - 1280, 660) mMaxBounds=Rect(0, 0 - 1280, 720) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mDisplayWindowingMode=fullscreen mActivityType=undefined mAlwaysOnTop=undefined mRotation=ROTATION_0} s.38 fontWeightAdjustment=0}
+  taskId=3: unknown bounds=[0,0][1280,720] userId=0 visible=false
+  taskId=4: unknown bounds=[1280,0][1920,720] userId=0 visible=false
+

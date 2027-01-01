@@ -1,0 +1,2 @@
+     Bound services:{Service[label=مفاتيح الفريم والطارة, feedbackType[FEEDBACK_GENERIC], capabilities=9, eventTypes=[TYPE_WINDOW_STATE_CHANGED, TYPE_ANNOUNCEMENT, TYPE_WINDOWS_CHANGED], notificationTimeout=0, requestA11yBtn=false]}
+     Enabled services:{{com.elsadek.car.debug/com.stradaos.launcher.FrameKeys}}
