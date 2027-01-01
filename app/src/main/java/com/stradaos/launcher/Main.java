@@ -165,7 +165,8 @@ public class Main extends Activity {
     private TextView appsWxCity;
     private ImageView appsArt;
     private View appsBarFill;
-    private final TextView[] panelObd = new TextView[4];
+    private final TextView[] panelObd = new TextView[5];
+    private String[] panelObdDemo;   // pruebas: los cinco números como si la pieza estuviera conectada
     private int settingsCat = -1;
     private TextView timeTv, dateTv, greetTv, speedTv, gpsTv, aaBtnTv, aaSubTv, trackTv, artistTv, carTv, chipTv;
     private NowPlaying nowPlaying;
@@ -980,6 +981,7 @@ public class Main extends Activity {
                     cyberDash.setRange(412);
                     cyberDash.setSpeed(14, true);
                     cyberDash.setTrip(true, "0:42", "9.8");
+                    panelObdDemo(820, 89, 14.1f, 38);
                 }
                 else if ("obd-demo-parcial".equals(v) && cyberDash != null) {   // rpm sí · temperatura no soportada · gasolina sin dato
                     cyberDemoUntil = SystemClock.elapsedRealtime() + 20000;
@@ -1580,6 +1582,7 @@ public class Main extends Activity {
         // 2.24: la pantalla de inicio nueva se va con el árbol de vistas; el campo no debe quedarse apuntando a ella
         appsScreen = null; appsClock = null; appsDate = null; appsWx = null; appsSpd = null;
         appsTitle = null; appsArtist = null; panelGauge = null;
+        for (int i = 0; i < panelObd.length; i++) panelObd[i] = null;   // 2.23.0.129: casillas OBD de la pantalla nueva
         idleView = null; idleClock = idleDate = idleSpeedTv = null; idleGauge = null;
         // versión de prueba: simular otra pantalla (p. ej. una ancha de 1920x720 en una tablet)
         int sim = getPackageName().endsWith(".debug") ? prefs.getInt("sim_screen", 0) : 0;
@@ -2682,6 +2685,7 @@ public class Main extends Activity {
 
     private void updateOilBadge() {
         startOdo();
+        updatePanelObd();   // 2.23.0.129: la casilla del aceite de la pantalla nueva vive del kilometraje
         // 2.20: con mantenimientos propios, el recuadro y la barra de arriba muestran el más próximo
         int ni = nearestMaint();
         badgeTask = ni;
@@ -7386,6 +7390,7 @@ public class Main extends Activity {
             }
             cyberDash.setObd(Obd.connected, Obd.rpm, Obd.coolant, Obd.volt, Obd.load);
             obdTileMsgs();
+            updatePanelObd();
             // تنبيهات حد السرعة بتشتغل على سرعة العربية كمان، مش بس لما الـGPS يبعت
             if (Obd.connected && Obd.speed >= 0 && lastFixLoc != null) safetyStep(lastFixLoc);
         }
@@ -13398,25 +13403,29 @@ public class Main extends Activity {
 
         LinearLayout chips = new LinearLayout(this);
         chips.setOrientation(LinearLayout.HORIZONTAL);
-        String[] ck = {"الحرارة", "فولت", "الحِمل", "RPM"};
+        // 2.23.0.129: las cinco casillas del tablero clásico (rpm, حرارة, فولت, حمل, زيت) — الزيت آخر واحدة كما في الكلاسيكية
+        String[] ck = {"الحرارة", "فولت", "الحِمل", "RPM", "الزيت"};
         for (int i = 0; i < ck.length; i++) {
             LinearLayout c1 = new LinearLayout(this);
             c1.setOrientation(LinearLayout.VERTICAL);
             c1.setGravity(Gravity.CENTER);
             c1.setBackground(round(0xFF1A2440, 10));
-            TextView k1 = tv(ck[i], 8, MUTED, false);
+            TextView k1 = tv(ck[i], 7.5f, MUTED, false);
             k1.setGravity(Gravity.CENTER);
-            TextView v1 = tv("—", 11, TEXT, true);
+            k1.setSingleLine(true);
+            TextView v1 = tv("—", 10.5f, TEXT, true);
             v1.setGravity(Gravity.CENTER);
+            v1.setSingleLine(true);
             c1.addView(k1);
             c1.addView(v1);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0, -1, 1f);
-            clp.leftMargin = (int) (3 * s);
-            clp.rightMargin = (int) (3 * s);
+            clp.leftMargin = (int) (2 * s);
+            clp.rightMargin = (int) (2 * s);
             chips.addView(c1, clp);
-            if (i == 0) panelObd[0] = v1; else if (i == 1) panelObd[1] = v1; else if (i == 2) panelObd[2] = v1; else panelObd[3] = v1;
+            panelObd[i] = v1;
         }
-        place(gcard, chips, 8, 330, 284, 50);
+        place(gcard, chips, 6, 330, 288, 50);
+        updatePanelObd();
 
         // ── عمود الكروت 2×3
         FrameLayout wxc = new FrameLayout(this);
@@ -13517,6 +13526,62 @@ public class Main extends Activity {
         }
 
         updateAppsWx();
+    }
+
+    /**
+     * Las cinco casillas bajo el velocímetro con los valores de verdad, igual que el tablero clásico:
+     * temperatura, voltaje, carga y rpm de la pieza OBD, y el aceite del kilometraje (los km que faltan).
+     */
+    private void updatePanelObd() {
+        if (panelObd[0] == null) return;
+        boolean demo = panelObdDemo != null && SystemClock.elapsedRealtime() < cyberDemoUntil;
+        for (int i = 0; i < 4; i++) {
+            TextView t = panelObd[i];
+            if (t == null) continue;
+            String v = demo ? panelObdDemo[i] : panelObdValue(OBD_PIDS[i]);
+            t.setText(v);
+            t.setTextColor(demo || !"—".equals(v) ? TEXT : MUTED);
+        }
+        TextView oil = panelObd[4];
+        if (oil != null) {
+            String v = panelOilText();
+            oil.setText(v);
+            oil.setTextColor(oilDue() ? RED : oilOn() && prefs.contains("odo_base_km") ? TEXT : MUTED);
+        }
+    }
+
+    /** Los pid de las cuatro casillas que salen de la pieza, en el orden en que se ven. */
+    private static final int[] OBD_PIDS = {ObdProto.P_COOLANT, ObdProto.P_VOLT, ObdProto.P_LOAD, ObdProto.P_RPM};
+
+    /** Lo que muestra una casilla: el número, o «—» cuando la pieza no da ese dato (como en el tablero clásico). */
+    private String panelObdValue(int pid) {
+        if (!Obd.connected) return "—";
+        if (pid == ObdProto.P_COOLANT) return Obd.coolant == Integer.MIN_VALUE ? "—" : Obd.coolant + "°";
+        if (pid == ObdProto.P_VOLT) return Float.isNaN(Obd.volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", Obd.volt);
+        if (pid == ObdProto.P_LOAD) return Obd.load < 0 ? "—" : Obd.load + "%";
+        if (pid == ObdProto.P_RPM) return Obd.rpm < 0 ? "—" : String.valueOf(Obd.rpm);
+        return "—";
+    }
+
+    /** La casilla del aceite, con los mismos textos que la caja del tablero clásico. */
+    private String panelOilText() {
+        if (!oilOn() || !prefs.contains("odo_base_km")) return I18n.t("Configurar");
+        if (oilDue()) return I18n.t("¡Cambiar!");
+        return I18n.integer(Math.round(toUnit(oilNextKm() - odoKm())));
+    }
+
+    private boolean oilDue() {
+        return oilOn() && prefs.contains("odo_base_km") && Math.round(toUnit(oilNextKm() - odoKm())) <= 0;
+    }
+
+    /** Pruebas (capturas): los cuatro números de la pieza en las casillas de la pantalla nueva. */
+    private void panelObdDemo(int rpm, int cool, float volt, int load) {
+        panelObdDemo = new String[]{
+            cool == Integer.MIN_VALUE ? "—" : cool + "°",
+            Float.isNaN(volt) ? "—" : String.format(java.util.Locale.US, "%.1f V", volt),
+            load < 0 ? "—" : load + "%",
+            rpm < 0 ? "—" : String.valueOf(rpm)};
+        updatePanelObd();
     }
 
     /** بطاقة صغيرة في عمود شاشة البداية الجديدة. */

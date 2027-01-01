@@ -40,6 +40,8 @@ adb shell am start -n $A --es prueba obd-demo; shot 41-clasico 4
 adb shell am start -n $A --es prueba pref:home_start=panel; sleep 1
 # معاينة سريعة: الرئيسية + التابلوه بأرقام تجريبية
 adb shell am start -n $A --es prueba obd-demo; shot 36-obd-tres 4
+# 2.23.0.129: las cinco casillas bajo el velocímetro (حرارة، فولت، حمل، rpm، زيت) leyendo de verdad
+adb shell am start -n $A --es prueba obd-demo; shot 42-obd-cinco 4
 # aviso de velocidad ligero: en ciudad (85 > 80) y en via rapida (125 > 120), antes de abrir dialogos
 adb shell am start -n $A --es prueba velocidad:85; sleep 2; adb exec-out screencap -p > capturas/5-aviso-80.png; sleep 3
 adb shell am start -n $A --es prueba velocidad:125; sleep 2; adb exec-out screencap -p > capturas/5-aviso-120.png; sleep 3
