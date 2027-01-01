@@ -162,6 +162,9 @@ public class Main extends Activity {
     private FrameLayout appsScreen;
     private TextView appsClock, appsDate, appsWx, appsSpd, appsTitle, appsArtist;
     private Gauge panelGauge;
+    private TextView appsWxCity;
+    private ImageView appsArt;
+    private View appsBarFill;
     private final TextView[] panelObd = new TextView[4];
     private int settingsCat = -1;
     private TextView timeTv, dateTv, greetTv, speedTv, gpsTv, aaBtnTv, aaSubTv, trackTv, artistTv, carTv, chipTv;
@@ -9486,10 +9489,20 @@ public class Main extends Activity {
         if (appsTitle != null) {
             appsTitle.setText(curTitle != null ? curTitle : I18n.t("Nada sonando"));
             appsArtist.setText(curArtist != null ? curArtist : (curSource != null ? I18n.t(curSource) : ""));
+            if (appsArt != null) {
+                if (curArt != null) { appsArt.setImageBitmap(curArt); appsArt.setBackground(null); }
+                else { appsArt.setImageDrawable(null); appsArt.setBackground(round(0xFF3A2C55, 10)); }
+            }
         }
     }
 
     private void updateProgress() {
+        if (appsBarFill != null) {   // 2.24: barra de avance de la pantalla de inicio nueva
+            float frac = (durMs > 0 && posKnown) ? currentPos() / (float) durMs : 0f;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) appsBarFill.getLayoutParams();
+            lp.width = (int) (470 * s * Math.max(0f, Math.min(1f, frac)));
+            appsBarFill.setLayoutParams(lp);
+        }
         if (playerArt == null || (curTitle == null && curArtist == null)) return;
         if (durMs > 0 && posKnown) {
             long p = currentPos();
@@ -13263,7 +13276,8 @@ public class Main extends Activity {
         Weather.Now n = weatherNow;
         if (n == null) { appsWx.setText("—"); return; }
         String city = shortCity(n.city);
-        appsWx.setText(Math.round(n.temp) + "°" + (city.length() > 0 ? "  " + city : ""));
+        appsWx.setText(Math.round(n.temp) + "°");
+        if (appsWxCity != null) appsWxCity.setText(city);
     }
 
     private void showAppsScreen0() {
@@ -13376,7 +13390,7 @@ public class Main extends Activity {
         place(gcard, brand, 190, 10, 96, 22);
         if (odoHead != null) { }   // el odómetro real ya vive en la tarjeta del coche de la pantalla clásica
         panelGauge = new Gauge(this, s);
-        panelGauge.setColors(RED, TEXT, SOFT);
+        panelGauge.setColors(0xFF39D0F5, 0xFF7B5CFF, SOFT);   // 2.24: azul claro y morado (como el diseño de Mohamed)
         panelGauge.setUnit(useMph());
         panelGauge.setNumber(true);
         place(gcard, panelGauge, 10, 34, 280, 280);
@@ -13405,25 +13419,50 @@ public class Main extends Activity {
         place(gcard, chips, 8, 330, 284, 50);
 
         // ── عمود الكروت 2×3
-        panelCard(panel, 668, 68, "wb_sunny", "الطقس", new Runnable() { public void run() { showWeatherDetail(); } });
+        FrameLayout wxc = new FrameLayout(this);
+        wxc.setBackground(round(0xFF121A2E, 18));
+        ImageView wxi = icon("wb_sunny", 40);
+        FrameLayout.LayoutParams wlp = new FrameLayout.LayoutParams((int) (40 * s), (int) (40 * s));
+        wlp.gravity = Gravity.CENTER_HORIZONTAL | Gravity.TOP;
+        wlp.topMargin = (int) (9 * s);
+        wxc.addView(wxi, wlp);
+        appsWx = tv("—", 21, 0xFF8EE6FF, true);
+        appsWx.setGravity(Gravity.CENTER);
+        place(wxc, appsWx, 4, 52, 164, 30);
+        appsWxCity = tv("", 9, MUTED, false);
+        appsWxCity.setGravity(Gravity.CENTER);
+        place(wxc, appsWxCity, 4, 84, 164, 16);
+        place(panel, wxc, 668, 68, 172, 116);
+        wxc.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { closeAppsScreen(); showWeatherDetail(); } });
+        pressFx(wxc);
         panelCard(panel, 848, 68, "bluetooth", "بلوتوث", new Runnable() { public void run() { openSlot(1); } });
         panelCard(panel, 668, 200, "calendar_month", "الساعة", new Runnable() { public void run() { openSettings(); } });
         panelCard(panel, 848, 200, "settings", "الإعدادات", new Runnable() { public void run() { openSettings(); } });
         panelCard(panel, 668, 332, "location_on", "جهازي", new Runnable() { public void run() { openSlot(1); } });
         panelCard(panel, 848, 332, "directions_car", "Real Time Car", new Runnable() { public void run() { openSettings(); } });
-        appsWx = tv("—", 12, 0xFF8EE6FF, true);
-        appsWx.setGravity(Gravity.CENTER);
-        place(panel, appsWx, 668, 160, 172, 22);
         updateAppsWx();
 
         // ── كارت المشغل بعرض الشاشة
         FrameLayout pcard = new FrameLayout(this);
         pcard.setBackground(round(0xFF121A2E, 18));
         place(panel, pcard, 78, 462, 942, 56);
+        appsArt = new ImageView(this);
+        appsArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        appsArt.setBackground(round(0xFF3A2C55, 10));
+        place(pcard, appsArt, 886, 6, 44, 44);
+        if (curArt != null) appsArt.setImageBitmap(curArt);
         appsTitle = tv("", 12, TEXT, true);
-        place(pcard, appsTitle, 14, 8, 500, 20);
+        appsTitle.setGravity(Gravity.RIGHT);
+        place(pcard, appsTitle, 400, 6, 470, 20);
         appsArtist = tv("", 10, MUTED, false);
-        place(pcard, appsArtist, 14, 30, 500, 18);
+        appsArtist.setGravity(Gravity.RIGHT);
+        place(pcard, appsArtist, 400, 26, 470, 16);
+        View barBg = new View(this);
+        barBg.setBackground(round(0x33FFFFFF, 2));
+        place(pcard, barBg, 400, 46, 470, 4);
+        appsBarFill = new View(this);
+        appsBarFill.setBackground(round(0xFF39D0F5, 2));
+        place(pcard, appsBarFill, 400, 46, 10, 4);
         appsTitle.setText(curTitle != null ? curTitle : I18n.t("Nada sonando"));
         appsArtist.setText(curArtist != null ? curArtist : (curSource != null ? I18n.t(curSource) : ""));
         FrameLayout bPrev = new FrameLayout(this);
