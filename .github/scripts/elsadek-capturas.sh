@@ -34,7 +34,10 @@ adb shell am start -n $A --es prueba pista-demo; shot 1-inicio 4
 adb shell am start -n $A --es prueba apps; shot 40-apps 4
 adb shell am start -n $A --es prueba apps-cerrar; sleep 2
 # 2.24: al cerrar la pantalla nueva vuelve la clásica (mapa, OBD, barra de control): se comprueba que sigue igual
+adb shell am start -n $A --es prueba pref:home_start=map; sleep 2
+adb shell am start -n $A --es prueba apps-cerrar; sleep 2
 adb shell am start -n $A --es prueba obd-demo; shot 41-clasico 4
+adb shell am start -n $A --es prueba pref:home_start=panel; sleep 1
 # معاينة سريعة: الرئيسية + التابلوه بأرقام تجريبية
 adb shell am start -n $A --es prueba obd-demo; shot 36-obd-tres 4
 # aviso de velocidad ligero: en ciudad (85 > 80) y en via rapida (125 > 120), antes de abrir dialogos
